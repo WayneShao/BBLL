@@ -23,3 +23,13 @@ This workspace snapshot does not include a `.git` directory, so there is no loca
 
 ## Security & Configuration Tips
 Use `debug.keystore` for local signing only. Do not commit production keys, session cookies, or extra signed release APKs unless the change explicitly requires new test artifacts.
+
+
+## Current Maintenance Project (2026-09-09)
+The earlier snapshot notes describe the imported workspace. Git now exists on `rayneo/x3-pro`, with the private maintenance remote `WayneShao/BBLL-RayNeo`. This is an APK patch project, not an official source fork.
+
+Use `python scripts/build.py` to reconstruct from the pinned `bbll_cursor_v4_signed.apk`; use `--noop` for reconstruction-only verification. Do not decode over a maintained tree. Versioned helper sources are under `src/main/java/com/xx/blbl/rayneo/`, and guarded Smali transformations are in `patches/apply.py`. The generated current patches are also synchronized to local `apktool_out/`; alternate baselines remain unchanged.
+
+Only use an explicitly confirmed RayNeo transport for device commands. Device work was stopped at the user's request after the current installation; continue local work until further device testing is requested. No test dialogs or key-probe classes are included in the delivery APK. Mouse means the free pointer; cursor/navigation means the focused item. Physical navigation was reported basically usable; the last mouse-visibility guard remains unconfirmed on hardware.
+
+See README.md and docs/validation-2026-09-09.md for current artifact identities and limitations. Keep APKs, extracted trees, signing material and raw device/user logs local and ignored.

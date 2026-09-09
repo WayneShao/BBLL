@@ -1,0 +1,145 @@
+[
+  {
+    "file": "BBLL1.5.2.apk",
+    "sha256": "07dc8e12a5234ae4cb4556ff928b84be73f5378488d9bd34317b2f8c8b62f694",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 04b3c65e307465f5e971067a9b468fc81db658169389e708685f09e040f01ba8"
+    ],
+    "dex": {
+      "classes.dex": "ad997e61b5e4a075d526a8527d7f3cad61237e5da1284ea3d9fcbfd0a732cb44",
+      "classes2.dex": "8242c63619622e8eab449f6c70e4d28ebebcd92ff06629a71b60527ee551b6ae"
+    }
+  },
+  {
+    "file": "BBLL_x3_mod.apk",
+    "sha256": "a5faf578c4ad8a9ef5ab7654896fb5a8d507fd1c0bac2f5a54f8339cff5ab51a",
+    "identity": [
+      "package: name='com.V2.blb5' versionCode='129' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 2dd7b669a5d569f2fd091efeea1fea04337f59cab1d8e94f44cf1735ab11b00f"
+    ],
+    "dex": {
+      "classes.dex": "0de7a6ca6b0365223c3be93a4d4f6f1c47e7e5f8debb73b64368363d314065de",
+      "classes2.dex": "d80ec7ec876b3432792f9beb6e4240693a5b5161f184cb3f0bd9f9e62561e071",
+      "classes3.dex": "5d3dd2cef6cf6cf3c9b0ff8cbae7f13a3fdf0c88ca4d553a2e98752b84d9b50c"
+    }
+  },
+  {
+    "file": "BBLL_phone_final.apk",
+    "sha256": "391ae3edc043e67cffdc04f4ba80747d033b9af4444691efca6aac921d64941b",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea"
+    ],
+    "dex": {
+      "classes.dex": "7a67b3a7c3b2fa0785d79877187d6f0e9976574a474e8439375701ac7f149398",
+      "classes2.dex": "d80ec7ec876b3432792f9beb6e4240693a5b5161f184cb3f0bd9f9e62561e071",
+      "classes3.dex": "e0aeaa1d698e1d1149ffdcf116e7b3e98b3a3097814e01718c80caaee147b7ae"
+    }
+  },
+  {
+    "file": "BBLL_x3pro_signed.apk",
+    "sha256": "644890a1a750b676f71ab54b13a6829aa9dd97fbe8ecb9b7ab8b03c8d0198321",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea"
+    ],
+    "dex": {
+      "classes.dex": "bedab2a760bd43b4e5d53d434c9dba6b7947b4be9a72b235fdca5711a1515771",
+      "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+      "classes3.dex": "18259116451720b3810d3c571c6a343d28fd3044fdccbf530121f2ab8429e70e"
+    }
+  },
+  {
+    "file": "bbll_cursor_signed.apk",
+    "sha256": "2a4591632e0faeb4f16f6e2ce0706b585b4f6d11464d944f952900cb5c3f76fa",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea"
+    ],
+    "dex": {
+      "classes.dex": "3889d17e0a12f3acc0c74479535f0f99e9ae74d2f3af4e338f9774cffcb933b4",
+      "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+      "classes3.dex": "8633da5d62162bdba1aa61803c5570a1a5387390c66dfb9bc3fd4ecc95dede34"
+    }
+  },
+  {
+    "file": "bbll_cursor_v2_signed.apk",
+    "sha256": "c0d22563e601267e8a71d9badbfc4b20fef28347280a602919493e5d19d1a547",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea"
+    ],
+    "dex": {
+      "classes.dex": "3889d17e0a12f3acc0c74479535f0f99e9ae74d2f3af4e338f9774cffcb933b4",
+      "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+      "classes3.dex": "fb08398cd7b2e0b231a7ba3c08f27e03d4d4a303962d847bf65e87365eebd17f"
+    }
+  },
+  {
+    "file": "bbll_cursor_v3_signed.apk",
+    "sha256": "e43e6a2a9a28f0047c4a9b63684a02010624bea4970972613196ec5b3acc2e8b",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea"
+    ],
+    "dex": {
+      "classes.dex": "3889d17e0a12f3acc0c74479535f0f99e9ae74d2f3af4e338f9774cffcb933b4",
+      "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+      "classes3.dex": "44933adfe76dfcfc237e9a6f4a4820ad4e35c13b4720e812ffcd8e280ceadfca"
+    }
+  },
+  {
+    "file": "bbll_cursor_v4_signed.apk",
+    "sha256": "dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635",
+    "identity": [
+      "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+      "sdkVersion:'21'",
+      "targetSdkVersion:'35'",
+      "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+    ],
+    "certificate": [
+      "Signer #1 certificate SHA-256 digest: 5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea"
+    ],
+    "dex": {
+      "classes.dex": "3889d17e0a12f3acc0c74479535f0f99e9ae74d2f3af4e338f9774cffcb933b4",
+      "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+      "classes3.dex": "488a27cb6bf0804e490cec87b7bd15d14f9f1024dc0ab19e0bf0046b2c881b39"
+    }
+  }
+]

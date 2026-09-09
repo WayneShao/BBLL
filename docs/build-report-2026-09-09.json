@@ -1,0 +1,92 @@
+{
+  "source_sha256": {
+    "config/input.json": "550d022a87f5bf17008dc89a898b2bc365b30146344e7a7579a1ffc4892bbef5",
+    "src/compile-stubs/com/xx/blbl/x3/RayneoMirrorHelper.java": "26759228078d7d25018292e46eba09450f39765ef9fa30c6397d6ea801fd9707",
+    "src/main/java/com/xx/blbl/rayneo/CursorGesture.java": "3d23ef4937880f59ff6dd97f1393130983b9d99cefee34288ccff2b4da57e477",
+    "src/main/java/com/xx/blbl/rayneo/DirectKeys.java": "f55e85db87dd43efcce7d401c8f3ac6f3810eb4f423785bdc7b6f1402357e48a",
+    "src/main/java/com/xx/blbl/rayneo/RayNeoRuntime.java": "3590993bf42971dd467f0ca4340e1a8b29fb854ebbf0eb22664c0213f6e171d5",
+    "src/main/java/com/xx/blbl/rayneo/RayNeoSettings.java": "56273daf7d40a4c8a68dbf9fa4e4b07dd4ad381008e88bcd847f587447813a3a",
+    "src/main/java/com/xx/blbl/rayneo/StereoLayout.java": "c24e44885847d63f067a70bb646f26e93d060e4de8e88f65e76f018e27ecfcd4",
+    "src/main/java/com/xx/blbl/rayneo/StereoPopupWindow.java": "4475693683a583e5b1981dff0babc5371eef2561d356d27316951e40b48bc10b",
+    "src/main/java/com/xx/blbl/rayneo/TapState.java": "cf8864cd6c997ad6305df77d0bb8e54ffc151dc95456f06d21a595096eff2a2e",
+    "src/main/java/com/xx/blbl/rayneo/WindowInput.java": "9a1d148e92c209b2b1a3d917ee481f56cea561aafa6215827c94b04b8a8d149e",
+    "patches/apply.py": "bc083a934efe08e63a831caa5036ff3f90915c99890c8d02c531db2bdd81d278",
+    "scripts/apk_utils.py": "9587c509a3b196be8879acc1f8d4fe96f40e4e0004209b0c906fba1d0bcab589",
+    "scripts/build.py": "f0c653efd6102115d3ffc5c295ada0b365a2390dc4c184c983b317ccc839ef8d",
+    "scripts/build_device_tests.py": "67665635448ec64079da5254bb7e3df402463868d3d2ba0366778107e7e705e1",
+    "scripts/run_key_probe.py": "3ac88281f61baf941d521f49082dd0cab4a2ea4e226939bbb5d367c0af09af05"
+  },
+  "mode": "patched",
+  "input_sha256": "dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635",
+  "output_sha256": "36f52c46b1874cbc352e33c03a558fd1a5ea65432e1697542159140ebe359125",
+  "certificate_sha256": "5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea",
+  "badging": [
+    "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+    "sdkVersion:'21'",
+    "targetSdkVersion:'35'",
+    "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+  ],
+  "patches": {
+    "changed_dex": [
+      "classes.dex",
+      "classes3.dex"
+    ],
+    "edits": [
+      "smali/com/xx/blbl/ui/MainActivity.smali",
+      "smali/androidx/appcompat/app/B.smali",
+      "smali/com/xx/blbl/ui/view/exoplayer/MyPlayerControlView.smali",
+      "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper.smali",
+      "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali",
+      "smali/com/xx/blbl/ui/fragment/k.smali",
+      "smali/androidx/viewpager/widget/ViewPager.smali"
+    ],
+    "resources": [],
+    "manifest": [],
+    "preserved_renderer_methods": [
+      "install()V",
+      "copyLeftEye()V",
+      "requestPixelCopy()V",
+      "drawFromSourceRoot()V",
+      "drawTextureView(Landroid/graphics/Canvas;Landroid/view/TextureView;)V",
+      "start()V",
+      "stop()V"
+    ],
+    "output_hashes": {
+      "smali/com/xx/blbl/ui/MainActivity.smali": "f323b0bbd172ec41199798030ad050ca98681f91fe6c58e6ec7000c66cc6060b",
+      "smali/androidx/appcompat/app/B.smali": "b47c1dd8cdbc44cd266671cc43c42e9ee946fb6720cec431e9dc7e2483b54518",
+      "smali/com/xx/blbl/ui/view/exoplayer/MyPlayerControlView.smali": "11fa1926ca13293de6fc8c9297086f07c1c68692f0df4f0cd6f209ba4a1cc1c1",
+      "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper.smali": "b02f7ed56b11f45184987dca4bc30fa92f89bd2b6c2d7e251055558d3a008bac",
+      "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali": "fa7cbf88b9d62d39c4ab765151f4e49c9ac132a2fd00eb4d1ad7f58d6aa6465c",
+      "smali/com/xx/blbl/ui/fragment/k.smali": "d4dfaeea9fe378e43aa78bd747d40e89356211bc9b8fe4fe04d1fbef44b249f4",
+      "smali/androidx/viewpager/widget/ViewPager.smali": "f3df02c70b51acf6f80eab20aa4d98ee3f7ac81c649915b21f66701051e9cf0b"
+    }
+  },
+  "comparison": {
+    "changed_entries": [
+      "classes.dex",
+      "classes3.dex"
+    ],
+    "preserved_payload_entries": 1045,
+    "class_count": 8552,
+    "changed_entry_details": {
+      "classes.dex": {
+        "sha256": "5ffd37cd786d6b0146b819efed907b9399831a964b1e5d53ea350561e9af4e7e",
+        "size": 8315176,
+        "compression": 8
+      },
+      "classes3.dex": {
+        "sha256": "7466cd4ccd6a7b76815758cb7ff4acb479fa4a5c0ae1a6281a8ef48291e07c0b",
+        "size": 70164,
+        "compression": 8
+      }
+    }
+  },
+  "tools": {
+    "apktool.jar": "c0350abbab5314248dfe2ee0c907def4edd14f6faef1f5d372d3d4abd28f0431",
+    "baksmali.jar": "d3116248cce4f82ec5a31eb7f95ee75daff42ddf6eed0ab573973dc53fbad2e5",
+    "android.jar": "4566663c3876e022b4fa4ced8c8697c4ab1688267f090114fd92d027b32e619b",
+    "apksigner.jar": "00ef9948f843fe395d2440ae3ef41405b8040a6d5d46493bd1902ac0ee6deae7",
+    "d8.jar": "305622ad00535684534eb8f742cbf5e628a9abc09d8ea4d39d1babb95bf0cee5",
+    "zipalign.exe": "526ab698b9f57053d90e3241434c30b7e4c95c5cfe2764c67e96fb7adf35a89a"
+  }
+}

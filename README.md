@@ -1,0 +1,74 @@
+# BBLL for RayNeo X3 Pro — APK 适配维护工程
+
+这是基于本地 APK 的个人补丁工程，不是 BBLL 官方源码 fork。保留既有业务和媒体显示路径，维护双目窗口、鼠标/光标导航输入与可重复构建。
+
+维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前包为本地 `BBLL-RayNeo-1.5.2-signed.apk`，SHA-256 `5bcee49714a51de466505fefc7f8f0b62c9aabd152a8a0f4ea4e5b3f61e3ad44`。鼠标阶段的独立回滚点为 `BBLL-RayNeo-1.5.2-cursor-checkpoint.apk`。
+
+当前维护分支：`rayneo/x3-pro`。详细架构和边界见 [RAYNEO.md](RAYNEO.md)，本次实际结果见 [验收记录](docs/validation-2026-09-09.md)。原有 `PROJECT_STATUS.md`、`BBLL_RAYNEO_MOD_SUMMARY.md` 等本地文件是历史材料，结论不能跨 APK 沿用。
+
+## 构建输入
+
+将本地 `bbll_cursor_v4_signed.apk` 放在工程根目录。固定 SHA-256：
+
+```text
+dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635
+```
+
+它与接手时眼镜安装的 APK 完全一致：`com.xx.blbl`，版本 `1.5.2 / 126`，min SDK 21、target SDK 35。原始 APK、其他历史变体及 DEX/证书身份列在 [APK 清单](docs/apk-inventory.json)。文件名中的 final、working 不作为验收依据。
+
+输入 APK 和现有本地 debug keystore 不上传到此仓库。新的输入哈希必须重新分析入口，脚本不会猜测兼容版本，也不会覆盖既有解包目录。
+
+## 本机工具与命令
+
+已使用 apktool 2.10.0、baksmali 2.5.2、Android build-tools 35.0.1 / android-35、JDK 24.0.2、Python 3。Java 辅助代码以 Java 8 字节码编译，再通过 D8 按 min API 21 生成 DEX。没有 Gradle 原始工程。
+
+默认工具路径见 `scripts/build.py`。其他环境可创建被忽略的 `config/local.json`，设置 `java`、`javac`、`apktool`、`baksmali`、`sdk`、`build_tools`、`keystore` 和 `key_alias`。签名口令通过环境变量 `BBLL_STORE_PASS` / `BBLL_KEY_PASS` 传入；默认仅用于已有本地 Android debug key。不要提交此配置或签名材料。
+
+```powershell
+# 从固定 APK 验证不修改逻辑的解包、重组、对齐和签名。
+python scripts/build.py --noop
+
+# 正常交付构建；输出路径与 SHA-256 在命令结果中显示。
+python scripts/build.py
+
+# 补丁和 APK 保护检查。
+python -m unittest discover -s tests -p test_patch_guards.py -v
+javac -d _local/tap-tests src/main/java/com/xx/blbl/rayneo/TapState.java tests/java/com/xx/blbl/rayneo/TapStateTest.java
+java -cp _local/tap-tests com.xx.blbl.rayneo.TapStateTest
+javac -d _local/tap-tests src/main/java/com/xx/blbl/rayneo/TapState.java src/main/java/com/xx/blbl/rayneo/CursorGesture.java tests/java/com/xx/blbl/rayneo/CursorGestureTest.java
+java -cp _local/tap-tests com.xx.blbl.rayneo.CursorGestureTest
+
+# 可选的同签名设备测试 APK；不会自动安装或运行。
+python scripts/build_device_tests.py
+```
+
+每次构建在 `_local/build/<时间>-<类型>/` 创建独立工作树、日志、APK 和 `report.json`。最终包从固定输入复制 ZIP 内容，仅替换明确声明的 DEX。构建还会比较中间重组 APK 的完整条目集合，拒绝未声明的资源、Manifest、assets、原生库、压缩方式或 DEX 变化。
+
+`patches/apply.py` 核对每个目标文件的哈希、方法签名和匹配次数。重复应用核对标记与输出哈希后直接返回；版本不匹配或已经漂移的树明确失败。构建拒绝重复类，编译用 stub 不会进入 APK。`report.json` 记录工具哈希和实际变化。
+
+## 安装、回滚和本地目录
+
+先重新枚举设备，核对包名及签名，再使用明确的设备序列号。兼容更新无需卸载或清数据：
+
+```powershell
+adb devices -l
+adb -s SERIAL install -r PATH_TO_VERIFIED_APK
+adb -s SERIAL shell am start -n com.xx.blbl/.ui.MainActivity
+
+# 回滚到接手时的 cursor-v4；保留应用数据。
+adb -s SERIAL install -r bbll_cursor_v4_signed.apk
+```
+
+本地回滚归档在 `_local/rollback/20260909T151542/`：原 APK、适配 APK、三个解包树、辅助代码、脚本、逐文件 SHA-256 和归档哈希。签名备份在单独的私有子目录。该归档和完整 APK 均被 Git 忽略。
+
+`apktool_out/` 仍是本地可编辑 apktool 树；`apktool_mod/` 与 `apktool_out_phone_base/` 仅作对比。`decompiled/`、`extracted/` 为只读参考。长期修改应落实到本工程的 Java 辅助代码和受保护补丁，再由固定输入重新构建，避免只修改一个不可追溯的解包副本。
+
+## 诊断工具的限制
+
+`python scripts/build.py --diagnostic-keys` 额外加入普通应用进程的按键探查类。这种包只用于诊断，不作为交付包。`scripts/run_key_probe.py` 校验诊断包报告，通过普通 `am start` 运行，现场记录应用 UID、窗口、按键、焦点和坐标；结束时停止目标应用。它没有调用 `am instrument`，也没有借用 shell 权限来执行被测应用内发键代码。
+
+诊断中的合成 MotionEvent 不能代表本人操作物理镜腿。代码识别、普通进程注入、设备 UI 测试和物理操作是不同证据。设备测试只在当前授权范围内运行，尤其不要用播放器持续运行代替有明确目标的验收。
+
+设备测试组件已按用户要求移除。验证窗口只存在于单独测试 APK，正常交付没有这些测试弹窗。再次运行 `cursor` 测试会调整首次协议状态；运行设备测试前应了解其具体模式与测试前置条件。当前最终回归有未通过和主动中断项，详见验收记录。
+
+术语：鼠标指自由移动圆点，光标指导航选中项。真实镜腿暴露的首个方向键 DOWN 被 touch mode 消费、列表恢复到首项两处问题已修正，用户在 18:13 确认导航基本可用；详见验收记录最前面的更新。当前构建证据见 docs/build-report-current.json。

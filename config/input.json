@@ -1,0 +1,15 @@
+{
+  "file": "bbll_cursor_v4_signed.apk",
+  "sha256": "dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635",
+  "package": "com.xx.blbl",
+  "version_code": "126",
+  "version_name": "1.5.2",
+  "min_sdk": 21,
+  "target_sdk": 35,
+  "certificate_sha256": "5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea",
+  "dex_sha256": {
+    "classes.dex": "3889d17e0a12f3acc0c74479535f0f99e9ae74d2f3af4e338f9774cffcb933b4",
+    "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+    "classes3.dex": "488a27cb6bf0804e490cec87b7bd15d14f9f1024dc0ab19e0bf0046b2c881b39"
+  }
+}

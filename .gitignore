@@ -1,0 +1,21 @@
+# Only the maintenance project is versioned; all APK inputs and keys stay local.
+/*
+!/.gitignore
+!/AGENTS.md
+!/README.md
+!/RAYNEO.md
+!/scripts/
+!/patches/
+!/src/
+!/tests/
+!/docs/
+!/config/
+**/__pycache__/
+*.class
+*.dex
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.log
+config/local.json

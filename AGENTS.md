@@ -1,0 +1,25 @@
+# Repository Guidelines
+
+## Project Structure & Module Organization
+`apktool_out/` is the main editable apktool tree: update `AndroidManifest.xml`, `res/`, and `smali*/` here when patching the app. `apktool_mod/` and `apktool_out_phone_base/` are comparison baselines for alternate device variants; sync between them deliberately, not by accident. `decompiled/sources/` and `extracted/` are reference outputs from decompilation and APK extraction, so treat them as read-only lookup material. Hand-written helper classes are staged in `build_tmp/com/xx/blbl/...`, with a few top-level Java copies kept for quick iteration.
+
+## Build, Test, and Development Commands
+Use the toolchain directly; no wrapper scripts are checked in.
+
+- `jadx -d decompiled BBLL1.5.2.apk` refreshes Java reference sources.
+- `apktool d -f BBLL1.5.2.apk -o apktool_out` regenerates the editable manifest, resources, and smali tree.
+- `apktool b apktool_out -o BBLL_x3pro.apk` rebuilds the modified APK.
+- `apksigner sign --ks debug.keystore --out BBLL_x3pro-signed.apk BBLL_x3pro.apk` signs a local test build.
+- `adb install -r BBLL_x3pro-signed.apk` deploys the build to a connected device.
+
+## Coding Style & Naming Conventions
+Follow the existing Java style: 4-space indentation, same-line braces, PascalCase class names, camelCase methods and fields, and `UPPER_SNAKE_CASE` constants. Keep new classes in the `com.xx.blbl` namespace, usually under `com.xx.blbl.ui.view` for UI helpers. Prefer small focused utility classes over broad rewrites, and comment only where device-specific behavior is non-obvious, such as mirrored `640x480` eye layouts or gesture translation.
+
+## Testing Guidelines
+There is no checked-in unit or instrumentation suite. Validate changes by rebuilding, signing, installing, and smoke-testing on target hardware. For UI and input patches, verify mirrored rendering, focus navigation, swipe/click/back mapping, and overlay/toast cleanup. If a change touches networking or cookies, confirm login and request flow manually.
+
+## Commit & Pull Request Guidelines
+This workspace snapshot does not include a `.git` directory, so there is no local history to mine for conventions. Use short imperative commit titles with a scope prefix, for example `x3: fix mirrored overlay focus`. Pull requests should state the base APK used, the directories touched, the rebuild/sign commands run, and the device tested. Include screenshots for HUD, overlay, or layout changes.
+
+## Security & Configuration Tips
+Use `debug.keystore` for local signing only. Do not commit production keys, session cookies, or extra signed release APKs unless the change explicitly requires new test artifacts.

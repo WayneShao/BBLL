@@ -10,6 +10,7 @@ import android.view.View;
 /** Included only by --diagnostic-keys. Run via am start, never am instrument. */
 public final class PlainKeyProbe {
     public static void run(final Activity activity) {
+        PlainSurfaceProbe.run(activity);
         if (!activity.getIntent().getBooleanExtra("bbll.rayneo.key_probe", false)) return;
         activity.getIntent().removeExtra("bbll.rayneo.key_probe");
         activity.getWindow().addFlags(128);

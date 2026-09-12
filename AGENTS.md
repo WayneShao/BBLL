@@ -33,3 +33,13 @@ Use `python scripts/build.py` to reconstruct from the pinned `bbll_cursor_v4_sig
 Only use an explicitly confirmed RayNeo transport for device commands. Device work was stopped at the user's request after the current installation; continue local work until further device testing is requested. No test dialogs or key-probe classes are included in the delivery APK. Mouse means the free pointer; cursor/navigation means the focused item. Physical navigation was reported basically usable; the last mouse-visibility guard remains unconfirmed on hardware.
 
 See README.md and docs/validation-2026-09-09.md for current artifact identities and limitations. Keep APKs, extracted trees, signing material and raw device/user logs local and ignored.
+
+## Hardware Mirror Maintenance (2026-09-13)
+
+STOP UPDATE: The user reported a device reboot during confirmation testing and explicitly stopped further experimentation. The same device was reconnected, its uptime reset was confirmed, and the compatible pre-change 954a APK was reinstalled and hash-verified with no PID afterward. Do not resume device work without a new request. The RenderNode branch remains an unaccepted experiment; its short CPU improvement does not establish stability. See the latest validation document.
+
+The current branch is `rayneo/hardware-mirror`, output package `com.wayneshao.bbll`; Java component names remain `com.xx.blbl`. The compatible pre-change rollback is `BBLL-RayNeo-com.wayneshao.bbll-1.5.2.apk` (SHA-256 `954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc`). Do not install the old-package input as a data-preserving rollback.
+
+The user subsequently authorized current rendering/device comparisons. SurfaceControl reflection was denied by the current ordinary-process hidden-API policy; native mirror permissions and hierarchy mirroring were not reached. Production uses public RenderNode single recording/replay of the existing MirrorLayout and window content. TextureView, original player, danmaku and input remain in their existing tree. Do not resume deferred OES work without new scope.
+
+Read `docs/hardware-mirror.md` and `docs/validation-2026-09-13.md` for current evidence. `hardware_mirror` is captured for each root lifetime; change only before Activity creation, with process stop between A/B runs. Use `scripts/run_hardware_probe.py` for bounded same-device tests; every short playback test ends by force-stopping only the target package and checking PID absence. Diagnostic probes and fixture code belong only to optional diagnostic/test APKs. Real subtitles/network flows and physical temple behavior must retain their own validation status.

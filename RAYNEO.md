@@ -1,15 +1,15 @@
 # BBLL X3 Pro 维护边界
 
-本轮以接手时实际安装的 cursor-v4 为基线，默认保留鼠标。电视按键模式是可选择的试验路径；不能用单一区域的焦点移动证明列表、侧栏、分页、弹窗之间都能正确导航。
+当前构建从固定 cursor-v4 重建，输出 `com.wayneshao.bbll`，保留鼠标和光标导航两种模式及已有选择。2026-09-13 的复制层更新见 [hardware-mirror.md](docs/hardware-mirror.md) 和 [实际验证](docs/validation-2026-09-13.md)。不能用单一区域的焦点移动证明列表、侧栏、分页、弹窗之间都能正确导航。
 
 ## APK 与架构恢复
 
-原始 `BBLL1.5.2.apk` 与现有 `com.xx.blbl` 适配包同为 1.5.2 / 126，但签名不同。网友 `BBLL_x3_mod.apk` 则是 `com.V2.blb5` / 129。当前安装签名与本地维护签名相容；没有改包名或卸载目标包。用户随后另行授权清数据以验收首次提示，具体数据边界见验收记录。
+原始 `BBLL1.5.2.apk` 与输入 `com.xx.blbl` 适配包同为 1.5.2 / 126，但签名不同。网友 `BBLL_x3_mod.apk` 则是 `com.V2.blb5` / 129。用户随后指定维护包名为 `com.wayneshao.bbll` 并完成旧包清理，当前所有覆盖更新及回退都使用此新包身份和同一维护签名。过去的首次提示清数据验证见历史记录，本次复制层测试未清除应用数据。
 
 | 位置 | 当前用途 |
 |---|---|
 | `classes.dex` | 原业务、MainActivity、Fragment、AppCompat Dialog、播放器控件与分页容器 |
-| `classes2.dex` | 原依赖和既有 MirrorLayout / InAppToast；本轮保留 |
+| `classes2.dex` | 在 MirrorLayout 绘制入口接入单次记录；原依赖和 InAppToast 保留 |
 | `classes3.dex` | 既有 RayneoMirrorHelper / Bridge，以及本轮独立辅助代码 |
 | `src/main/java/com/xx/blbl/rayneo/` | 窗口包装、输入状态、按键队列、模式选择 |
 | `patches/apply.py` | 版本绑定的 Smali 入口修正 |
@@ -21,9 +21,9 @@
 
 当前设备实测 ARGF20 / MercuryLiteXR，Android 12/API 32，1280×480，density 160。新增适配入口限定这一模式。它没有建立真正的 640×480 Android display。
 
-主界面沿用一份原业务树和现有 `MirrorLayout`。已有 `RayneoMirrorHelper` 同时包含视图/纹理位图复制路径；MyPlayerView 明确创建 TextureView。其捕获、纹理绘制、帧调度方法由补丁脚本保护，本轮不替换 renderer、不创建第二个播放器。一次双眼视频画面不证明所有编码、字幕、全屏恢复、同步或性能。
+主界面沿用一份原业务树和现有 `MirrorLayout`，在其绘制入口用 `StereoDraw` 记录一个 RenderNode 后输出两眼。原 MyPlayerView 继续创建 TextureView；没有接管播放器或引入 OES。新路径停掉 RayneoMirrorHelper 的持续 PixelCopy/位图复制，旧函数仍受保护并保留作重启后选择的对照。一次双眼视频画面不证明所有编码、网络字幕、全屏恢复或长时性能。
 
-独立普通 Dialog 在 `androidx.appcompat.app.B.show()` 接入公开的 DecorView 内容包装。保留真实 DecorView 与 WindowManager 的关系，只搬移其公开子内容；同一内容树绘制两次。后续 `Window.setLayout()` 继续保留两眼间距，原有回调和取消语义保留。
+独立普通 Dialog 在 `androidx.appcompat.app.B.show()` 接入公开的 DecorView 内容包装。保留真实 DecorView 与 WindowManager 的关系，只搬移其公开子内容；内容只记录一次，再重放到两眼。后续 `Window.setLayout()` 继续保留两眼间距，原有回调和取消语义保留。
 
 播放器设置窗口在确切的 PopupWindow 构造处替换为 `StereoPopupWindow`，保留原 RecyclerView adapter 与 OnDismissListener。`setWidth`、显示和后续 `update` 统一处理物理窗口宽度，内容宽度单独保留。构造期调用重写方法时不依赖尚未初始化的字段。
 
@@ -53,7 +53,7 @@ Activity 根变化由可解除的布局监听核对，不重复包装已有媒�
 
 ## 更新基线时重新定位
 
-输入 APK 改变后至少重新核对：MainActivity 的安装/暂停/恢复/退出方法，AppCompat Dialog 公共 show 边界，Settings Fragment 的内容入口，MyPlayerControlView 的 PopupWindow 构造与后续尺寸更新，ViewPager 的按键分发，以及 RayneoMirrorHelper 的光标/桥接和 renderer 方法。不能只修改 `config/input.json` 的哈希使脚本通过。
+输入 APK 改变后至少重新核对：MainActivity 的安装/暂停/恢复/退出方法，AppCompat Dialog 公共 show 边界，Settings Fragment 的内容入口，MyPlayerControlView 的 PopupWindow 构造与后续尺寸更新，ViewPager 的按键分发，MirrorLayout 的单眼布局与 dispatchDraw，以及 RayneoMirrorHelper 的光标/桥接、安装、分配和复制循环入口。不能只修改 `config/input.json` 的哈希使脚本通过。
 
 验证顺序为：固定 APK 身份 → 无逻辑修改重建 → 补丁保护检查 → 构建/对齐/签名/ZIP 差异 → 兼容安装 → 具体设备流程 → 物理操作。实际结果和未验证范围由验收记录提供；未验证的系统行为不写入通用 skill。
 

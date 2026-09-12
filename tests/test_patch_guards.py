@@ -17,6 +17,15 @@ spec.loader.exec_module(patches)
 
 
 class ArtifactGuards(unittest.TestCase):
+    def test_method_lookup_does_not_match_name_suffix(self):
+        source = (".method public static install()V\n    .locals 0\n    return-void\n.end method\n"
+                  ".method public static uninstall()V\n    .locals 1\n    return-void\n.end method\n")
+        selected = patches.method(source, "install()V")
+        self.assertIn(".locals 0", selected)
+        self.assertNotIn("uninstall", selected)
+        with self.assertRaisesRegex(ValueError, "found 0"):
+            patches.method(source, "stall()V")
+
     def test_reject_wrong_apk_before_build(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/build.py"), "--input", str(ROOT / "BBLL1.5.2.apk")], capture_output=True)
         self.assertNotEqual(result.returncode, 0)

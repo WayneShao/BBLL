@@ -270,6 +270,7 @@ public final class RayNeoRuntime {
                 mainRoot = root;
                 RayneoMirrorHelper.install(activity);
             }
+            RayneoMirrorHelper.rayneoLayout(activity);
         }
         @Override public void onViewAttachedToWindow(View view) {
             if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(this);

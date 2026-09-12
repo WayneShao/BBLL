@@ -1,0 +1,89 @@
+{
+  "status": "experiment_not_accepted_rolled_back",
+  "experiment_apk_sha256": "994af62b4fd63d7dabbce18b8db6bdb5d95c883bc1e26f20a797781d61f010ad",
+  "restored_apk_sha256": "954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc",
+  "fixture_sha256": "1fb1667a462497ae2bd2c99c4b646fafc6f5dd844d95898d820c7394a6291c34",
+  "results": [
+    {
+      "apk_sha256": "994af62b4fd63d7dabbce18b8db6bdb5d95c883bc1e26f20a797781d61f010ad",
+      "hardware": "false",
+      "probe": "false",
+      "passed": true,
+      "stopped": true,
+      "cpu_single_core_percent": 113.21321321321182,
+      "cpu_sample_seconds": 6.660000000000082,
+      "run": "perf-A1",
+      "screenshots": [
+        {
+          "file": "frame-0.png",
+          "different_pixels": 8316
+        },
+        {
+          "file": "frame-1.png",
+          "different_pixels": 40039
+        }
+      ],
+      "video_counter_lines": [
+        "VIDEO_COUNTERS phase=WARMUP decoderInits=1 decoderReleases=0 rendered=77 dropped=0 skipped=30 maxConsecutiveDropped=0 positionMs=2099",
+        "VIDEO_COUNTERS phase=STOP decoderInits=1 decoderReleases=0 rendered=353 dropped=0 skipped=30 maxConsecutiveDropped=0 positionMs=11299"
+      ]
+    },
+    {
+      "apk_sha256": "994af62b4fd63d7dabbce18b8db6bdb5d95c883bc1e26f20a797781d61f010ad",
+      "hardware": "true",
+      "probe": "false",
+      "passed": true,
+      "stopped": true,
+      "cpu_single_core_percent": 91.14503816793956,
+      "cpu_sample_seconds": 6.5499999999999545,
+      "run": "perf-B",
+      "screenshots": [
+        {
+          "file": "frame-0.png",
+          "different_pixels": 0
+        },
+        {
+          "file": "frame-1.png",
+          "different_pixels": 0
+        }
+      ],
+      "video_counter_lines": [
+        "VIDEO_COUNTERS phase=WARMUP decoderInits=1 decoderReleases=0 rendered=75 dropped=0 skipped=30 maxConsecutiveDropped=0 positionMs=2045",
+        "VIDEO_COUNTERS phase=STOP decoderInits=1 decoderReleases=0 rendered=347 dropped=0 skipped=30 maxConsecutiveDropped=0 positionMs=11121"
+      ]
+    },
+    {
+      "apk_sha256": "994af62b4fd63d7dabbce18b8db6bdb5d95c883bc1e26f20a797781d61f010ad",
+      "hardware": "false",
+      "probe": "false",
+      "passed": true,
+      "stopped": true,
+      "cpu_single_core_percent": 113.2218844984815,
+      "cpu_sample_seconds": 6.579999999999927,
+      "run": "perf-A2",
+      "screenshots": [
+        {
+          "file": "frame-0.png",
+          "different_pixels": 34063
+        },
+        {
+          "file": "frame-1.png",
+          "different_pixels": 39227
+        }
+      ],
+      "video_counter_lines": [
+        "VIDEO_COUNTERS phase=WARMUP decoderInits=1 decoderReleases=0 rendered=79 dropped=0 skipped=30 maxConsecutiveDropped=0 positionMs=2054",
+        "VIDEO_COUNTERS phase=STOP decoderInits=1 decoderReleases=0 rendered=362 dropped=0 skipped=30 maxConsecutiveDropped=0 positionMs=11505"
+      ]
+    }
+  ],
+  "later_confirmation": {
+    "A1_cpu": 112.97134238310522,
+    "B_status": "interrupted_by_device_reboot",
+    "accepted_performance_sample": false
+  },
+  "physical_input_tested": false,
+  "thermal_gain_verified": false,
+  "reboot_cause": "not established; uptime reset observed; boot reason reboot",
+  "device_testing_stopped": true
+}

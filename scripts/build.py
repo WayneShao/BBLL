@@ -1,4 +1,4 @@
-"""Rebuild BBLL from the pinned local APK, applying guarded DEX-only patches."""
+"""Rebuild BBLL from the pinned local APK, applying guarded DEX and package-identity patches."""
 import argparse
 import datetime
 import importlib.util
@@ -26,10 +26,12 @@ def run(args, log, env=None):
 
 
 def build(args):
-    source_files = [ROOT / "config/input.json", *sorted((ROOT / "src").rglob("*.java")),
+    source_files = [ROOT / "config/input.json", ROOT / "config/output.json", *sorted((ROOT / "src").rglob("*.java")),
                     *sorted((ROOT / "patches").glob("*.py")), *sorted((ROOT / "scripts").glob("*.py"))]
     source_hashes = {p.relative_to(ROOT).as_posix(): sha256(p.read_bytes()) for p in source_files}
     pin = json.loads((ROOT / "config/input.json").read_text(encoding="utf-8"))
+    output_package = json.loads((ROOT / "config/output.json").read_text(encoding="utf-8"))["package"]
+    if args.noop: output_package = pin["package"]
     local = ROOT / "config/local.json"
     cfg = json.loads(local.read_text()) if local.exists() else {}
     java = cfg.get("java", "java")
@@ -110,6 +112,17 @@ def build(args):
                 if name not in patch_report["changed_dex"]:
                     raise ValueError(f"Undeclared DEX change: {name}")
                 replacements[name] = data
+    allowed_entries = list(patch_report["changed_dex"])
+    if output_package != pin["package"]:
+        spec = importlib.util.spec_from_file_location("package_identity", ROOT / "patches/package_identity.py")
+        identity = importlib.util.module_from_spec(spec); spec.loader.exec_module(identity)
+        with zipfile.ZipFile(base) as original:
+            replacements["AndroidManifest.xml"] = identity.manifest_identity(original.read("AndroidManifest.xml"), pin["package"], output_package)
+            replacements["resources.arsc"] = identity.resource_identity(original.read("resources.arsc"), pin["package"], output_package)
+        allowed_entries += ["AndroidManifest.xml", "resources.arsc"]
+        patch_report["manifest"] = ["package", "permission/uses-permission: DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "provider authorities: androidx-startup, firebaseinitprovider"]
+        patch_report["resources"] = ["resources.arsc: package name only; resource IDs and payloads retained"]
+        patch_report["package_identity"] = {"from": pin["package"], "to": output_package, "class_namespace": pin["package"]}
     unsigned, aligned = job / "unsigned.apk", job / "aligned.apk"
     replace_dex(base, unsigned, replacements)
     run([bt / "zipalign.exe", "-P", "16", "-f", "4", unsigned, aligned], log)
@@ -125,13 +138,13 @@ def build(args):
         raise ValueError("Output signing key is incompatible with the baseline")
     run([bt / "zipalign.exe", "-c", "-P", "16", "4", output], log)
     badging = run([bt / "aapt.exe", "dump", "badging", output], log)
-    if f"name='{pin['package']}' versionCode='{pin['version_code']}' versionName='{pin['version_name']}'" not in badging:
+    if f"name='{output_package}' versionCode='{pin['version_code']}' versionName='{pin['version_name']}'" not in badging:
         raise ValueError("Output APK identity mismatch")
-    comparison = compare_entries(base, output, patch_report["changed_dex"])
+    comparison = compare_entries(base, output, allowed_entries)
     if any(sha256((ROOT / name).read_bytes()) != digest for name, digest in source_hashes.items()):
         raise ValueError("Maintenance source changed during build; rerun against a stable source snapshot")
     report = {"source_sha256": source_hashes, "mode": mode, "input_sha256": pin["sha256"], "output_sha256": sha256(output.read_bytes()),
-              "apk": str(output), "certificate_sha256": pin["certificate_sha256"],
+              "apk": str(output), "package": output_package, "certificate_sha256": pin["certificate_sha256"],
               "badging": [s for s in badging.splitlines() if s.startswith(("package:", "sdkVersion:", "targetSdkVersion:", "native-code:", "application-debuggable"))],
               "patches": patch_report, "comparison": comparison,
               "tools": {str(p.name): sha256(p.read_bytes()) for p in [apktool, baksmali, android, bt / "lib/apksigner.jar", bt / "lib/d8.jar", bt / "zipalign.exe"]}}

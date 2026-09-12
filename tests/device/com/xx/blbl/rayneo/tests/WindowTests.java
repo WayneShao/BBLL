@@ -68,7 +68,7 @@ public final class WindowTests extends Instrumentation {
                 return;
             }
             if (args != null && "cursor".equals(args.getString("mode"))) getTargetContext().getSharedPreferences("BLBL", 0).edit().putBoolean("userAgree", false).commit();
-            Intent intent = new Intent().setClassName("com.xx.blbl", "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent intent = new Intent().setClassName(getTargetContext().getPackageName(), "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getTargetContext().startActivity(intent);
             long deadline = SystemClock.uptimeMillis() + 15000;
             while (activity == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
@@ -491,7 +491,7 @@ public final class WindowTests extends Instrumentation {
 
             check(activity.isFinishing(), "temple cursor clicks original Reject callback"); });
         activity = null;
-        getTargetContext().startActivity(new Intent().setClassName("com.xx.blbl", "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getTargetContext().getPackageName(), "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         long deadline = SystemClock.uptimeMillis() + 10000;
         while (activity == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
         if (activity == null) throw new AssertionError("Consent Activity did not reopen");
@@ -587,7 +587,8 @@ public final class WindowTests extends Instrumentation {
     private void screenshot(String name) {
         Bitmap screenshot = getUiAutomation().takeScreenshot();
         if (screenshot == null) throw new AssertionError("Screenshot missing");
-        File directory = new File(activity.getExternalFilesDir(null), "rayneo-validation"); directory.mkdirs();
+        File directory = new File(activity.getExternalFilesDir(null), "rayneo-window-validation");
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new AssertionError("Screenshot directory creation failed");
         try (FileOutputStream out = new FileOutputStream(new File(directory, name + ".png"))) {
             screenshot.compress(Bitmap.CompressFormat.PNG, 100, out);
         } catch (Exception error) { throw new RuntimeException(error); }

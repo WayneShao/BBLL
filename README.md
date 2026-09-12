@@ -1,10 +1,12 @@
 # BBLL for RayNeo X3 Pro — APK 适配维护工程
 
+**2026-09-13：GPU复制实验已停止，设备已恢复本轮前954a版本。** 短测CPU约下降19.5%，但确认复测发生设备重启，实验没有通过稳定性验收。当前分支保存实验代码，不作为已完成适配发布；不再自动操作设备。详见 [本次状态](docs/validation-2026-09-13.md)。
+
 这是基于本地 APK 的个人补丁工程，不是 BBLL 官方源码 fork。保留既有业务和媒体显示路径，维护双目窗口、鼠标/光标导航输入与可重复构建。
 
-维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前包为本地 `BBLL-RayNeo-1.5.2-signed.apk`，SHA-256 `5bcee49714a51de466505fefc7f8f0b62c9aabd152a8a0f4ea4e5b3f61e3ad44`。鼠标阶段的独立回滚点为 `BBLL-RayNeo-1.5.2-cursor-checkpoint.apk`。
+维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前安装包名为用户指定的 `com.wayneshao.bbll`，类名仍为 `com.xx.blbl`。同包回滚文件为本地 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2.apk`，SHA-256 `954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc`。
 
-当前维护分支：`rayneo/x3-pro`。详细架构和边界见 [RAYNEO.md](RAYNEO.md)，本次实际结果见 [验收记录](docs/validation-2026-09-09.md)。原有 `PROJECT_STATUS.md`、`BBLL_RAYNEO_MOD_SUMMARY.md` 等本地文件是历史材料，结论不能跨 APK 沿用。
+当前维护分支：`rayneo/hardware-mirror`。复制层与向 myDV 移植的边界见 [GPU 双目输出](docs/hardware-mirror.md)，本次结果见 [验证记录](docs/validation-2026-09-13.md)。[RAYNEO.md](RAYNEO.md) 保留输入架构，[9 月 9 日记录](docs/validation-2026-09-09.md) 是旧 APK 的历史验证，不能跨 APK 沿用。
 
 ## 构建输入
 
@@ -31,8 +33,8 @@ python scripts/build.py --noop
 # 正常交付构建；输出路径与 SHA-256 在命令结果中显示。
 python scripts/build.py
 
-# 补丁和 APK 保护检查。
-python -m unittest discover -s tests -p test_patch_guards.py -v
+# 补丁、包名和 APK 保护检查。
+python -m unittest discover -s tests -v
 javac -d _local/tap-tests src/main/java/com/xx/blbl/rayneo/TapState.java tests/java/com/xx/blbl/rayneo/TapStateTest.java
 java -cp _local/tap-tests com.xx.blbl.rayneo.TapStateTest
 javac -d _local/tap-tests src/main/java/com/xx/blbl/rayneo/TapState.java src/main/java/com/xx/blbl/rayneo/CursorGesture.java tests/java/com/xx/blbl/rayneo/CursorGestureTest.java
@@ -42,7 +44,7 @@ java -cp _local/tap-tests com.xx.blbl.rayneo.CursorGestureTest
 python scripts/build_device_tests.py
 ```
 
-每次构建在 `_local/build/<时间>-<类型>/` 创建独立工作树、日志、APK 和 `report.json`。最终包从固定输入复制 ZIP 内容，仅替换明确声明的 DEX。构建还会比较中间重组 APK 的完整条目集合，拒绝未声明的资源、Manifest、assets、原生库、压缩方式或 DEX 变化。
+每次构建在 `_local/build/<时间>-<类型>/` 创建独立工作树、日志、APK 和 `report.json`。最终包从固定输入复制 ZIP 内容，替换明确声明的 DEX；`package_identity.py` 另行修改二进制 Manifest 的包身份、相关 Provider authority 和自定义权限，以及 resources.arsc 的包名，保留组件类名、资源 ID 和资源内容。构建拒绝未声明的 ZIP 条目、资源、assets、原生库、压缩方式或 DEX 变化。
 
 `patches/apply.py` 核对每个目标文件的哈希、方法签名和匹配次数。重复应用核对标记与输出哈希后直接返回；版本不匹配或已经漂移的树明确失败。构建拒绝重复类，编译用 stub 不会进入 APK。`report.json` 记录工具哈希和实际变化。
 
@@ -53,10 +55,10 @@ python scripts/build_device_tests.py
 ```powershell
 adb devices -l
 adb -s SERIAL install -r PATH_TO_VERIFIED_APK
-adb -s SERIAL shell am start -n com.xx.blbl/.ui.MainActivity
+adb -s SERIAL shell am start -n com.wayneshao.bbll/com.xx.blbl.ui.MainActivity
 
-# 回滚到接手时的 cursor-v4；保留应用数据。
-adb -s SERIAL install -r bbll_cursor_v4_signed.apk
+# 回滚到本轮开始时同包同签名版本；保留应用数据。
+adb -s SERIAL install -r BBLL-RayNeo-com.wayneshao.bbll-1.5.2.apk
 ```
 
 本地回滚归档在 `_local/rollback/20260909T151542/`：原 APK、适配 APK、三个解包树、辅助代码、脚本、逐文件 SHA-256 和归档哈希。签名备份在单独的私有子目录。该归档和完整 APK 均被 Git 忽略。

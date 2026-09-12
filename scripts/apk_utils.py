@@ -54,7 +54,7 @@ def replace_dex(base, output, replacements):
         target.comment = source.comment
         names = set(source.namelist())
         if not set(replacements).issubset(names):
-            raise ValueError("Replacement DEX is absent from input")
+            raise ValueError("Replacement ZIP entry is absent from input")
         for entry in source.infolist():
             if signature_entry(entry.filename):
                 continue

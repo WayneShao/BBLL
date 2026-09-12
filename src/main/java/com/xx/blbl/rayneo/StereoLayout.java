@@ -7,7 +7,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 
-/** Only independent ordinary-View windows use this; the main media renderer is preserved. */
+/** Per-window layout and input; a single content recording supplies both eyes. */
 public final class StereoLayout extends FrameLayout {
     public interface OutsideTouch { boolean onOutside(MotionEvent event); }
     private final View anchor;
@@ -19,6 +19,10 @@ public final class StereoLayout extends FrameLayout {
     private OutsideTouch outside;
     private Runnable detached;
     private WindowInput input;
+    private final StereoDraw drawing = new StereoDraw();
+    private final StereoDraw.Content content = new StereoDraw.Content() {
+        @Override public void draw(Canvas canvas) { drawContent(canvas); }
+    };
     private final Runnable hideCursor = new Runnable() {
         @Override public void run() { cursorVisible = false; invalidate(); }
     };
@@ -67,19 +71,17 @@ public final class StereoLayout extends FrameLayout {
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
-        for (int eye = 0; eye < 2; eye++) {
-            int saved = canvas.save();
-            canvas.translate(eye * eyeWidth(), 0);
-            canvas.clipRect(0, 0, eyeWidth(), getHeight());
-            for (int i = 0; i < getChildCount(); i++) {
-                View child = getChildAt(i);
-                if (child != anchor && child.getVisibility() == VISIBLE) drawChild(canvas, child, getDrawingTime());
-            }
-            if (cursorVisible) {
-                cursorPaint.setColor(0x80ffffff);
-                canvas.drawCircle(cursorX, cursorY, 7, cursorPaint);
-            }
-            canvas.restoreToCount(saved);
+        drawing.draw(canvas, eyeWidth(), getHeight(), content);
+    }
+
+    private void drawContent(Canvas canvas) {
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child != anchor && child.getVisibility() == VISIBLE) drawChild(canvas, child, getDrawingTime());
+        }
+        if (cursorVisible) {
+            cursorPaint.setColor(0x80ffffff);
+            canvas.drawCircle(cursorX, cursorY, 7, cursorPaint);
         }
     }
 
@@ -126,6 +128,7 @@ public final class StereoLayout extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        drawing.release();
         removeCallbacks(hideCursor);
         cursorVisible = false;
         if (detached != null) detached.run();

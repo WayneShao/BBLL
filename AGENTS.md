@@ -1,5 +1,11 @@
 # Repository Guidelines
 
+## Active Stop: RenderNode Branch Archived (2026-09-13)
+
+The user reports that tapping playback in the 994af62b trial immediately rebooted the glasses during their manual trial, with no assistant playback/test activity running. Archive this branch and existing evidence; do not continue experiments or recommend it to myDV. The exact native/system cause remains unknown.
+
+ROLLBACK COMPLETED at 2026-09-13 00:27 +08:00, only after the user explicitly said the reboot was complete. The same RayNeo identity was verified, then `BBLL-RayNeo-com.wayneshao.bbll-1.5.2.apk` was installed once and the device APK SHA-256 verified as `954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc`. No data clearing, launch, playback, tests, or reboot followed. Device work has ended. Do not reinstall or resume this archived experiment. This instruction supersedes the historical installation updates below. See `docs/rendernode-incident-2026-09-13.md`.
+
 ## Project Structure & Module Organization
 `apktool_out/` is the main editable apktool tree: update `AndroidManifest.xml`, `res/`, and `smali*/` here when patching the app. `apktool_mod/` and `apktool_out_phone_base/` are comparison baselines for alternate device variants; sync between them deliberately, not by accident. `decompiled/sources/` and `extracted/` are reference outputs from decompilation and APK extraction, so treat them as read-only lookup material. Hand-written helper classes are staged in `build_tmp/com/xx/blbl/...`, with a few top-level Java copies kept for quick iteration.
 

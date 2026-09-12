@@ -1,5 +1,5 @@
 {
-  "status": "experiment_not_accepted_rolled_back",
+  "status": "archived_manual_playback_reboot_original_apk_restored",
   "experiment_apk_sha256": "994af62b4fd63d7dabbce18b8db6bdb5d95c883bc1e26f20a797781d61f010ad",
   "restored_apk_sha256": "954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc",
   "fixture_sha256": "1fb1667a462497ae2bd2c99c4b646fafc6f5dd844d95898d820c7394a6291c34",
@@ -85,5 +85,14 @@
   "physical_input_tested": false,
   "thermal_gain_verified": false,
   "reboot_cause": "not established; uptime reset observed; boot reason reboot",
-  "device_testing_stopped": true
+  "device_testing_stopped": true,
+  "manual_trial": {
+    "installed_apk_sha256": "994af62b4fd63d7dabbce18b8db6bdb5d95c883bc1e26f20a797781d61f010ad",
+    "observation": "User reports immediate whole-device reboot on tapping playback",
+    "assistant_testing_during_manual_trial": false,
+    "new_crash_logs_collected": false,
+    "cause": "not established",
+    "rollback_status": "completed after explicit user reboot-complete message; one install; installed hash verified; no launch or tests",
+    "rollback_receipt": "_local/hardware-mirror-20260912/rollback-after-manual-reboot.json"
+  }
 }

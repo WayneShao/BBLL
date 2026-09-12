@@ -1,29 +1,34 @@
 {
   "source_sha256": {
     "config/input.json": "550d022a87f5bf17008dc89a898b2bc365b30146344e7a7579a1ffc4892bbef5",
+    "config/output.json": "ae5a674cea8438a0523b060a2ff0b685a887470e697d61c4c4aabafe1246e7a6",
     "src/compile-stubs/com/xx/blbl/x3/RayneoMirrorHelper.java": "26759228078d7d25018292e46eba09450f39765ef9fa30c6397d6ea801fd9707",
     "src/main/java/com/xx/blbl/rayneo/CursorGesture.java": "533c717af848affc253e385d02b9b6ab24a8ef0635d92cde11dd267fd0e3e163",
     "src/main/java/com/xx/blbl/rayneo/DirectKeys.java": "e723e797db307b1bf1d2a9b2efcfcbf29eb72017cdbe990b3ea8b454b7ca7e82",
     "src/main/java/com/xx/blbl/rayneo/ModeConfirmGate.java": "993aa172973ac8ea615b46e87edab8e5c4c320fea6a7f4ee8e6473e23e7e1116",
+    "src/main/java/com/xx/blbl/rayneo/NavigationFocus.java": "82031ed8c282e1c29d8de391eda24135b9ec1cd184653c1651b563d178dcbb1d",
     "src/main/java/com/xx/blbl/rayneo/NavigationGesture.java": "9b97238b8e33ec43f5c955788c009b2b308c4874e45be45ba668f6acce8138c5",
     "src/main/java/com/xx/blbl/rayneo/RayNeoRuntime.java": "0e8416e02e741af3ff202bd40bf246f9cbbf1c3ec01436879d3fef2f12ad76ce",
     "src/main/java/com/xx/blbl/rayneo/RayNeoSettings.java": "acf00740f8e94455968e61e40c53c23e60f28ef837134ef94c97544d90fc9562",
     "src/main/java/com/xx/blbl/rayneo/StereoLayout.java": "c919a67f037a846dee1551ac1e8abe50943e86970d0a4d81a677dbf5e38459ae",
     "src/main/java/com/xx/blbl/rayneo/StereoPopupWindow.java": "4475693683a583e5b1981dff0babc5371eef2561d356d27316951e40b48bc10b",
     "src/main/java/com/xx/blbl/rayneo/TapState.java": "7ef76615727de6eb32e80445dbb7ef16d8dff3f2bcc4b36c6d6bb442b76f0a24",
-    "src/main/java/com/xx/blbl/rayneo/WindowInput.java": "2b60267a1d19c4dcc1ce0e63ac723cb56038faf28162136b71303927237367cc",
+    "src/main/java/com/xx/blbl/rayneo/WindowInput.java": "0956bbf82da488ef0c85b5f29132ab68f22a423aa08ca19c4c4d9a8dcb09147c",
     "patches/apply.py": "fdbf316ed936cf004dc7893f3b5ae5913e059b07e80ab9622d568e4f5839c3d5",
-    "scripts/apk_utils.py": "9587c509a3b196be8879acc1f8d4fe96f40e4e0004209b0c906fba1d0bcab589",
-    "scripts/build.py": "f0c653efd6102115d3ffc5c295ada0b365a2390dc4c184c983b317ccc839ef8d",
+    "patches/package_identity.py": "ea34602378dca438d76fd9ee2e0fdf49fdeb0eb407af7968e0b55332bfdce7e5",
+    "scripts/apk_utils.py": "685a00728c4f2534f4e18fafafae7037899be26f48cd41447033b5bcd93f872f",
+    "scripts/build.py": "1ec853bd2e65ecb3c351e036b44bc7d3efc90319e67309dd92d2d04c3f6af98a",
     "scripts/build_device_tests.py": "67665635448ec64079da5254bb7e3df402463868d3d2ba0366778107e7e705e1",
-    "scripts/run_key_probe.py": "3ac88281f61baf941d521f49082dd0cab4a2ea4e226939bbb5d367c0af09af05"
+    "scripts/run_key_probe.py": "7264e01faf0711ad0f9110f35dd1cb5d1e85dd691cceae90f7ad4189c13c17b4"
   },
   "mode": "patched",
   "input_sha256": "dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635",
-  "output_sha256": "5bcee49714a51de466505fefc7f8f0b62c9aabd152a8a0f4ea4e5b3f61e3ad44",
+  "output_sha256": "b5e2d324dceaa6ba50179f8dad5c7fdeb6815ef6e677b5ec1e27aa15b489d44d",
+  "apk": "D:\\Backup\\Desktop\\BBLL\\_local\\worktrees\\input-dialog-fix\\_local\\build\\20260913T012225680378-patched\\BBLL-rayneo-patched-signed.apk",
+  "package": "com.wayneshao.bbll",
   "certificate_sha256": "5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea",
   "badging": [
-    "package: name='com.xx.blbl' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+    "package: name='com.wayneshao.bbll' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
     "sdkVersion:'21'",
     "targetSdkVersion:'35'",
     "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
@@ -42,8 +47,14 @@
       "smali/com/xx/blbl/ui/fragment/k.smali",
       "smali/androidx/viewpager/widget/ViewPager.smali"
     ],
-    "resources": [],
-    "manifest": [],
+    "resources": [
+      "resources.arsc: package name only; resource IDs and payloads retained"
+    ],
+    "manifest": [
+      "package",
+      "permission/uses-permission: DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+      "provider authorities: androidx-startup, firebaseinitprovider"
+    ],
     "preserved_renderer_methods": [
       "install()V",
       "copyLeftEye()V",
@@ -61,27 +72,22 @@
       "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali": "55c60e2541b2ba60ce19f5bac6364b09a4df441f853450ed3ee743519ad766c1",
       "smali/com/xx/blbl/ui/fragment/k.smali": "d4dfaeea9fe378e43aa78bd747d40e89356211bc9b8fe4fe04d1fbef44b249f4",
       "smali/androidx/viewpager/widget/ViewPager.smali": "f3df02c70b51acf6f80eab20aa4d98ee3f7ac81c649915b21f66701051e9cf0b"
+    },
+    "package_identity": {
+      "from": "com.xx.blbl",
+      "to": "com.wayneshao.bbll",
+      "class_namespace": "com.xx.blbl"
     }
   },
   "comparison": {
     "changed_entries": [
+      "AndroidManifest.xml",
       "classes.dex",
-      "classes3.dex"
+      "classes3.dex",
+      "resources.arsc"
     ],
-    "preserved_payload_entries": 1045,
-    "class_count": 8556,
-    "changed_entry_details": {
-      "classes.dex": {
-        "sha256": "5ffd37cd786d6b0146b819efed907b9399831a964b1e5d53ea350561e9af4e7e",
-        "size": 8315176,
-        "compression": 8
-      },
-      "classes3.dex": {
-        "sha256": "869fe324001ec76f567477471d599bd46341f1050e97f05772f627657075fd69",
-        "size": 76180,
-        "compression": 8
-      }
-    }
+    "preserved_payload_entries": 1043,
+    "class_count": 8559
   },
   "tools": {
     "apktool.jar": "c0350abbab5314248dfe2ee0c907def4edd14f6faef1f5d372d3d4abd28f0431",
@@ -90,5 +96,23 @@
     "apksigner.jar": "00ef9948f843fe395d2440ae3ef41405b8040a6d5d46493bd1902ac0ee6deae7",
     "d8.jar": "305622ad00535684534eb8f742cbf5e628a9abc09d8ea4d39d1babb95bf0cee5",
     "zipalign.exe": "526ab698b9f57053d90e3241434c30b7e4c95c5cfe2764c67e96fb7adf35a89a"
-  }
+  },
+  "stable_comparison": {
+    "input_sha256": "954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc",
+    "changed_entries": [
+      "classes3.dex"
+    ],
+    "preserved_payload_entries": 1046
+  },
+  "input_focus_tests": {
+    "framework": "Robolectric 4.12.2 / Android 9",
+    "passed": 11,
+    "physical_input_verified": false
+  },
+  "dex_sha256": {
+    "classes.dex": "5ffd37cd786d6b0146b819efed907b9399831a964b1e5d53ea350561e9af4e7e",
+    "classes2.dex": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f",
+    "classes3.dex": "eb8a1b9f47914e8cce448ae348ef0095c7b4e4d063adab6912fdd3abf1064198"
+  },
+  "full_local_report": "D:\\Backup\\Desktop\\BBLL\\_local\\worktrees\\input-dialog-fix\\_local\\build\\20260913T012225680378-patched\\report.json"
 }

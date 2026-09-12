@@ -68,7 +68,7 @@ public final class WindowTests extends Instrumentation {
                 return;
             }
             if (args != null && "cursor".equals(args.getString("mode"))) getTargetContext().getSharedPreferences("BLBL", 0).edit().putBoolean("userAgree", false).commit();
-            Intent intent = new Intent().setClassName("com.xx.blbl", "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Intent intent = new Intent().setClassName(getTargetContext().getPackageName(), "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getTargetContext().startActivity(intent);
             long deadline = SystemClock.uptimeMillis() + 15000;
             while (activity == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
@@ -91,6 +91,7 @@ public final class WindowTests extends Instrumentation {
             else if (mode.equals("action")) action();
             else if (mode.equals("tv")) television();
             else if (mode.equals("settings")) settings();
+            else if (mode.equals("recovery")) recovery();
             else if (mode.equals("startup")) startup();
             else if (mode.equals("cursor")) { firstConsent(); twoFinger(); }
             else windows();
@@ -288,6 +289,74 @@ public final class WindowTests extends Instrumentation {
                     "right-eye mode selection " + (index == 1 ? "TV" : "cursor")));
         }
         note("No media playback was started by this settings test.");
+    }
+
+    private android.widget.ListView dialogList() {
+        ArrayList<View> views = new ArrayList<>(); collect(dialog.getWindow().getDecorView(), views);
+        for (View view : views) if (view instanceof android.widget.ListView && view.isShown())
+            return (android.widget.ListView) view;
+        throw new AssertionError("Visible dialog ListView missing");
+    }
+
+    private void recoverySwipe(boolean down) {
+        main(() -> {
+            long now = SystemClock.uptimeMillis();
+            dispatchTemple(dialog.getWindow(), 0, 1, 100, 100, now);
+            dispatchTemple(dialog.getWindow(), 2, 1, 100, down ? 160 : 40, now);
+            dispatchTemple(dialog.getWindow(), 1, 1, 100, down ? 160 : 40, now);
+        });
+        SystemClock.sleep(350);
+    }
+
+    private void loseListSelection() {
+        // Android clears AbsListView's selected item when a physical touch enters touch mode.
+        // Old direct-callback tests never exercised this framework transition.
+        setInTouchMode(true);
+        settle();
+        main(() -> check(dialogList().isInTouchMode() && dialogList().getSelectedItemPosition() < 0,
+                "framework touch mode cleared selected item while dialog is still open"));
+    }
+
+    private void recovery() {
+        check(templeId != -100, "actual right-temple device discovered for synthetic events");
+        main(() -> {
+            activity.getSharedPreferences("rayneo_adaptation", 0).edit().putBoolean("television", true).commit();
+            try { Class.forName("com.xx.blbl.rayneo.RayNeoSettings").getMethod("show", android.content.Context.class).invoke(null, activity); }
+            catch (Exception error) { throw new RuntimeException(error); }
+        });
+        awaitDialog(); main(() -> dialog = activeDialog()); settle();
+        main(() -> check(dialogList().getSelectedItemPosition() == 1, "mode chooser starts on saved navigation option"));
+        loseListSelection();
+        recoverySwipe(false);
+        main(() -> check(dialogList().getSelectedItemPosition() == 0, "first swipe recovers saved item and moves to mouse option"));
+        loseListSelection();
+        main(() -> tap(dialog.getWindow(), 10, 10, templeId));
+        SystemClock.sleep(550);
+        main(() -> check(!dialog.isShowing() && !activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", true),
+                "one tap after selection loss confirms newly selected mode"));
+
+        android.content.SharedPreferences business = activity.getSharedPreferences("BLBL", 0);
+        boolean hadQuality = business.contains("imageQualityLevel");
+        int oldQuality = business.getInt("imageQualityLevel", 0);
+        try {
+            main(() -> activity.getSharedPreferences("rayneo_adaptation", 0).edit().putBoolean("television", true).commit());
+            clickId("button_setting"); clickText("图片质量");
+            awaitDialog(); main(() -> dialog = activeDialog());
+            main(() -> { dialogList().requestFocusFromTouch(); dialogList().setSelection(1); }); settle();
+            loseListSelection(); recoverySwipe(false);
+            main(() -> check(dialogList().getSelectedItemPosition() == 0, "actual settings list recovers and moves upward"));
+            loseListSelection(); recoverySwipe(true);
+            main(() -> check(dialogList().getSelectedItemPosition() == 1, "next settings gesture keeps position and moves downward"));
+            loseListSelection();
+            main(() -> tap(dialog.getWindow(), 10, 10, templeId)); SystemClock.sleep(550);
+            main(() -> check(!dialog.isShowing() && business.getInt("imageQualityLevel", -1) == 1,
+                    "settings single tap reaches original choice callback"));
+        } finally {
+            android.content.SharedPreferences.Editor edit = business.edit();
+            if (hadQuality) edit.putInt("imageQualityLevel", oldQuality); else edit.remove("imageQualityLevel");
+            edit.commit();
+        }
+        note("No playback; forced framework touch-mode loss and synthetic gestures only, physical operation not claimed.");
     }
     private void show(boolean cancelable) {
         main(() -> {
@@ -491,7 +560,7 @@ public final class WindowTests extends Instrumentation {
 
             check(activity.isFinishing(), "temple cursor clicks original Reject callback"); });
         activity = null;
-        getTargetContext().startActivity(new Intent().setClassName("com.xx.blbl", "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getTargetContext().getPackageName(), "com.xx.blbl.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         long deadline = SystemClock.uptimeMillis() + 10000;
         while (activity == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
         if (activity == null) throw new AssertionError("Consent Activity did not reopen");
@@ -587,7 +656,8 @@ public final class WindowTests extends Instrumentation {
     private void screenshot(String name) {
         Bitmap screenshot = getUiAutomation().takeScreenshot();
         if (screenshot == null) throw new AssertionError("Screenshot missing");
-        File directory = new File(activity.getExternalFilesDir(null), "rayneo-validation"); directory.mkdirs();
+        File directory = new File(activity.getExternalFilesDir(null), "rayneo-window-validation");
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new AssertionError("Screenshot directory creation failed");
         try (FileOutputStream out = new FileOutputStream(new File(directory, name + ".png"))) {
             screenshot.compress(Bitmap.CompressFormat.PNG, 100, out);
         } catch (Exception error) { throw new RuntimeException(error); }

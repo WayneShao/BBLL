@@ -1,5 +1,7 @@
 # BBLL X3 Pro 维护边界
 
+2026-09-13更新：当前包为 `com.wayneshao.bbll`，维护的是原位图/TextureView显示路径上的输入恢复修复。RenderNode试验已封存。`NavigationFocus` 同时保存当前窗口的View焦点和ListView选中项；丢失时恢复有效行，等布局后再发原按键。窗口/内容/adapter变更取消待发操作。最新验证以 [输入记录](docs/validation-2026-09-13-input.md) 为准，以下旧版阶段结论保留历史语境。
+
 本轮以接手时实际安装的 cursor-v4 为基线，默认保留鼠标。电视按键模式是可选择的试验路径；不能用单一区域的焦点移动证明列表、侧栏、分页、弹窗之间都能正确导航。
 
 ## APK 与架构恢复

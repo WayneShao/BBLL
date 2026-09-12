@@ -11,6 +11,7 @@
 !/docs/
 !/config/
 **/__pycache__/
+**/.gradle/
 *.class
 *.dex
 *.apk

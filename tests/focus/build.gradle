@@ -1,0 +1,59 @@
+plugins { id 'java' }
+
+repositories {
+    maven { url = uri('../../_local/focus-maven'); metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() } }
+    mavenCentral(); google()
+}
+
+layout.buildDirectory = file('../../_local/focus-tests')
+sourceSets.main.java.srcDirs = ['../../src/main/java', '../../src/compile-stubs']
+sourceSets.test.java.srcDirs = ['java']
+java.sourceCompatibility = JavaVersion.VERSION_1_8
+java.targetCompatibility = JavaVersion.VERSION_1_8
+// The local JDK is 24; ASM 9.6 bundled with Robolectric cannot inspect its class-file version.
+configurations.configureEach {
+    resolutionStrategy.eachDependency { if (requested.group == 'org.ow2.asm') useVersion('9.8') }
+}
+def androidJar = providers.gradleProperty('androidJar').orElse('D:/Android/Sdk/platforms/android-35/android.jar')
+dependencies {
+    implementation files(androidJar)
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+}
+
+// This is a plain Java helper test project; extract Android test dependency classes from AARs.
+def aarDirectory = layout.buildDirectory.dir('aar-classes')
+def extractAars = tasks.register('extractTestAars') {
+    inputs.files(configurations.testRuntimeClasspath)
+    outputs.dir(aarDirectory)
+    doLast {
+        configurations.testRuntimeClasspath.files.findAll { it.name.endsWith('.aar') }.each { aar ->
+            copy {
+                from(zipTree(aar)) { include 'classes.jar'; rename { aar.name + '.jar' } }
+                into aarDirectory
+            }
+        }
+    }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.test {
+    dependsOn extractAars
+    classpath += files(aarDirectory.map { it.asFile.listFiles() ?: [] })
+    maxParallelForks = 1
+    if (file('../../_local/robolectric-sdk').isDirectory()) {
+        systemProperty 'robolectric.offline', 'true'
+        systemProperty 'robolectric.dependency.dir', file('../../_local/robolectric-sdk').absolutePath
+    }
+    testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
+}
+tasks.register('focusCheck', JavaExec) {
+    dependsOn testClasses, extractAars
+    classpath = sourceSets.test.runtimeClasspath + files(aarDirectory.map { it.asFile.listFiles() ?: [] })
+    mainClass = 'org.junit.runner.JUnitCore'
+    args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest'
+    if (file('../../_local/robolectric-sdk').isDirectory()) {
+        systemProperty 'robolectric.offline', 'true'
+        systemProperty 'robolectric.dependency.dir', file('../../_local/robolectric-sdk').absolutePath
+    }
+    timeout = java.time.Duration.ofSeconds(45)
+}

@@ -1,5 +1,15 @@
 # Repository Guidelines
 
+## Current Input Recovery Maintenance (2026-09-13)
+
+Work from `rayneo/input-dialog-fix`, based on the pre-RenderNode backup; an unchanged rebuild reproduced the installed stable APK hash `954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc`. Output package is `com.wayneshao.bbll`; class namespace remains `com.xx.blbl`. The RenderNode branch is archived under `archive/rayneo-rendernode-20260913` after the user reported whole-device reboot on manual playback. Do not reintroduce it.
+
+The current request is intermittent lost navigation selection in startup/settings dialogs. Maintain per-window `NavigationFocus` plus pending key target ownership. Preserve valid selection and original single/double-tap behavior. Do not replace original app listeners, renderer, player, mouse mode or external device handling.
+
+User requires minimal device operations. A baseline UI-only instrumentation attempt stopped before focus tests because its dialog never acquired usable window focus; a later window query timed out. The app was force-stopped and this did not establish the cause. Continue desktop helper regression and guarded APK checks; avoid repeated device experiments and all automatic playback. Distinguish desktop Android widget tests from physical glasses acceptance. See `docs/validation-2026-09-13-input.md`.
+
+Delivery completed 2026-09-13 01:27 +08:00: installed the input-only fix once, verified device APK SHA-256 `b5e2d324dceaa6ba50179f8dad5c7fdeb6815ef6e677b5ec1e27aa15b489d44d`, did not launch or test afterward. Eleven desktop Android-widget regressions and eight Python APK guards passed. Relative to stable954a only classes3.dex changes. Stop device work until new user direction; do not mistake this package for the archived renderer trial.
+
 ## Project Structure & Module Organization
 `apktool_out/` is the main editable apktool tree: update `AndroidManifest.xml`, `res/`, and `smali*/` here when patching the app. `apktool_mod/` and `apktool_out_phone_base/` are comparison baselines for alternate device variants; sync between them deliberately, not by accident. `decompiled/sources/` and `extracted/` are reference outputs from decompilation and APK extraction, so treat them as read-only lookup material. Hand-written helper classes are staged in `build_tmp/com/xx/blbl/...`, with a few top-level Java copies kept for quick iteration.
 

@@ -18,6 +18,7 @@ apk = Path(args.apk)
 report = json.loads((apk.parent / "report.json").read_text())
 if report["mode"] != "diagnostic" or report["output_sha256"] != sha256(apk.read_bytes()):
     raise ValueError("Expected the verified diagnostic APK and its matching report")
+package = report.get("package", "com.xx.blbl")
 if any(int(code) not in (19, 20, 21, 22, 23, 4) for code in args.keys.split(",")):
     raise ValueError("Probe accepts only DPAD, confirm and back")
 
@@ -38,10 +39,10 @@ with output.open("w", encoding="utf-8") as log:
     try:
         adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
         adb("shell", "wm", "dismiss-keyguard")
-        adb("shell", "am", "force-stop", "com.xx.blbl")
-        print(adb("shell", "am", "start", "-W", "-n", "com.xx.blbl/.ui.MainActivity", "--ez", "bbll.rayneo.key_probe", "true",
+        adb("shell", "am", "force-stop", package)
+        print(adb("shell", "am", "start", "-W", "-n", package + "/com.xx.blbl.ui.MainActivity", "--ez", "bbll.rayneo.key_probe", "true",
                   "--ez", "bbll.rayneo.gesture_probe", str(args.gestures).lower(), "--eia", "bbll.rayneo.key_sequence", args.keys), flush=True)
-        pid = adb("shell", "pidof", "com.xx.blbl").strip()
+        pid = adb("shell", "pidof", package).strip()
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             text = output.read_text(encoding="utf-8", errors="replace")
@@ -54,5 +55,5 @@ with output.open("w", encoding="utf-8") as log:
     finally:
         trace.terminate()
         trace.wait(timeout=10)
-        adb("shell", "am", "force-stop", "com.xx.blbl")
+        adb("shell", "am", "force-stop", package)
 print(output.read_text(encoding="utf-8", errors="replace"))

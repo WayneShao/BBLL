@@ -12,7 +12,7 @@ import android.view.ViewTreeObserver;
 import java.util.Locale;
 
 /** Owns all delayed input for one window, including the full synthetic touch stream. */
-public final class WindowInput implements View.OnAttachStateChangeListener, ViewTreeObserver.OnWindowFocusChangeListener, ViewTreeObserver.OnGlobalFocusChangeListener {
+public final class WindowInput implements View.OnAttachStateChangeListener, ViewTreeObserver.OnWindowFocusChangeListener, ViewTreeObserver.OnGlobalFocusChangeListener, ViewTreeObserver.OnPreDrawListener {
     public interface Target {
         boolean touch(MotionEvent event);
         boolean key(KeyEvent event);
@@ -27,7 +27,9 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final CursorGesture gesture;
     private final DirectKeys keys;
-    private java.lang.ref.WeakReference<View> lastFocus = new java.lang.ref.WeakReference<>(null);
+    private final NavigationFocus navigationFocus;
+    private final java.util.ArrayDeque<PendingKey> pendingNavigation = new java.util.ArrayDeque<>();
+    private final Runnable expireNavigation = new Runnable() { public void run() { pendingNavigation.clear(); } };
     private boolean television;
     private final NavigationGesture navigation = new NavigationGesture();
     private final ModeConfirmGate modeConfirm = new ModeConfirmGate();
@@ -52,6 +54,7 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
     public WindowInput(View host, Target target) {
         this.host = host;
         this.target = target;
+        navigationFocus = new NavigationFocus(host);
         television = RayNeoSettings.television(host.getContext());
         keys = new DirectKeys(new DirectKeys.Owner() {
             public void cancelKey(KeyEvent event) { if (WindowInput.this.host.isAttachedToWindow()) WindowInput.this.target.key(event); }
@@ -75,38 +78,38 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
     private void sendNavigationKey(int code) {
         if (!active()) return;
         final int token = generation;
-        boolean wasTouchMode = host.isInTouchMode();
-        View current = host.findFocus(), remembered = lastFocus.get();
-        View focus = wasTouchMode && usableFocus(remembered) ? remembered : current;
-        if (isTracing()) Log.d("BBLLRayNeoInput", "prepare key=" + code + " touchMode=" + wasTouchMode
-                + " current=" + RayNeoRuntime.describeFocus(current) + " remembered=" + RayNeoRuntime.describeFocus(remembered));
-        if (wasTouchMode) {
-            if (usableFocus(focus)) {
-                boolean originalTouchFocusable = focus.isFocusableInTouchMode();
-                focus.setFocusableInTouchMode(true);
-                try {
-                    // Establish the saved focus before leaving touch mode, avoiding default-search focus callbacks.
-                    if (focus.requestFocus() && generation == token && active()) focus.requestFocusFromTouch();
-                } finally { focus.setFocusableInTouchMode(originalTouchFocusable); }
-            } else host.requestFocusFromTouch();
-        }
+        boolean ready = navigationFocus.prepare();
         if (generation != token || !active()) return;
-        if (isTracing()) Log.d("BBLLRayNeoInput", "prepared key=" + code + " touchMode=" + host.isInTouchMode()
-                + " focus=" + RayNeoRuntime.describeFocus(host.findFocus()));
-        keys.send(code);
-    }
-    private boolean usableFocus(View view) {
-        return view != null && view.isAttachedToWindow() && view.isShown() && belongsToHost(view)
-                && view.getGlobalVisibleRect(new android.graphics.Rect());
-    }
-    private boolean belongsToHost(View view) {
-        while (view != host && view.getParent() instanceof View) view = (View) view.getParent();
-        return view == host;
+        View focus = navigationFocus.target();
+        if (focus == null) return;
+        if (pendingNavigation.size() >= 4) return;
+        pendingNavigation.addLast(new PendingKey(code, focus));
+        handler.removeCallbacks(expireNavigation);
+        if (ready) flushNavigation();
+        if (!pendingNavigation.isEmpty()) handler.postDelayed(expireNavigation, 400);
     }
     @Override public void onGlobalFocusChanged(View oldFocus, View newFocus) {
-        // Touch mode may move focus to an ancestor; keep the previous keyboard selection instead.
-        if (!host.isInTouchMode() && newFocus != null && belongsToHost(newFocus))
-            lastFocus = new java.lang.ref.WeakReference<>(newFocus);
+        if (!pendingNavigation.isEmpty() && !pendingNavigation.peekFirst().matches(host)) clearNavigation();
+        navigationFocus.remember();
+    }
+    private void clearNavigation() { pendingNavigation.clear(); handler.removeCallbacks(expireNavigation); }
+    private void flushNavigation() {
+        final int token = generation;
+        while (active() && token == generation && !pendingNavigation.isEmpty()) {
+            PendingKey next = pendingNavigation.removeFirst();
+            if (!next.matches(host)) { clearNavigation(); break; }
+            keys.send(next.code);
+        }
+        if (pendingNavigation.isEmpty()) handler.removeCallbacks(expireNavigation);
+    }
+    @Override public boolean onPreDraw() {
+        if (television && active()) {
+            navigationFocus.remember();
+            if (!pendingNavigation.isEmpty() && !pendingNavigation.peekFirst().matches(host)) clearNavigation();
+            int token = generation;
+            if (!pendingNavigation.isEmpty() && navigationFocus.prepare() && token == generation && active()) flushNavigation();
+        }
+        return true;
     }
 
     public void setUnmovedConfirm(Runnable confirm) {
@@ -150,6 +153,11 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
             television = RayNeoSettings.television(host.getContext());
             navigation.cancel();
             cancelPendingMedia();
+            if (television) {
+                int token = generation;
+                navigationFocus.prepare();
+                if (token != generation || !active() || navigationFocus.target() == null) return true;
+            }
         }
         clampCursor();
         target.cursor(x, y, !television);
@@ -261,6 +269,8 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
 
     private void cancelOutput() {
         generation++;
+        pendingNavigation.clear();
+        handler.removeCallbacks(expireNavigation);
         keys.cancel();
         cancelPendingMedia();
         if (streamDown) {
@@ -305,6 +315,7 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         if (observer != null && observer.isAlive()) {
             observer.removeOnWindowFocusChangeListener(this);
             observer.removeOnGlobalFocusChangeListener(this);
+            observer.removeOnPreDrawListener(this);
         }
         observer = null;
     }
@@ -312,12 +323,13 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         if (observer != null && observer.isAlive()) {
             observer.removeOnWindowFocusChangeListener(this);
             observer.removeOnGlobalFocusChangeListener(this);
+            observer.removeOnPreDrawListener(this);
         }
         observer = host.getViewTreeObserver();
         observer.addOnWindowFocusChangeListener(this);
         observer.addOnGlobalFocusChangeListener(this);
-        View focused = host.findFocus();
-        if (focused != null) lastFocus = new java.lang.ref.WeakReference<>(focused);
+        observer.addOnPreDrawListener(this);
+        navigationFocus.remember();
     }
     @Override public void onViewDetachedFromWindow(View view) {
         cancel();
@@ -325,6 +337,7 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         if (observer != null && observer.isAlive()) {
             observer.removeOnWindowFocusChangeListener(this);
             observer.removeOnGlobalFocusChangeListener(this);
+            observer.removeOnPreDrawListener(this);
         }
         observer = null;
     }
@@ -334,6 +347,37 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
             television = RayNeoSettings.television(host.getContext());
             if (television) target.cursor(x, y, false);
             RayNeoRuntime.active(this);
+        }
+    }
+
+    /** A postponed key belongs to the original focused content, not whatever appears next. */
+    private static final class PendingKey {
+        final int code;
+        final java.lang.ref.WeakReference<View> focus;
+        final java.lang.ref.WeakReference<android.widget.ListAdapter> adapter;
+        final int position, count;
+        final long id;
+        final Object item;
+        PendingKey(int code, View target) {
+            this.code = code; focus = new java.lang.ref.WeakReference<>(target);
+            android.widget.ListView list = target instanceof android.widget.ListView ? (android.widget.ListView) target : null;
+            android.widget.ListAdapter data = list == null ? null : list.getAdapter();
+            adapter = new java.lang.ref.WeakReference<>(data);
+            position = list == null ? -1 : list.getSelectedItemPosition();
+            count = data == null ? 0 : data.getCount();
+            boolean valid = position >= 0 && position < count;
+            id = valid ? data.getItemId(position) : 0;
+            item = valid ? data.getItem(position) : null;
+        }
+        boolean matches(View host) {
+            View target = focus.get();
+            if (target == null || target != host.findFocus() || !target.isAttachedToWindow() || !target.isShown() || !target.isEnabled()) return false;
+            if (!(target instanceof android.widget.ListView)) return true;
+            android.widget.ListAdapter data = ((android.widget.ListView) target).getAdapter();
+            return data != null && data == adapter.get() && data.getCount() == count
+                    && position >= 0 && position < count && data.isEnabled(position)
+                    && (!data.hasStableIds() || data.getItemId(position) == id)
+                    && java.util.Objects.equals(data.getItem(position), item);
         }
     }
 }

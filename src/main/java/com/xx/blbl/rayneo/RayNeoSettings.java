@@ -12,7 +12,7 @@ public final class RayNeoSettings {
     private static final int BUTTON_TAG = 0x7e00bb02;
     private RayNeoSettings() { }
 
-    public static boolean television(Context context) { return context.getSharedPreferences(PREFS, 0).getBoolean("television", false); }
+    public static boolean television(Context context) { return context.getSharedPreferences(PREFS, 0).getBoolean("television", true); }
     public static void television(Context context, boolean value) { context.getSharedPreferences(PREFS, 0).edit().putBoolean("television", value).apply(); }
 
     public static void install(View settingsRoot) {

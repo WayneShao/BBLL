@@ -1,5 +1,13 @@
 # Repository Guidelines
 
+## Current Mode Memory Delivery (2026-09-17)
+
+Continue on `rayneo/input-dialog-fix`, integrated into `rayneo/x3-pro`. The user requested re-reading the updated RayNeo skill, removing only the startup mode chooser, persisting the last choice, and keeping the settings entry; then explicitly requested installation. RayNeoRuntime no longer calls offerMode from focus/layout; the method and field are removed. Saved `rayneo_adaptation/television` false/true remain mouse/navigation; absent preference defaults to navigation without writing a value. Settings choice/cancel remains intact.
+
+Delivered `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-remembered-mode.apk`, SHA-256 `ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6`. One compatible installation on the verified same RayNeo at 2026-09-17 01:09 +08:00; installed hash verified. No app launch, playback or instrumentation. Stop device work until new direction. Relative to b5e2 input recovery only classes3.dex changed. Fifteen desktop widget tests and eight APK guards passed.
+
+Read `docs/validation-2026-09-17-mode-memory.md` for the honest existing-adaptation audit: no complete post-navigation recovery loop, limited ListView reorder recovery, unbound tap-confirm delay, empty-target BACK issue, and AppCenter platform-dialog coverage gap remain. Do not describe all input/windows as fully accepted. RenderNode stays archived; this change does not alter WindowInput, NavigationFocus, player or renderer. Prior delivery records below are historical.
+
 ## Current Input Recovery Maintenance (2026-09-13)
 
 Work from `rayneo/input-dialog-fix`, based on the pre-RenderNode backup; an unchanged rebuild reproduced the installed stable APK hash `954a355f31d0a9f4350845d860ab9670be29925902a3257b3c59956142e863bc`. Output package is `com.wayneshao.bbll`; class namespace remains `com.xx.blbl`. The RenderNode branch is archived under `archive/rayneo-rendernode-20260913` after the user reported whole-device reboot on manual playback. Do not reintroduce it.

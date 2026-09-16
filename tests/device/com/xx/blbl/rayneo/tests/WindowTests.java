@@ -85,14 +85,14 @@ public final class WindowTests extends Instrumentation {
             hadMode = activity.getSharedPreferences("rayneo_adaptation", 0).contains("television");
             savedMode = activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", true);
             note("Saved television mode=" + savedMode + " present=" + hadMode);
+            if (!mode.equals("cursor")) startup();
             if (mode.equals("windows") || mode.equals("cursor")) activity.getSharedPreferences("rayneo_adaptation", 0).edit().putBoolean("television", false).commit();
-            if (!mode.equals("cursor") && !mode.equals("startup")) { awaitDialog(); main(() -> activeDialog().cancel()); settle(); }
             if (mode.equals("inventory")) inventory();
             else if (mode.equals("action")) action();
             else if (mode.equals("tv")) television();
             else if (mode.equals("settings")) settings();
             else if (mode.equals("recovery")) recovery();
-            else if (mode.equals("startup")) startup();
+            else if (mode.equals("startup")) note("Startup memory verified without selecting a mode.");
             else if (mode.equals("cursor")) { firstConsent(); twoFinger(); }
             else windows();
         } catch (Throwable error) {
@@ -487,42 +487,24 @@ public final class WindowTests extends Instrumentation {
     }
 
     private void startup() {
-        awaitDialog();
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        boolean[] ready = {false};
+        do {
+            main(() -> ready[0] = activity.getWindow().getDecorView().hasWindowFocus());
+            if (!ready[0]) SystemClock.sleep(100);
+        } while (!ready[0] && SystemClock.uptimeMillis() < deadline);
+        check(ready[0], "main window gains focus without a startup mode chooser (consent must already be accepted)");
         main(() -> {
-            dialog = activeDialog();
-            check(dialog instanceof android.app.AlertDialog, "startup mode chooser is actual AlertDialog");
-            check(dialog.getWindow().getDecorView().getWidth() == 1280, "startup mode chooser is stereo");
-            check(!activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", false), "startup defaults to cursor");
-            View row = ((android.app.AlertDialog) dialog).getListView().getChildAt(1);
-            cursorTo(row);
-        }); SystemClock.sleep(150); screenshot("startup-mode-cursor");
-        main(() -> tap(dialog.getWindow(), 10, 10, templeId));
-        long deadline = SystemClock.uptimeMillis() + 3000;
-        while (!activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", false) && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
-        main(() -> check(activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", false) && !dialog.isShowing(), "cursor selects navigation globally"));
-        SystemClock.sleep(300);
-        main(() -> {
-            check(activeDialog() == null, "startup chooser does not reopen when main window regains focus");
-            try { Class.forName("com.xx.blbl.rayneo.RayNeoSettings").getMethod("show", android.content.Context.class).invoke(null, activity); }
-            catch (Exception error) { throw new RuntimeException(error); }
-        }); awaitDialog(); SystemClock.sleep(200);
-        main(() -> {
-            dialog = activeDialog();
-            android.widget.ListView list = ((android.app.AlertDialog) dialog).getListView();
-            note("Navigation chooser initial selected=" + list.getSelectedItemPosition());
-            long now = SystemClock.uptimeMillis();
-            dispatchTemple(dialog.getWindow(), 0, 1, 100, 100, now);
-            dispatchTemple(dialog.getWindow(), 2, 1, 100, 40, now);
-            dispatchTemple(dialog.getWindow(), 1, 1, 100, 40, now);
-        }); SystemClock.sleep(450);
-        main(() -> {
-            check(((android.app.AlertDialog) dialog).getListView().getSelectedItemPosition() == 0, "temple upward swipe sends original key to chooser list");
-            tap(dialog.getWindow(), 10, 10, templeId);
+            check(activeDialog() == null, "no automatic mode chooser");
+            try {
+                Object state = activity.getWindow().getDecorView().getTag(0x7e00bb01);
+                java.lang.reflect.Field inputField = state.getClass().getDeclaredField("input"); inputField.setAccessible(true);
+                Object input = inputField.get(state);
+                java.lang.reflect.Field modeField = input.getClass().getDeclaredField("television"); modeField.setAccessible(true);
+                boolean expected = activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", true);
+                check(modeField.getBoolean(input) == expected, "current window uses persisted mode or first-install navigation default");
+            } catch (Exception error) { throw new RuntimeException(error); }
         });
-        deadline = SystemClock.uptimeMillis() + 3000;
-        while (activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", false) && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
-        main(() -> check(!activity.getSharedPreferences("rayneo_adaptation", 0).getBoolean("television", true) && !dialog.isShowing(), "navigation single tap selects cursor globally"));
-        note("Mode selection uses application-process key injection; physical gestures remain unverified.");
     }
 
     private void cursorTo(View view) {
@@ -570,7 +552,7 @@ public final class WindowTests extends Instrumentation {
         main(() -> tap(dialog.getWindow(), 10, 10, templeId)); SystemClock.sleep(600);
         main(() -> check(!dialog.isShowing() && !activity.isFinishing(), "temple cursor clicks original Accept callback once"));
         note("Consent callbacks tested with synthetic temple motion; no video selected.");
-        awaitDialog(); main(() -> activeDialog().cancel()); settle();
+        startup();
     }
     private void awaitDialog() {
         long deadline = SystemClock.uptimeMillis() + 8000;

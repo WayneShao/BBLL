@@ -115,7 +115,6 @@ public final class RayNeoRuntime {
         int requestedWidth, requestedHeight;
         int touchEye;
         boolean applying;
-        boolean modeOffered;
         State(Window window, Activity activity, Dialog dialog) {
             this.window = window; this.activity = activity; this.dialog = dialog;
             decor = (ViewGroup) window.getDecorView();
@@ -227,7 +226,6 @@ public final class RayNeoRuntime {
                     }
                 });
             }
-            if (name.equals("onWindowFocusChanged") && Boolean.TRUE.equals(args[0])) offerMode();
             if (name.equals("onWindowAttributesChanged") && stereo != null && !applying) {
                 WindowManager.LayoutParams attrs = (WindowManager.LayoutParams) args[0];
                 if (attrs.width != displayWidth(decor.getContext())) requestedWidth = attrs.width;
@@ -254,13 +252,7 @@ public final class RayNeoRuntime {
         }
         @Override public int width() { return Math.max(1, decor.getWidth() / 2); }
         @Override public int height() { return Math.max(1, decor.getHeight()); }
-        void offerMode() {
-            if (activity == null || modeOffered || activity.isFinishing() || !input.isActive()) return;
-            modeOffered = true;
-            RayNeoSettings.show(activity);
-        }
         @Override public void onGlobalLayout() {
-            offerMode();
             if (activity == null) return;
             ViewGroup content = (ViewGroup) decor.findViewById(android.R.id.content);
             if (content == null || content.getChildCount() == 0) return;

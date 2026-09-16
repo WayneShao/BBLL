@@ -4,9 +4,9 @@
 
 维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前包名为用户指定的 `com.wayneshao.bbll`，版本1.5.2 / 126，组件类名仍为 `com.xx.blbl`。输入恢复修复以同包954a版本为基线；RenderNode支线已封存，不包含在本分支。
 
-当前已安装输入修复包：本地 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-input-recovery.apk`，SHA-256 `b5e2d324dceaa6ba50179f8dad5c7fdeb6815ef6e677b5ec1e27aa15b489d44d`。只覆盖安装并核对哈希，未自动启动；物理触控体验待用户确认。
+当前已安装模式记忆版：本地 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-remembered-mode.apk`，SHA-256 `ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6`。启动沿用保存模式，不弹模式选择；设置 → 关于应用保留切换。已有选择优先，无历史选择时默认光标导航。只覆盖安装并核对哈希，未自动启动或播放。
 
-输入修复分支：`rayneo/input-dialog-fix`，验证后合入维护分支 `rayneo/x3-pro`。本次说明见 [输入恢复记录](docs/validation-2026-09-13-input.md)，既有架构见 [RAYNEO.md](RAYNEO.md)。[9月9日记录](docs/validation-2026-09-09.md) 属于历史APK，验证结论不跨包沿用。
+维护工作在 `rayneo/input-dialog-fix`，验证后合入 `rayneo/x3-pro`。最新行为与审查边界见 [9月17日模式记忆记录](docs/validation-2026-09-17-mode-memory.md)，此前输入修复见 [9月13日记录](docs/validation-2026-09-13-input.md)，既有架构见 [RAYNEO.md](RAYNEO.md)。旧记录属于对应历史APK，验证结论不跨包沿用。
 
 ## 构建输入
 

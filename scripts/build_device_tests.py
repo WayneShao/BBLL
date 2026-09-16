@@ -1,5 +1,6 @@
 """Build an optional same-certificate instrumentation APK without Gradle or third-party test dependencies."""
 import json
+import datetime
 import os
 from pathlib import Path
 import subprocess
@@ -13,7 +14,7 @@ java, javac = cfg.get("java", "java"), cfg.get("javac", "javac")
 sdk = Path(cfg.get("sdk", "D:/Android/Sdk"))
 bt = sdk / "build-tools" / cfg.get("build_tools", "35.0.1")
 android = sdk / "platforms/android-35/android.jar"
-out = ROOT / "_local/device-tests"
+out = ROOT / "_local/device-tests" / datetime.datetime.now().strftime("%Y%m%dT%H%M%S%f")
 out.mkdir(parents=True, exist_ok=True)
 log = out / "build.log"
 classes, dex = out / "classes", out / "dex"
@@ -38,3 +39,4 @@ if json.loads((ROOT / "config/input.json").read_text())["certificate_sha256"] no
     raise ValueError("Test APK certificate mismatch")
 print(signed)
 print("SHA-256", sha256(signed.read_bytes()))
+(ROOT / "_local/last-device-tests.txt").write_text(str(signed), encoding="utf-8")

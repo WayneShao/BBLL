@@ -1,5 +1,14 @@
 # Repository Guidelines
 
+## Latest Skill Delivery (2026-10-09)
+
+Continue on `rayneo/input-dialog-fix`, integrated into `rayneo/x3-pro`. Latest skill maintenance adds per-window two-finger MENU, delayed tap/item ownership (including a guarded RecyclerView bind epoch), bounded post-navigation recovery, SDK dialog coverage, and active-window messages. Startup still silently restores the saved mouse/navigation choice; only Settings opens the chooser. Existing player/renderer remains intact; RenderNode stays archived.
+
+Delivered `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-skill-20261009.apk`, SHA-256 `39c75c905fbe21dd5dd937c1be38b136686f66eec67b86f87327e7d76ec11a07`. One compatible preserve-data installation on the verified same RayNeo; device APK hash matched and boot ID unchanged. No launch, playback or instrumentation. Stop device work until new direction. User objected to scope expansion: do not add more SDK/framework work or broaden another input fix without first identifying that extra scope.
+
+41 desktop Android widget tests, four pure-Java gesture groups and 9 Python guards passed. Relative to remembered-mode ffe7 only classes.dex/classes3.dex change; 1045 other payload entries retained. Desktop Binder injection is shadowed, so physical gestures, optical output and actual per-page MENU handling remain pending. See docs/validation-2026-10-09.md and docs/build-report-current.json. Rollback remains remembered-mode ffe7 and commit878abb5; not the archived renderer APK.
+
+
 ## Current Mode Memory Delivery (2026-09-17)
 
 Continue on `rayneo/input-dialog-fix`, integrated into `rayneo/x3-pro`. The user requested re-reading the updated RayNeo skill, removing only the startup mode chooser, persisting the last choice, and keeping the settings entry; then explicitly requested installation. RayNeoRuntime no longer calls offerMode from focus/layout; the method and field are removed. Saved `rayneo_adaptation/television` false/true remain mouse/navigation; absent preference defaults to navigation without writing a value. Settings choice/cancel remains intact.

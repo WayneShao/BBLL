@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import struct
 import sys
 import zipfile
 
@@ -45,7 +46,9 @@ def build(args):
     base = Path(args.input or ROOT / pin["file"]).resolve()
     if sha256(base.read_bytes()) != pin["sha256"]:
         raise ValueError("Input APK hash mismatch; identify the new version and revalidate patch entries first")
-    entries, _ = inspect_entries(base)
+    entries, input_classes = inspect_entries(base)
+    if {name for name in entries if re.fullmatch(r"classes(?:[2-9]|[1-9][0-9]+)?\.dex", name)} != set(pin["dex_sha256"]):
+        raise ValueError("Input DEX distribution changed; reassign helper space before patching")
     for name, digest in pin["dex_sha256"].items():
         if entries[name]["sha256"] != digest:
             raise ValueError(f"Input DEX mismatch: {name}")
@@ -140,12 +143,31 @@ def build(args):
     badging = run([bt / "aapt.exe", "dump", "badging", output], log)
     if f"name='{output_package}' versionCode='{pin['version_code']}' versionName='{pin['version_name']}'" not in badging:
         raise ValueError("Output APK identity mismatch")
+    labels = [s for s in badging.splitlines() if s.startswith("application-label")]
+    if not labels or any(not s.endswith(":'BBLL'") for s in labels):
+        raise ValueError("Original BBLL application label changed")
+    if not any(s.startswith("launchable-activity:") and "label='BBLL'" in s for s in badging.splitlines()):
+        raise ValueError("Original launcher label changed")
     comparison = compare_entries(base, output, allowed_entries)
+    _, output_classes = inspect_entries(output)
+    if set(input_classes) - set(output_classes):
+        raise ValueError("Original business classes missing from output")
+    if any(not name.startswith("Lcom/xx/blbl/rayneo/") for name in set(output_classes) - set(input_classes)):
+        raise ValueError("Unexpected injected class outside adaptation namespace")
+    dex_summary = {}
+    with zipfile.ZipFile(output) as archive:
+        for name in pin["dex_sha256"]:
+            data = archive.read(name)
+            fields, methods, classes_count = [struct.unpack_from("<I", data, pos)[0] for pos in (80, 88, 96)]
+            if methods > 65536 or fields > 65536:
+                raise ValueError("DEX reference limit exceeded: " + name)
+            dex_summary[name] = {"fields": fields, "methods": methods, "classes": classes_count, "sha256": sha256(data)}
     if any(sha256((ROOT / name).read_bytes()) != digest for name, digest in source_hashes.items()):
         raise ValueError("Maintenance source changed during build; rerun against a stable source snapshot")
     report = {"source_sha256": source_hashes, "mode": mode, "input_sha256": pin["sha256"], "output_sha256": sha256(output.read_bytes()),
               "apk": str(output), "package": output_package, "certificate_sha256": pin["certificate_sha256"],
-              "badging": [s for s in badging.splitlines() if s.startswith(("package:", "sdkVersion:", "targetSdkVersion:", "native-code:", "application-debuggable"))],
+              "badging": [s for s in badging.splitlines() if s.startswith(("package:", "sdkVersion:", "targetSdkVersion:", "native-code:", "application-debuggable", "application-label:", "launchable-activity:"))],
+              "dex": dex_summary,
               "patches": patch_report, "comparison": comparison,
               "tools": {str(p.name): sha256(p.read_bytes()) for p in [apktool, baksmali, android, bt / "lib/apksigner.jar", bt / "lib/d8.jar", bt / "zipalign.exe"]}}
     (job / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

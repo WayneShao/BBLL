@@ -2,7 +2,7 @@
 
 This is an isolated Java test project for the maintained helpers, not a reconstruction of BBLL's original source project. It exercises real Android 9 ListView focus/selection and touch-mode code through Robolectric 4.12.2. The device is Android 12; desktop tests do not establish physical temple behavior or ordinary-device Binder injection permissions.
 
-`LocalKeys` replaces only the process/Binder key injection with dispatch to the real test content. One test attaches a synthetic right-temple device to a MotionEvent shadow. No test contacts an Android device or plays video. Production renderer/player code is outside this test project.
+`LocalKeys` replaces only the process/Binder key injection with dispatch to the real test content. Gesture tests attach a synthetic right-temple device to a MotionEvent shadow. No test contacts an Android device or plays video. Production renderer/player code is outside this test project.
 
 ```powershell
 # Gradle 8.14.1, JDK 24, Android SDK platform 35 were used locally.
@@ -15,4 +15,4 @@ Use `-PandroidJar=PATH_TO_ANDROID_JAR` if the platform jar is elsewhere. The def
 
 Reports and build outputs stay under `_local/focus-tests`. `focusCheck` invokes JUnitCore directly, avoiding a Gradle 8.14.1 failure-mapper loop observed when an earlier test-environment setup exception had a circular cause chain.
 
-`ModePersistenceTest` adds four cases for saved mouse/navigation modes, startup/resume/recreation without a chooser, fresh-install navigation default, and explicit settings selection/cancel. It replaces only the RayNeo device eligibility check; the real runtime window callbacks and settings dialog are exercised. Together with the eleven existing focus cases, the current suite contains fifteen tests. The test directly calls the settings dialog; the actual About-page button entry is also checked in generated Smali, not claimed as a physical UI test.
+`ModePersistenceTest` adds four cases for saved mouse/navigation modes, startup/resume/recreation without a chooser, fresh-install navigation default, and explicit settings selection/cancel. It replaces only the RayNeo device eligibility check; the real runtime window callbacks and settings dialog are exercised. The current suite contains 41 tests, including original cases, item/content ownership, two-finger and hover sequences, recovery after navigation, SDK messages and delayed Dialog installation. The test directly calls the settings dialog; the actual About-page button entry is also checked in generated Smali, not claimed as a physical UI test.

@@ -38,12 +38,7 @@ public class WindowFocusRecoveryTest {
 
     @Implements(value=DirectKeys.class, isInAndroidSdk=false)
     public static class LocalKeys {
-        @org.robolectric.annotation.RealObject DirectKeys actual;
-        @Implementation public void send(int code) {
-            delivery.accept(code);
-            DirectKeys.Owner owner = org.robolectric.util.ReflectionHelpers.getField(actual, "owner");
-            owner.completed(code);
-        }
+        @Implementation public void send(int code) { delivery.accept(code); }
     }
 
     static class Host extends FrameLayout {
@@ -164,14 +159,11 @@ public class WindowFocusRecoveryTest {
         assertFalse(host.isInTouchMode()); assertEquals(1, list.getSelectedItemPosition());
     }
     private void enterTouchMode() {
-        // Hold automatic regain recovery while exercising the separate input-time recovery path.
-        input.pause(true);
         new android.app.Instrumentation().setInTouchMode(true);
         Object root = org.robolectric.util.ReflectionHelpers.callInstanceMethod(host, "getViewRootImpl");
         org.robolectric.shadows.ShadowViewRootImpl shadow = org.robolectric.shadow.api.Shadow.extract(root);
         shadow.callWindowFocusChanged(true); ShadowLooper.idleMainLooper();
         assertTrue("framework root is really in touch mode", host.isInTouchMode());
-        input.pause(false);
     }
     private void temple(int action, long down) {
         MotionEvent event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, 100, 100, 1, 1, 0, 1, 1, 42, 0);
@@ -210,176 +202,4 @@ public class WindowFocusRecoveryTest {
         assertEquals("recovery callback changed content before queuing", 0, clicks);
     }
     @After public void cleanup() { if (input != null) input.destroy(); if (activity != null) activity.finish(); delivery = null; }
-
-    private void advance(long millis) {
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis));
-    }
-    private void tap() {
-        long down = android.os.SystemClock.uptimeMillis();
-        temple(MotionEvent.ACTION_DOWN, down); advance(20); temple(MotionEvent.ACTION_UP, down);
-    }
-    @Test public void delayedTapDoesNotConfirmAnotherSelectedRow() {
-        tap(); list.setSelection(1); layout(); advance(350); layout();
-        assertEquals("tap belongs to row C, not newly selected B", 0, clicks);
-    }
-    @Test public void delayedTapDoesNotConfirmReplacementContent() {
-        tap(); host.removeView(list);
-        android.widget.Button button = new android.widget.Button(activity);
-        button.setOnClickListener(v -> clicks++);
-        host.addView(button, new FrameLayout.LayoutParams(200, 100)); button.requestFocus();
-        layout(); advance(350); layout();
-        assertEquals(0, clicks);
-    }
-    @Test public void emptyContentStillAcceptsDoubleTapBack() {
-        host.removeAllViews(); layout();
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        tap(); advance(60); tap(); advance(350);
-        assertEquals(java.util.Arrays.asList(KeyEvent.KEYCODE_BACK), codes);
-    }
-    @Test public void regainedWindowRestoresSelectionWithoutAnotherGesture() {
-        input.onWindowFocusChanged(false); loseSelection();
-        input.onWindowFocusChanged(true); layout(); advance(30); layout();
-        assertEquals(2, list.getSelectedItemPosition()); assertEquals(0, clicks);
-    }
-    @Test public void reorderedStableIdIsRecoveredAtNewPosition() throws Exception {
-        java.util.List<String> data = new java.util.ArrayList<>(java.util.Arrays.asList("A", "B", "C", "D"));
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1, data) {
-            @Override public boolean hasStableIds() { return true; }
-            @Override public long getItemId(int position) { return getItem(position).charAt(0); }
-        };
-        list.setAdapter(adapter); list.setSelection(2); layout();
-        loseSelection(); java.util.Collections.swap(data, 1, 2);
-        key(KeyEvent.KEYCODE_DPAD_CENTER);
-        assertEquals("C moved from 2 to 1", 1, clicked);
-    }
-    private void multi(int action, long down, int[] ids, float[] xs, float[] ys, int flags) {
-        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[ids.length];
-        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[ids.length];
-        for (int i = 0; i < ids.length; i++) {
-            props[i] = new MotionEvent.PointerProperties(); props[i].id = ids[i]; props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
-            coords[i] = new MotionEvent.PointerCoords(); coords[i].x = xs[i]; coords[i].y = ys[i]; coords[i].pressure = 1; coords[i].size = 1;
-        }
-        MotionEvent e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, ids.length, props, coords, 0, 0, 1, 1, 42, 0, 0x5002, flags);
-        org.robolectric.Shadows.shadowOf(e).setDevice(org.robolectric.shadows.ShadowInputDevice.makeInputDeviceNamed("cyttsp5_mt"));
-        try { assertTrue(input.motion(e)); } finally { e.recycle(); }
-        advance(10);
-    }
-    private void twoFinger(boolean firstUp, boolean moveRemaining, int flags) {
-        long down = android.os.SystemClock.uptimeMillis();
-        multi(0, down, new int[]{4}, new float[]{100}, new float[]{100}, 0);
-        multi(5 | (1 << 8), down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-        multi(6 | ((firstUp ? 0 : 1) << 8), down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, flags);
-        int id = firstUp ? 9 : 4; float x = firstUp ? 150 : 100;
-        if (moveRemaining) multi(2, down, new int[]{id}, new float[]{x + 60}, new float[]{100}, 0);
-        multi(1, down, new int[]{id}, new float[]{x}, new float[]{firstUp ? 150 : 100}, 0);
-        multi(1, down, new int[]{id}, new float[]{x}, new float[]{firstUp ? 150 : 100}, 0);
-    }
-    @Test public void twoFingerTapCancelsOldTapAndSendsMenuOnceForEitherLiftOrder() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        tap(); twoFinger(true, false, 0); advance(350);
-        twoFinger(false, false, 0); advance(350);
-        assertEquals(java.util.Arrays.asList(KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_MENU), codes);
-        assertEquals(0, clicks);
-    }
-    @Test public void remainingPointerMoveOrCanceledLiftMustNotBecomeMenu() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        twoFinger(true, true, 0); twoFinger(false, false, 0x20); advance(350);
-        assertTrue(codes.isEmpty());
-    }
-    @Test public void lostSelectionAfterDirectionRecoversWithoutReplayingIt() throws Exception {
-        final int[] delivered = {0};
-        delivery = code -> { delivered[0]++; list.onTouchModeChanged(true); };
-        key(KeyEvent.KEYCODE_DPAD_DOWN); advance(450); layout();
-        assertEquals(1, delivered[0]); assertEquals(2, list.getSelectedItemPosition()); assertEquals(0, clicks);
-    }
-    @Test public void handledDirectionWithoutMovementAndBoundaryDoNotResetOrRepeat() throws Exception {
-        final int[] delivered = {0}; delivery = code -> delivered[0]++;
-        key(KeyEvent.KEYCODE_DPAD_DOWN); advance(450); layout();
-        assertEquals(2, list.getSelectedItemPosition()); assertEquals(1, delivered[0]);
-        list.setSelection(3); layout(); key(KeyEvent.KEYCODE_DPAD_DOWN); advance(450); layout();
-        assertEquals(3, list.getSelectedItemPosition()); assertEquals(2, delivered[0]);
-    }
-    @Test public void emptyListCanAcquireLaterDataWithoutAnAutomaticConfirm() {
-        list.setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1));
-        layout(); input.onGlobalLayout(); advance(450); layout();
-        list.setAdapter(new ArrayAdapter<>(activity, android.R.layout.simple_list_item_1, new String[]{"new A"}));
-        layout(); input.onGlobalLayout(); advance(450); layout();
-        assertEquals(0, list.getSelectedItemPosition()); assertEquals(0, clicks);
-    }
-    @Test public void recycledFocusedCardCancelsDelayedConfirmation() {
-        host.removeAllViews(); android.widget.Button card = new android.widget.Button(activity);
-        host.addView(card, new FrameLayout.LayoutParams(640, 480)); card.setOnClickListener(v -> clicks++);
-        card.requestFocus(); layout(); com.xx.blbl.rayneo.ViewIdentity.bound(card);
-        tap(); com.xx.blbl.rayneo.ViewIdentity.bound(card); advance(350);
-        assertEquals(0, clicks);
-    }
-    @Test public void twoFingerGestureCannotOpenMenuAfterContentReplacement() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        long down = android.os.SystemClock.uptimeMillis();
-        multi(0, down, new int[]{4}, new float[]{100}, new float[]{100}, 0);
-        multi(261, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-        host.removeView(list); android.widget.Button other = new android.widget.Button(activity);
-        host.addView(other); other.requestFocus(); layout();
-        multi(262, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-        multi(1, down, new int[]{4}, new float[]{100}, new float[]{100}, 0); advance(350);
-        assertTrue(codes.isEmpty()); assertEquals(0, clicks);
-    }
-    @Test public void twoFingerScrollReturnToOriginThirdPointerAndTimeoutDoNotOpenMenu() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        for (int invalid = 0; invalid < 4; invalid++) {
-            long down = android.os.SystemClock.uptimeMillis();
-            multi(0, down, new int[]{4}, new float[]{100}, new float[]{100}, 0);
-            multi(261, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-            if (invalid == 0) {
-                multi(2, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{160, 210}, 0);
-                multi(2, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-            } else if (invalid == 1) multi(517, down, new int[]{4, 9, 12}, new float[]{100, 150, 200}, new float[]{100, 150, 200}, 0);
-            else if (invalid == 2) advance(501);
-            else multi(3, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-            multi(262, down, new int[]{4, 9}, new float[]{100, 150}, new float[]{100, 150}, 0);
-            multi(1, down, new int[]{4}, new float[]{100}, new float[]{100}, 0); advance(350);
-        }
-        assertTrue(codes.isEmpty()); assertEquals(0, clicks);
-    }
-    @Test public void leftTouchpadAndBluetoothMouseRemainOutsideTempleRecognizer() {
-        for (String name : new String[]{"cyttsp6_mt", "CapSense buttons", "Bluetooth Mouse"}) {
-            MotionEvent e = MotionEvent.obtain(0, 1, MotionEvent.ACTION_DOWN, 100, 100, 0);
-            org.robolectric.Shadows.shadowOf(e).setDevice(org.robolectric.shadows.ShadowInputDevice.makeInputDeviceNamed(name));
-            try { assertFalse(input.motion(e)); } finally { e.recycle(); }
-        }
-    }
-    @Test public void tapsOnDifferentContentNeverCombineIntoBack() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        tap(); host.removeView(list); android.widget.Button next = new android.widget.Button(activity);
-        host.addView(next, new FrameLayout.LayoutParams(640, 480)); next.requestFocus(); layout();
-        tap(); advance(350);
-        assertFalse(codes.contains(KeyEvent.KEYCODE_BACK));
-        assertEquals(java.util.Arrays.asList(KeyEvent.KEYCODE_DPAD_CENTER), codes);
-    }
-    @Test public void directionStartedOnRemovedContentDoesNotMoveReplacement() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        long down = android.os.SystemClock.uptimeMillis();
-        multi(0, down, new int[]{4}, new float[]{100}, new float[]{100}, 0);
-        host.removeView(list); android.widget.Button next = new android.widget.Button(activity);
-        host.addView(next, new FrameLayout.LayoutParams(640, 480)); next.requestFocus(); layout();
-        multi(2, down, new int[]{4}, new float[]{100}, new float[]{300}, 0);
-        multi(1, down, new int[]{4}, new float[]{100}, new float[]{300}, 0); advance(350);
-        assertTrue(codes.isEmpty());
-    }
-    @Test public void newHoverSessionWorksAfterCancellationInBothModes() {
-        java.util.List<Integer> codes = new java.util.ArrayList<>(); delivery = codes::add;
-        for (boolean tv : new boolean[]{true, false}) {
-            activity.getSharedPreferences("rayneo_adaptation", 0).edit().putBoolean("television", tv).commit();
-            input.cancel();
-            long time = android.os.SystemClock.uptimeMillis();
-            multi(9, time, new int[]{4}, new float[]{100}, new float[]{100}, 0);
-            multi(7, time, new int[]{4}, new float[]{180}, new float[]{100}, 0);
-            multi(10, time, new int[]{4}, new float[]{180}, new float[]{100}, 0);
-            if (tv) assertEquals(java.util.Arrays.asList(KeyEvent.KEYCODE_DPAD_RIGHT), codes);
-            else {
-                float x = org.robolectric.util.ReflectionHelpers.getField(input, "x");
-                assertTrue(x > 320); assertEquals(1, codes.size());
-            }
-        }
-    }
 }

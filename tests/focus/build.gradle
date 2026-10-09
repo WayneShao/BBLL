@@ -50,7 +50,7 @@ tasks.register('focusCheck', JavaExec) {
     dependsOn testClasses, extractAars
     classpath = sourceSets.test.runtimeClasspath + files(aarDirectory.map { it.asFile.listFiles() ?: [] })
     mainClass = 'org.junit.runner.JUnitCore'
-    args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest', 'com.xx.blbl.focus.tests.ModePersistenceTest', 'com.xx.blbl.focus.tests.WindowMessagesTest'
+    args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest', 'com.xx.blbl.focus.tests.ModePersistenceTest'
     if (file('../../_local/robolectric-sdk').isDirectory()) {
         systemProperty 'robolectric.offline', 'true'
         systemProperty 'robolectric.dependency.dir', file('../../_local/robolectric-sdk').absolutePath

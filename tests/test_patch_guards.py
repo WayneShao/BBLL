@@ -17,10 +17,6 @@ spec.loader.exec_module(patches)
 
 
 class ArtifactGuards(unittest.TestCase):
-    def test_exact_method_name_not_suffix(self):
-        source = ".method restart()V\n    return-void\n.end method\n.method start()V\n    return-void\n.end method\n"
-        self.assertTrue(patches.method(source, "start()V").startswith(".method start()V"))
-
     def test_reject_wrong_apk_before_build(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/build.py"), "--input", str(ROOT / "BBLL1.5.2.apk")], capture_output=True)
         self.assertNotEqual(result.returncode, 0)

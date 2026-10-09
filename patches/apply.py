@@ -11,15 +11,7 @@ EXPECTED = {
     "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper.smali": "2afb50f3b08d49824b85a6908749fabcf659036476a7c5c35e2c43529c11cab2",
     "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali": "ee1d0edb7d2dee2a55163eecb78e1f4189257c74c6ae1afb274d0b76a4074db9",
     "smali/com/xx/blbl/ui/fragment/k.smali": "c0805fed6cfb054510596bd6e97fc2eb0d928158f1e4eed52372ac865b0ac30f",
-    "smali/androidx/viewpager/widget/ViewPager.smali": "040af0243bd22f9b494c12081c35403a595551dc23271fac4ee5ecb2c6ed6b8f",
-    "smali/com/microsoft/appcenter/distribute/Distribute.smali": "d9c2c6e022389fa1f4b82d936aef3945106a4bf4685c3daebc33491342cc3a91",
-    "smali/com/microsoft/appcenter/distribute/b.smali": "f5bdfdb0a2974dac7467a22c5b332ec3c19baaecb961d379c0141989ac49c768",
-    "smali/com/microsoft/appcenter/distribute/d.smali": "849d418b4b1cd7f7c5b992f23c29c67deecd25d21e276e06a217bd1b344b8df1",
-    "smali/com/microsoft/appcenter/distribute/k.smali": "2e59f1d6e569a64ac648aaaaecb2ef65e9a569c9f42820becb9a1ad1a7e0d85e",
-    "smali/com/microsoft/appcenter/distribute/l.smali": "c59d7d272e49a8054dd39b449a9d0d509e29e62eec9d57fee627d5653524bc12",
-    "smali/m3.1/b.smali": "e05092ade45b79a67ccfb7d2affdd074b8caeeb0d1cb4e77cadd566089420ee2",
-    "smali/o2.1/c.smali": "7143873d29b3a50da5d408bf028ab942e13dc6dcda937796cac304b700e5652d",
-    "smali/androidx/recyclerview/widget/E.smali": "00443662352a683a6516113ab89fc46ecd230c06f768dac96100b54fb8a97b61"
+    "smali/androidx/viewpager/widget/ViewPager.smali": "040af0243bd22f9b494c12081c35403a595551dc23271fac4ee5ecb2c6ed6b8f"
 }
 RUNTIME = "Lcom/xx/blbl/rayneo/RayNeoRuntime;"
 HELPER = "Lcom/xx/blbl/x3/RayneoMirrorHelper;"
@@ -37,8 +29,7 @@ def once(text, old, new):
 
 
 def method(text, signature):
-    matches = [m for m in re.finditer(r"(?m)^\.method [^\r\n]+\r?\n[\s\S]*?^\.end method", text)
-               if m[0].splitlines()[0].rsplit(" ", 1)[-1] == signature]
+    matches = list(re.finditer(r"(?m)^\.method [^\r\n]*" + re.escape(signature) + r"\r?\n[\s\S]*?^\.end method", text))
     if len(matches) != 1:
         raise ValueError(f"Expected one method {signature}; found {len(matches)}")
     return matches[0].group()
@@ -75,30 +66,7 @@ def apply(tree):
             raise ValueError("Source identity mismatch: " + path)
         texts[path] = data.decode("utf-8")
     paths = list(EXPECTED)
-    main, dialog, player, helper, controller, settings, pager = [texts[p] for p in paths[:7]]
-    extras = {p: texts[p] for p in paths[7:]}
-    distribute_path = paths[7]
-    old = method(extras[distribute_path], "J(Landroid/app/AlertDialog;)V")
-    new = once(old, "    invoke-virtual {p1}, Landroid/app/Dialog;->show()V",
-               "    invoke-virtual {p1}, Landroid/app/Dialog;->show()V\n\n"
-               f"    invoke-static {{p1}}, {RUNTIME}->installDialog(Landroid/app/Dialog;)V")
-    extras[distribute_path] = once(extras[distribute_path], old, new)
-    # SDK Toast factories have no shared original helper. Retain makeText -> show and resource IDs.
-    factory = "Landroid/widget/Toast;->makeText(Landroid/content/Context;II)Landroid/widget/Toast;"
-    for path, count in zip(paths[7:12], [1, 2, 2, 1, 1]):
-        if extras[path].count(factory) != count:
-            raise ValueError("SDK Toast factory count mismatch: " + path)
-        extras[path] = extras[path].replace(factory, "Lcom/xx/blbl/rayneo/WindowMessages;->makeText(Landroid/content/Context;II)Landroid/widget/Toast;")
-    message_path = paths[12]
-    old = method(extras[message_path], "r(ILandroid/content/Context;Ljava/lang/String;)V")
-    extras[message_path] = once(extras[message_path], old, once(old,
-        "Lcom/xx/blbl/ui/view/InAppToast;->show", "Lcom/xx/blbl/rayneo/WindowMessages;->show"))
-    # GMS supplies a Dialog before DialogFragment attaches it; runtime retries after public layout/attach.
-    extras[paths[13]] = entry(extras[paths[13]], "e(Landroid/app/Activity;Landroid/app/AlertDialog;Ljava/lang/String;Landroid/content/DialogInterface$OnCancelListener;)V",
-        f"    invoke-static {{p1}}, {RUNTIME}->installDialog(Landroid/app/Dialog;)V")
-    extras[paths[14]] = entry(extras[paths[14]], "bindViewHolder(Landroidx/recyclerview/widget/e0;I)V",
-        "    iget-object v0, p1, Landroidx/recyclerview/widget/e0;->itemView:Landroid/view/View;\n"
-        "    invoke-static {v0}, Lcom/xx/blbl/rayneo/ViewIdentity;->bound(Landroid/view/View;)V")
+    main, dialog, player, helper, controller, settings, pager = [texts[p] for p in paths]
     settings = entry(settings, "i0(Landroid/view/View;)V", "    invoke-static/range {p1 .. p1}, Lcom/xx/blbl/rayneo/RayNeoSettings;->install(Landroid/view/View;)V")
     old_pager_method = method(pager, "dispatchKeyEvent(Landroid/view/KeyEvent;)Z")
     pager_method = once(old_pager_method, "    if-nez v0, :cond_8", f"""    if-nez v0, :cond_8
@@ -179,9 +147,7 @@ def apply(tree):
         if method(texts[paths[4]], signature) != method(controller, signature):
             raise ValueError("Unexpected media renderer change: " + signature)
     output_hashes = {}
-    outputs = dict(zip(paths[:7], [main, dialog, player, helper, controller, settings, pager]))
-    outputs.update(extras)
-    for path, text in outputs.items():
+    for path, text in zip(paths, [main, dialog, player, helper, controller, settings, pager]):
         data = text.encode("utf-8")
         (tree / path).write_bytes(data)
         output_hashes[path] = digest(data)

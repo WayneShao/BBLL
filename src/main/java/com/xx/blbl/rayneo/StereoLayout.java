@@ -46,16 +46,11 @@ public final class StereoLayout extends FrameLayout {
         int desiredHeight = 0;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
-            if (child == anchor || child.getVisibility() == GONE || WindowMessages.isOverlay(child)) continue;
+            if (child == anchor || child.getVisibility() == GONE) continue;
             child.measure(MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY), heightSpec);
             desiredHeight = Math.max(desiredHeight, child.getMeasuredHeight());
         }
         int height = resolveSize(desiredHeight, heightSpec);
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-            if (WindowMessages.isOverlay(child)) child.measure(MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-        }
         anchor.measure(MeasureSpec.makeMeasureSpec(eye, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         setMeasuredDimension(width, height);
     }
@@ -97,7 +92,7 @@ public final class StereoLayout extends FrameLayout {
                 boolean hit = false;
                 for (int i = 0; i < getChildCount(); i++) {
                     View child = getChildAt(i);
-                    if (child != anchor && !WindowMessages.isOverlay(child) && child.getVisibility() == VISIBLE && copy.getX() >= child.getLeft()
+                    if (child != anchor && child.getVisibility() == VISIBLE && copy.getX() >= child.getLeft()
                             && copy.getX() < child.getRight() && copy.getY() >= child.getTop() && copy.getY() < child.getBottom()) hit = true;
                 }
                 if (!hit) return outside.onOutside(copy);

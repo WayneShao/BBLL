@@ -40,10 +40,6 @@ public final class RayNeoRuntime {
         return size.x == 1280 && size.y == 480;
     }
     static void active(WindowInput input) { active = new WeakReference<>(input); }
-    static ViewGroup messageRoot() {
-        WindowInput input = active.get();
-        return input != null && input.isActive() ? input.messageRoot() : null;
-    }
     public static void bridgeMove(float dx, float dy) { WindowInput i = active.get(); if (i != null) i.moveBy(dx, dy); }
     public static void bridgeClick() { WindowInput i = active.get(); if (i != null) i.clickNow(); }
     public static void bridgeBack() { WindowInput i = active.get(); if (i != null) i.backNow(); }
@@ -245,12 +241,6 @@ public final class RayNeoRuntime {
         @Override public boolean touch(MotionEvent event) { return original.dispatchTouchEvent(event); }
         @Override public boolean generic(MotionEvent event) { return original.dispatchGenericMotionEvent(event); }
         @Override public boolean key(android.view.KeyEvent event) { return original.dispatchKeyEvent(event); }
-        @Override public ViewGroup messageRoot() {
-            if (stereo != null) return stereo;
-            ViewGroup content = (ViewGroup) decor.findViewById(android.R.id.content);
-            return content != null && content.getChildCount() > 0 && content.getChildAt(0) instanceof ViewGroup
-                    ? (ViewGroup) content.getChildAt(0) : null;
-        }
         @Override public void back() {
             long now = android.os.SystemClock.uptimeMillis();
             original.dispatchKeyEvent(new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK, 0));
@@ -263,12 +253,7 @@ public final class RayNeoRuntime {
         @Override public int width() { return Math.max(1, decor.getWidth() / 2); }
         @Override public int height() { return Math.max(1, decor.getHeight()); }
         @Override public void onGlobalLayout() {
-            if (activity == null) {
-                if (stereo == null || stereo.getParent() != decor) {
-                    input.cancel(); stereo = null; wrapDialog(); bind();
-                }
-                return;
-            }
+            if (activity == null) return;
             ViewGroup content = (ViewGroup) decor.findViewById(android.R.id.content);
             if (content == null || content.getChildCount() == 0) return;
             View root = content.getChildAt(0);

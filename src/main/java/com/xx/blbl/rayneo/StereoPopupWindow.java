@@ -34,7 +34,6 @@ public final class StereoPopupWindow extends PopupWindow {
             public void cursor(float x, float y, boolean visible) { stereo.cursor(x, y, visible); }
             public int width() { return Math.max(1, physicalWidth / 2); }
             public int height() { return Math.max(1, stereo.getHeight()); }
-            public android.view.ViewGroup messageRoot() { return stereo; }
         });
         stereo.setInput(input);
         setTouchInterceptor(new View.OnTouchListener() {

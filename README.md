@@ -4,9 +4,9 @@
 
 维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前包名为用户指定的 `com.wayneshao.bbll`，版本1.5.2 / 126，组件类名仍为 `com.xx.blbl`。输入恢复修复以同包954a版本为基线；RenderNode支线已封存，不包含在本分支。
 
-当前已安装新版：本地 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-skill-20261009.apk`，SHA-256 `39c75c905fbe21dd5dd937c1be38b136686f66eec67b86f87327e7d76ec11a07`。补齐双指菜单、输入所有权和焦点恢复，以及SDK弹窗/消息公共入口。启动仍记忆模式，仅设置保留切换。已保留数据覆盖安装并核对哈希，安装前后boot ID一致；未启动、播放或做本版物理手势验收。
+当前已安装模式记忆版：本地 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-remembered-mode.apk`，SHA-256 `ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6`。启动沿用保存模式，不弹模式选择；设置 → 关于应用保留切换。已有选择优先，无历史选择时默认光标导航。只覆盖安装并核对哈希，未自动启动或播放。
 
-维护工作在 `rayneo/input-dialog-fix`，验证后合入 `rayneo/x3-pro`。最新交付见 [10月9日维护记录](docs/validation-2026-10-09.md)，模式记忆历史见 [9月17日模式记忆记录](docs/validation-2026-09-17-mode-memory.md)，此前输入修复见 [9月13日记录](docs/validation-2026-09-13-input.md)，既有架构见 [RAYNEO.md](RAYNEO.md)。旧记录属于对应历史APK，验证结论不跨包沿用。
+维护工作在 `rayneo/input-dialog-fix`，验证后合入 `rayneo/x3-pro`。最新行为与审查边界见 [9月17日模式记忆记录](docs/validation-2026-09-17-mode-memory.md)，此前输入修复见 [9月13日记录](docs/validation-2026-09-13-input.md)，既有架构见 [RAYNEO.md](RAYNEO.md)。旧记录属于对应历史APK，验证结论不跨包沿用。
 
 ## 构建输入
 
@@ -44,7 +44,7 @@ java -cp _local/tap-tests com.xx.blbl.rayneo.CursorGestureTest
 python scripts/build_device_tests.py
 ```
 
-每次构建在 `_local/build/<时间>-<类型>/` 创建独立工作树、日志、APK 和 `report.json`。最终包复制固定输入的ZIP内容，替换声明的DEX，并单独修改包身份关联的二进制Manifest及resources.arsc包名；资源ID、业务资源、assets和原生库保持原内容。构建拒绝未声明的条目或压缩方式变化。9月13日输入修复相对同包954a只改classes3.dex；10月9日修复相对ffe7修改classes.dex/classes3.dex，其余1045项payload保持。
+每次构建在 `_local/build/<时间>-<类型>/` 创建独立工作树、日志、APK 和 `report.json`。最终包复制固定输入的ZIP内容，替换声明的DEX，并单独修改包身份关联的二进制Manifest及resources.arsc包名；资源ID、业务资源、assets和原生库保持原内容。构建拒绝未声明的条目或压缩方式变化。输入恢复修复相对同包954a版本只改classes3.dex。
 
 `patches/apply.py` 核对每个目标文件的哈希、方法签名和匹配次数。重复应用核对标记与输出哈希后直接返回；版本不匹配或已经漂移的树明确失败。构建拒绝重复类，编译用 stub 不会进入 APK。`report.json` 记录工具哈希和实际变化。
 

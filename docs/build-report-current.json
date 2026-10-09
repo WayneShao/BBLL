@@ -2,63 +2,37 @@
   "source_sha256": {
     "config/input.json": "550d022a87f5bf17008dc89a898b2bc365b30146344e7a7579a1ffc4892bbef5",
     "config/output.json": "ae5a674cea8438a0523b060a2ff0b685a887470e697d61c4c4aabafe1246e7a6",
-    "src/compile-stubs/com/xx/blbl/ui/view/InAppToast.java": "69eb556277f9090161b2d780b10f072661838f42222fcafdb1e366c1d431bead",
     "src/compile-stubs/com/xx/blbl/x3/RayneoMirrorHelper.java": "26759228078d7d25018292e46eba09450f39765ef9fa30c6397d6ea801fd9707",
     "src/main/java/com/xx/blbl/rayneo/CursorGesture.java": "533c717af848affc253e385d02b9b6ab24a8ef0635d92cde11dd267fd0e3e163",
-    "src/main/java/com/xx/blbl/rayneo/DirectKeys.java": "11432412c497d55ba5f146750c102e2edc14136f313b5d029ed2c3c08fed2e3d",
+    "src/main/java/com/xx/blbl/rayneo/DirectKeys.java": "e723e797db307b1bf1d2a9b2efcfcbf29eb72017cdbe990b3ea8b454b7ca7e82",
     "src/main/java/com/xx/blbl/rayneo/ModeConfirmGate.java": "993aa172973ac8ea615b46e87edab8e5c4c320fea6a7f4ee8e6473e23e7e1116",
-    "src/main/java/com/xx/blbl/rayneo/NavigationFocus.java": "3800df0085cb7ea8972d7c9eb7614ebdb26d39712b9896f717b18e25a7604d3c",
+    "src/main/java/com/xx/blbl/rayneo/NavigationFocus.java": "82031ed8c282e1c29d8de391eda24135b9ec1cd184653c1651b563d178dcbb1d",
     "src/main/java/com/xx/blbl/rayneo/NavigationGesture.java": "9b97238b8e33ec43f5c955788c009b2b308c4874e45be45ba668f6acce8138c5",
-    "src/main/java/com/xx/blbl/rayneo/RayNeoRuntime.java": "e5adc2ed8f1407696d9b926c7c7c912d1593c5c6175c4babc4adf195b78d4431",
+    "src/main/java/com/xx/blbl/rayneo/RayNeoRuntime.java": "c41f19e0d447251e16b67794df5055562a14c2931a1b62484a0d0da1ed68a1e8",
     "src/main/java/com/xx/blbl/rayneo/RayNeoSettings.java": "dfcd7441dca954cfa98ffeb5e44f0d54fd665c786864df457727c8804f315222",
-    "src/main/java/com/xx/blbl/rayneo/StereoLayout.java": "de7484b670cb64fc150b162d2ff5bcef3cd779b36a40ec2a8130fdf3fd561577",
-    "src/main/java/com/xx/blbl/rayneo/StereoPopupWindow.java": "a3058bd4cf1eba3bfcdd11fb7c35edcc4de6d83f4a9d30f57a9fe8b37c374767",
+    "src/main/java/com/xx/blbl/rayneo/StereoLayout.java": "c919a67f037a846dee1551ac1e8abe50943e86970d0a4d81a677dbf5e38459ae",
+    "src/main/java/com/xx/blbl/rayneo/StereoPopupWindow.java": "4475693683a583e5b1981dff0babc5371eef2561d356d27316951e40b48bc10b",
     "src/main/java/com/xx/blbl/rayneo/TapState.java": "7ef76615727de6eb32e80445dbb7ef16d8dff3f2bcc4b36c6d6bb442b76f0a24",
-    "src/main/java/com/xx/blbl/rayneo/TwoFingerMenu.java": "8022f80feb4d85164774880ec2b399429409e550f69079e29eff3131d47aac02",
-    "src/main/java/com/xx/blbl/rayneo/ViewIdentity.java": "dd0a4908c86565b40328aa175f5c4d4dddb662fbf6b4ac084bc309535965d282",
-    "src/main/java/com/xx/blbl/rayneo/WindowInput.java": "2394382fed8c0eb3d5158b0b0b67105ebd7d3d9742f4d7b1e4a28a880ad2da41",
-    "src/main/java/com/xx/blbl/rayneo/WindowMessages.java": "c66758035068bb0c00ce5c0600c06cf62bb0b4a97900f15e398280b0621662e0",
-    "patches/apply.py": "4a78773bc08c9c2926bad06d68be417764b6a0020c326b6b91ed9ec5703fa9df",
+    "src/main/java/com/xx/blbl/rayneo/WindowInput.java": "0956bbf82da488ef0c85b5f29132ab68f22a423aa08ca19c4c4d9a8dcb09147c",
+    "patches/apply.py": "fdbf316ed936cf004dc7893f3b5ae5913e059b07e80ab9622d568e4f5839c3d5",
     "patches/package_identity.py": "ea34602378dca438d76fd9ee2e0fdf49fdeb0eb407af7968e0b55332bfdce7e5",
     "scripts/apk_utils.py": "685a00728c4f2534f4e18fafafae7037899be26f48cd41447033b5bcd93f872f",
-    "scripts/build.py": "c385a4d4324aa39b7307516ec125c47f501be9f3059c233ead1a76d3387d43bc",
+    "scripts/build.py": "1ec853bd2e65ecb3c351e036b44bc7d3efc90319e67309dd92d2d04c3f6af98a",
     "scripts/build_device_tests.py": "2246b7f44b26d5fa8261a54895be15e16156ea0a7fdf75c580c28b9f3af3702c",
     "scripts/run_key_probe.py": "7264e01faf0711ad0f9110f35dd1cb5d1e85dd691cceae90f7ad4189c13c17b4"
   },
   "mode": "patched",
   "input_sha256": "dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635",
-  "output_sha256": "39c75c905fbe21dd5dd937c1be38b136686f66eec67b86f87327e7d76ec11a07",
-  "apk": "D:\\Backup\\Desktop\\BBLL\\_local\\worktrees\\input-dialog-fix\\_local\\build\\20261009T162137203045-patched\\BBLL-rayneo-patched-signed.apk",
+  "output_sha256": "ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6",
+  "apk": "D:\\Backup\\Desktop\\BBLL\\_local\\worktrees\\input-dialog-fix\\_local\\build\\20260917T010607807531-patched\\BBLL-rayneo-patched-signed.apk",
   "package": "com.wayneshao.bbll",
   "certificate_sha256": "5410ee0cef35c2c2e7c25afe722f93efdebaa1f9ec579dcb936a721b83a285ea",
   "badging": [
     "package: name='com.wayneshao.bbll' versionCode='126' versionName='1.5.2' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
     "sdkVersion:'21'",
     "targetSdkVersion:'35'",
-    "application-label:'BBLL'",
-    "launchable-activity: name='com.xx.blbl.ui.MainActivity'  label='BBLL' icon=''",
     "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
   ],
-  "dex": {
-    "classes.dex": {
-      "fields": 44285,
-      "methods": 64016,
-      "classes": 7864,
-      "sha256": "561b86ee077577787a69065d362ca44153ecad63f14fe782daa1b81497afbbbf"
-    },
-    "classes2.dex": {
-      "fields": 5778,
-      "methods": 4973,
-      "classes": 632,
-      "sha256": "3585a4c1a335fb52896ae8f39589918ff945a39d078bcd3b6e4bd949c366f50f"
-    },
-    "classes3.dex": {
-      "fields": 370,
-      "methods": 899,
-      "classes": 77,
-      "sha256": "fc56657c5c650b0ab1f347bc0348be30fe8e9ad17d91bfb7b24ffe874282f1fa"
-    }
-  },
   "patches": {
     "changed_dex": [
       "classes.dex",
@@ -71,15 +45,7 @@
       "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper.smali",
       "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali",
       "smali/com/xx/blbl/ui/fragment/k.smali",
-      "smali/androidx/viewpager/widget/ViewPager.smali",
-      "smali/com/microsoft/appcenter/distribute/Distribute.smali",
-      "smali/com/microsoft/appcenter/distribute/b.smali",
-      "smali/com/microsoft/appcenter/distribute/d.smali",
-      "smali/com/microsoft/appcenter/distribute/k.smali",
-      "smali/com/microsoft/appcenter/distribute/l.smali",
-      "smali/m3.1/b.smali",
-      "smali/o2.1/c.smali",
-      "smali/androidx/recyclerview/widget/E.smali"
+      "smali/androidx/viewpager/widget/ViewPager.smali"
     ],
     "resources": [
       "resources.arsc: package name only; resource IDs and payloads retained"
@@ -105,15 +71,7 @@
       "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper.smali": "b02f7ed56b11f45184987dca4bc30fa92f89bd2b6c2d7e251055558d3a008bac",
       "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali": "55c60e2541b2ba60ce19f5bac6364b09a4df441f853450ed3ee743519ad766c1",
       "smali/com/xx/blbl/ui/fragment/k.smali": "d4dfaeea9fe378e43aa78bd747d40e89356211bc9b8fe4fe04d1fbef44b249f4",
-      "smali/androidx/viewpager/widget/ViewPager.smali": "f3df02c70b51acf6f80eab20aa4d98ee3f7ac81c649915b21f66701051e9cf0b",
-      "smali/com/microsoft/appcenter/distribute/Distribute.smali": "f5dfa458477fa8c31587bd93667a0d1213b437aff3c33ae2f2b38a457099ad44",
-      "smali/com/microsoft/appcenter/distribute/b.smali": "67c9981b34a87446757453a59a03de068350ab53e193d565e29a0bb0aefc0d32",
-      "smali/com/microsoft/appcenter/distribute/d.smali": "dea983875caceb560dc4f9ef0c671a6c90160e03c92a3a34c8e8e214de1b9f68",
-      "smali/com/microsoft/appcenter/distribute/k.smali": "adaf5d4da84a0b8af9b356b272976762257a31bb8ff26f5611e53dadabbcb822",
-      "smali/com/microsoft/appcenter/distribute/l.smali": "9e0c4b0e03c655a325da59dcf7b9f23b6589d206b31b19aa5ded8b808dcc411d",
-      "smali/m3.1/b.smali": "53281741c3373c3e2dbb517d22b0e71a176fd46eafa5e5ce84f7663178b622d3",
-      "smali/o2.1/c.smali": "c437dc6740656f9ca0816b8b9fdd6f306d2d19cee881d4825d40da36aa64963c",
-      "smali/androidx/recyclerview/widget/E.smali": "33fb80fce67c6ae5552e17c3998ef0dd87d4e0cd69caf45447bd7dbb7e394dcd"
+      "smali/androidx/viewpager/widget/ViewPager.smali": "f3df02c70b51acf6f80eab20aa4d98ee3f7ac81c649915b21f66701051e9cf0b"
     },
     "package_identity": {
       "from": "com.xx.blbl",
@@ -129,7 +87,7 @@
       "resources.arsc"
     ],
     "preserved_payload_entries": 1043,
-    "class_count": 8573
+    "class_count": 8559
   },
   "tools": {
     "apktool.jar": "c0350abbab5314248dfe2ee0c907def4edd14f6faef1f5d372d3d4abd28f0431",
@@ -139,13 +97,17 @@
     "d8.jar": "305622ad00535684534eb8f742cbf5e628a9abc09d8ea4d39d1babb95bf0cee5",
     "zipalign.exe": "526ab698b9f57053d90e3241434c30b7e4c95c5cfe2764c67e96fb7adf35a89a"
   },
-  "previous_delivery_comparison": {
+  "previous_comparison": {
+    "sha256": "b5e2d324dceaa6ba50179f8dad5c7fdeb6815ef6e677b5ec1e27aa15b489d44d",
     "changed_entries": [
-      "classes.dex",
       "classes3.dex"
     ],
-    "preserved_payload_entries": 1045,
-    "class_count": 8573
+    "preserved_payload_entries": 1046
   },
-  "delivery_file": "BBLL-RayNeo-com.wayneshao.bbll-1.5.2-skill-20261009.apk"
+  "local_full_report": "D:\\Backup\\Desktop\\BBLL\\_local\\worktrees\\input-dialog-fix\\_local\\build\\20260917T010607807531-patched\\report.json",
+  "tests": {
+    "desktop_widget_tests": 15,
+    "python_guards": 8,
+    "device_tests_run": false
+  }
 }

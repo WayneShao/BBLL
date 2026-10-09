@@ -13,7 +13,6 @@ public final class DirectKeys {
     public interface Owner {
         void cancelKey(KeyEvent event);
         void failed();
-        default void completed(int code) { }
     }
     private final Owner owner;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -47,9 +46,6 @@ public final class DirectKeys {
                     if (generation != token) return;
                     instrumentation.sendKeySync(new KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0));
                     upSent = true;
-                    main.post(new Runnable() { public void run() {
-                        if (generation == token && lifetime == epoch) owner.completed(code);
-                    } });
                     if (WindowInput.isTracing()) Log.d("BBLLRayNeoInput", "injected key=" + code + " uid=" + android.os.Process.myUid());
                 } catch (RuntimeException error) {
                     Log.e("BBLLRayNeoInput", "Key injection failed: " + code, error);

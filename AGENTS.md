@@ -9,6 +9,12 @@ The entire change60cad9d was reverted, not partly retained. Its 41 desktop tests
 User objected to scope expansion and delay. Keep subsequent fixes narrowly scoped; do not combine input maintenance with SDK dialogs/message-system rewrites. Global-layout focus recovery and strict mid-gesture owner checks are code-level suspects only; captured log had no useful input trace, so root cause is not established. See docs/incident-2026-10-09-input-regression.md.
 
 
+## Narrow Regression Investigation (2026-10-09, after rollback)
+
+User asked to continue. Local differential tests now reproduce wrong tab confirmation and missing double-tap BACK on60cad9d while restored baseline passes. Restoring only touch-mode saved-focus priority fixes confirmation; diagnostic omission of pre-restoration owner cancellation additionally fixes BACK. This is a conditional local reproduction, not proof of the exact physical BBLL focus transition. See docs/input-cause-2026-10-09.md and TempleFocusContinuityTest.
+
+Production src/patches/scripts/config still equal878abb5. Only regression tests and diagnosis were added; no APK rebuilt/installed and no device commands in this follow-up. Keep old input semantics. Diagnostic ablation is not a proposed production fix; do not merge quarantined logic. Next behavioral change must preserve these two regressions and remain narrowly scoped.
+
 ## Current Mode Memory Delivery (2026-09-17)
 
 Continue on `rayneo/input-dialog-fix`, integrated into `rayneo/x3-pro`. The user requested re-reading the updated RayNeo skill, removing only the startup mode chooser, persisting the last choice, and keeping the settings entry; then explicitly requested installation. RayNeoRuntime no longer calls offerMode from focus/layout; the method and field are removed. Saved `rayneo_adaptation/television` false/true remain mouse/navigation; absent preference defaults to navigation without writing a value. Settings choice/cancel remains intact.

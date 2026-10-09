@@ -5,8 +5,9 @@ repositories {
     mavenCentral(); google()
 }
 
-layout.buildDirectory = file('../../_local/focus-tests')
-sourceSets.main.java.srcDirs = ['../../src/main/java', '../../src/compile-stubs']
+layout.buildDirectory = file('../../_local/focus-tests' + providers.gradleProperty('testVariant').map { '-' + it }.getOrElse(''))
+sourceSets.main.java.srcDirs = [providers.gradleProperty('helperSources').getOrElse('../../src/main/java'),
+                               providers.gradleProperty('helperStubs').getOrElse('../../src/compile-stubs')]
 sourceSets.test.java.srcDirs = ['java']
 java.sourceCompatibility = JavaVersion.VERSION_1_8
 java.targetCompatibility = JavaVersion.VERSION_1_8
@@ -50,7 +51,8 @@ tasks.register('focusCheck', JavaExec) {
     dependsOn testClasses, extractAars
     classpath = sourceSets.test.runtimeClasspath + files(aarDirectory.map { it.asFile.listFiles() ?: [] })
     mainClass = 'org.junit.runner.JUnitCore'
-    args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest', 'com.xx.blbl.focus.tests.ModePersistenceTest'
+    if (providers.gradleProperty('focusTest').isPresent()) args providers.gradleProperty('focusTest').get()
+    else args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest', 'com.xx.blbl.focus.tests.ModePersistenceTest', 'com.xx.blbl.focus.tests.TempleFocusContinuityTest'
     if (file('../../_local/robolectric-sdk').isDirectory()) {
         systemProperty 'robolectric.offline', 'true'
         systemProperty 'robolectric.dependency.dir', file('../../_local/robolectric-sdk').absolutePath

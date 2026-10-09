@@ -11,7 +11,8 @@ EXPECTED = {
     "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper.smali": "2afb50f3b08d49824b85a6908749fabcf659036476a7c5c35e2c43529c11cab2",
     "smali_classes3/com/xx/blbl/x3/RayneoMirrorHelper$MirrorController.smali": "ee1d0edb7d2dee2a55163eecb78e1f4189257c74c6ae1afb274d0b76a4074db9",
     "smali/com/xx/blbl/ui/fragment/k.smali": "c0805fed6cfb054510596bd6e97fc2eb0d928158f1e4eed52372ac865b0ac30f",
-    "smali/androidx/viewpager/widget/ViewPager.smali": "040af0243bd22f9b494c12081c35403a595551dc23271fac4ee5ecb2c6ed6b8f"
+    "smali/androidx/viewpager/widget/ViewPager.smali": "040af0243bd22f9b494c12081c35403a595551dc23271fac4ee5ecb2c6ed6b8f",
+    "smali/androidx/recyclerview/widget/E.smali": "00443662352a683a6516113ab89fc46ecd230c06f768dac96100b54fb8a97b61"
 }
 RUNTIME = "Lcom/xx/blbl/rayneo/RayNeoRuntime;"
 HELPER = "Lcom/xx/blbl/x3/RayneoMirrorHelper;"
@@ -66,7 +67,10 @@ def apply(tree):
             raise ValueError("Source identity mismatch: " + path)
         texts[path] = data.decode("utf-8")
     paths = list(EXPECTED)
-    main, dialog, player, helper, controller, settings, pager = [texts[p] for p in paths]
+    main, dialog, player, helper, controller, settings, pager, adapter = [texts[p] for p in paths]
+    adapter = entry(adapter, "bindViewHolder(Landroidx/recyclerview/widget/e0;I)V",
+        "    iget-object v0, p1, Landroidx/recyclerview/widget/e0;->itemView:Landroid/view/View;\n"
+        "    invoke-static {v0}, Lcom/xx/blbl/rayneo/ViewIdentity;->bound(Landroid/view/View;)V")
     settings = entry(settings, "i0(Landroid/view/View;)V", "    invoke-static/range {p1 .. p1}, Lcom/xx/blbl/rayneo/RayNeoSettings;->install(Landroid/view/View;)V")
     old_pager_method = method(pager, "dispatchKeyEvent(Landroid/view/KeyEvent;)Z")
     pager_method = once(old_pager_method, "    if-nez v0, :cond_8", f"""    if-nez v0, :cond_8
@@ -147,7 +151,7 @@ def apply(tree):
         if method(texts[paths[4]], signature) != method(controller, signature):
             raise ValueError("Unexpected media renderer change: " + signature)
     output_hashes = {}
-    for path, text in zip(paths, [main, dialog, player, helper, controller, settings, pager]):
+    for path, text in zip(paths, [main, dialog, player, helper, controller, settings, pager, adapter]):
         data = text.encode("utf-8")
         (tree / path).write_bytes(data)
         output_hashes[path] = digest(data)

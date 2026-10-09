@@ -1,5 +1,12 @@
 # Repository Guidelines
 
+## Current Input Repair Delivery (2026-10-09)
+
+User explicitly required fixing code, rebuilding and installing after the local diagnosis. Current repaired input package is aa132e5c327b7058ea18e52826abb378254b8ed19f14e4d56d656d36be5cce31, BBLL-RayNeo-com.wayneshao.bbll-1.5.2-input-repair-20261009.apk. It was rebuilt as an input-only repair: touch-mode saved focus first, content validation separate from transient focus validation, compare focus after restoration, preserve double-tap continuity, and accept UP for a new sequence after cancelling stale state. Input menu/recovery protections remain; SDK/messages/runtime/dialog/player/renderer changes from39c are excluded.
+
+36 desktop widget checks and8 APK guards passed. One preserve-data installation succeeded with matching device APK hash and unchanged boot ID. User physically confirmed selecting/opening a video and double-tap back both work in this artifact. Short cyttsp5_mt/key/focus trace supports that session; other windows/mouse/two-finger MENU remain separately unverified. See docs/input-repair-2026-10-09.md. No automatic playback. Trace capture ended and original log property restored; target app was closed after the test. Stop device work pending new direction. Source/table comparison alone is not hardware acceptance. The archived39c package is still rejected; this user-authorized corrected implementation is a distinct artifact. Stop scope expansion and keep any subsequent work focused on observed input failures.
+
+
 ## Rejected Latest-Skill Candidate / Restored Baseline (2026-10-09)
 
 Current device and maintained implementation are restored to remembered-mode ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6 (source baseline878abb5). User reported the 39c75c candidate made physical navigation completely wrong. One preserve-data rollback install succeeded; installed SHA matched and boot ID remained unchanged. No launch after rollback. Stop device operations pending new direction.

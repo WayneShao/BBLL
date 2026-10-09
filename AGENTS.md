@@ -1,5 +1,14 @@
 # Repository Guidelines
 
+## Rejected Latest-Skill Candidate / Restored Baseline (2026-10-09)
+
+Current device and maintained implementation are restored to remembered-mode ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6 (source baseline878abb5). User reported the 39c75c candidate made physical navigation completely wrong. One preserve-data rollback install succeeded; installed SHA matched and boot ID remained unchanged. No launch after rollback. Stop device operations pending new direction.
+
+The entire change60cad9d was reverted, not partly retained. Its 41 desktop tests and build/install success do not establish physical acceptance. Candidate APK/source are quarantined under _local/archive/skill-20261009-input-regression and tag archive/rayneo-skill-20261009-input-regression. Do not reinstall it or merge its input logic back. The old RenderNode quarantine remains separate.
+
+User objected to scope expansion and delay. Keep subsequent fixes narrowly scoped; do not combine input maintenance with SDK dialogs/message-system rewrites. Global-layout focus recovery and strict mid-gesture owner checks are code-level suspects only; captured log had no useful input trace, so root cause is not established. See docs/incident-2026-10-09-input-regression.md.
+
+
 ## Current Mode Memory Delivery (2026-09-17)
 
 Continue on `rayneo/input-dialog-fix`, integrated into `rayneo/x3-pro`. The user requested re-reading the updated RayNeo skill, removing only the startup mode chooser, persisting the last choice, and keeping the settings entry; then explicitly requested installation. RayNeoRuntime no longer calls offerMode from focus/layout; the method and field are removed. Saved `rayneo_adaptation/television` false/true remain mouse/navigation; absent preference defaults to navigation without writing a value. Settings choice/cancel remains intact.

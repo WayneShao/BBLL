@@ -2,6 +2,8 @@
 
 这是基于本地 APK 的个人补丁工程，不是 BBLL 官方源码 fork。保留既有业务和媒体显示路径，维护双目窗口、鼠标/光标导航输入与可重复构建。
 
+2026-10-09：最新 skill 候选39c75c被用户实机判定导航回归，整批代码已撤销，设备已保留数据恢复下述ffe7模式记忆版。失败包禁止安装，原因与证据见 [回归记录](docs/incident-2026-10-09-input-regression.md)。
+
 维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前包名为用户指定的 `com.wayneshao.bbll`，版本1.5.2 / 126，组件类名仍为 `com.xx.blbl`。输入恢复修复以同包954a版本为基线；RenderNode支线已封存，不包含在本分支。
 
 当前已安装模式记忆版：本地 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-remembered-mode.apk`，SHA-256 `ffe7eda310f04e3fff13bf543957382d5802d7d9c2b44fb15bb66c6a28217fc6`。启动沿用保存模式，不弹模式选择；设置 → 关于应用保留切换。已有选择优先，无历史选择时默认光标导航。只覆盖安装并核对哈希，未自动启动或播放。

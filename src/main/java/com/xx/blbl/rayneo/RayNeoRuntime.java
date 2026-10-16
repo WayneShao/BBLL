@@ -85,6 +85,18 @@ public final class RayNeoRuntime {
         state.wrapDialog();
         state.bind();
     }
+    /** The reusable keyboard owns its stereo surface; attach only this app's proven input routing. */
+    public static void installInputDialog(Dialog dialog, io.github.wayneshao.rayneo.ime.KeyboardSurface surface) {
+        Window window = dialog.getWindow();
+        if (window == null || !enabled(dialog.getContext())) return;
+        State state = (State) window.getDecorView().getTag(STATE_TAG);
+        if (state == null) {
+            state = new State(window, null, dialog);
+            window.getDecorView().setTag(STATE_TAG, state);
+        }
+        state.keyboardSurface = surface;
+        state.bind();
+    }
     public static void setUnmovedConfirm(Dialog dialog, Runnable confirm) {
         if (dialog.getWindow() == null) return;
         Object state = dialog.getWindow().getDecorView().getTag(STATE_TAG);
@@ -110,6 +122,7 @@ public final class RayNeoRuntime {
         final Window.Callback proxy;
         Window.Callback original;
         StereoLayout stereo;
+        io.github.wayneshao.rayneo.ime.KeyboardSurface keyboardSurface;
         View mainRoot;
         ViewTreeObserver observer;
         int requestedWidth, requestedHeight;
@@ -248,6 +261,7 @@ public final class RayNeoRuntime {
         }
         @Override public void cursor(float x, float y, boolean visible) {
             if (activity != null) RayneoMirrorHelper.rayneoCursor(activity, x, y, visible);
+            else if (keyboardSurface != null) keyboardSurface.cursor(x, y, visible);
             else if (stereo != null) stereo.cursor(x, y, visible);
         }
         @Override public int width() { return Math.max(1, decor.getWidth() / 2); }

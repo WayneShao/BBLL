@@ -1,5 +1,22 @@
 # Repository Guidelines
 
+## Embedded Input Preview (2026-10-16, this branch only)
+
+User narrowed the feature to replacing original system-IME interactions only;
+keep the original T9/simple keyboard and search suggestions. The independent
+`src/embedded-input/` module owns its dual-eye window/rendering and input engines;
+BBLL provides guarded request hooks and existing physical-input routing only.
+Do not change WindowInput/NavigationFocus/player/renderer for this feature.
+
+Candidate SHA-256 `fafc14c2014ca0489e4a4376b90fdf5580eef87d47954b56686b705eb3aa3d14`,
+`BBLL-RayNeo-com.wayneshao.bbll-1.5.2-embedded-input-preview-20261016.apk`:
+46 desktop widget checks, 13 Python guards, build/sign/alignment passed.
+User powered off the glasses and requested only the compiled APK path. Stop
+device work; no installation/runtime/physical acceptance occurred. Native Rime,
+offline speech, real login HTML and temple operation remain pending. Keep this
+on `rayneo/in-app-keyboard`; aa132 below stays the accepted baseline/rollback.
+Never register/switch a system IME or resume the archived reboot experiments.
+
 ## Current Input Repair Delivery (2026-10-09)
 
 User explicitly required fixing code, rebuilding and installing after the local diagnosis. Current repaired input package is aa132e5c327b7058ea18e52826abb378254b8ed19f14e4d56d656d36be5cce31, BBLL-RayNeo-com.wayneshao.bbll-1.5.2-input-repair-20261009.apk. It was rebuilt as an input-only repair: touch-mode saved focus first, content validation separate from transient focus validation, compare focus after restoration, preserve double-tap continuity, and accept UP for a new sequence after cancelling stale state. Input menu/recovery protections remain; SDK/messages/runtime/dialog/player/renderer changes from39c are excluded.

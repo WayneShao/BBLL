@@ -7,7 +7,7 @@ repositories {
 
 layout.buildDirectory = file('../../_local/focus-tests' + providers.gradleProperty('testVariant').map { '-' + it }.getOrElse(''))
 sourceSets.main.java.srcDirs = [providers.gradleProperty('helperSources').getOrElse('../../src/main/java'),
-                               providers.gradleProperty('helperStubs').getOrElse('../../src/compile-stubs')]
+                               providers.gradleProperty('helperStubs').getOrElse('../../src/compile-stubs'), '../../src/embedded-input/java', '../../_local/vendor/sherpa/java']
 sourceSets.test.java.srcDirs = ['java']
 java.sourceCompatibility = JavaVersion.VERSION_1_8
 java.targetCompatibility = JavaVersion.VERSION_1_8
@@ -52,7 +52,8 @@ tasks.register('focusCheck', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath + files(aarDirectory.map { it.asFile.listFiles() ?: [] })
     mainClass = 'org.junit.runner.JUnitCore'
     if (providers.gradleProperty('focusTest').isPresent()) args providers.gradleProperty('focusTest').get()
-    else args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest', 'com.xx.blbl.focus.tests.ModePersistenceTest', 'com.xx.blbl.focus.tests.TempleFocusContinuityTest'
+    else args 'com.xx.blbl.focus.tests.WindowFocusRecoveryTest', 'com.xx.blbl.focus.tests.ModePersistenceTest', 'com.xx.blbl.focus.tests.TempleFocusContinuityTest',
+              'io.github.wayneshao.rayneo.ime.EditorContractTest', 'io.github.wayneshao.rayneo.ime.KeyboardWindowTest'
     if (file('../../_local/robolectric-sdk').isDirectory()) {
         systemProperty 'robolectric.offline', 'true'
         systemProperty 'robolectric.dependency.dir', file('../../_local/robolectric-sdk').absolutePath

@@ -2,6 +2,14 @@
 
 这是基于本地 APK 的个人补丁工程，不是 BBLL 官方源码 fork。保留既有业务和媒体显示路径，维护双目窗口、鼠标/光标导航输入与可重复构建。
 
+2026-10-16 独立试验分支 `rayneo/in-app-keyboard`：新增应用内双目键盘，只替换系统输入法入口，保留原有 T9/简易键盘和搜索建议。
+双目窗口、Rime 拼音和本地 sherpa-onnx 语音由[独立输入模块](src/embedded-input/README.md)负责；BBLL 仅接线。
+候选包 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-embedded-input-preview-20261016.apk`，SHA-256
+`fafc14c2014ca0489e4a4376b90fdf5580eef87d47954b56686b705eb3aa3d14`，181315047 字节。
+46 项桌面 Android 控件检查、13 项 Python 补丁/APK 保护检查，以及构建、签名、对齐校验通过。
+相对下述 aa132 已接受包，只替换 Manifest（增加录音权限）、classes.dex 和 classes3.dex，并增加明确列出的词库、模型和 native 库；resources.arsc、原 assets、classes2.dex 和原 native 库保持相同。
+用户已关机带走眼镜，要求仅编译留包：本候选未安装，拼音/native 语音、网页登录、双眼实视与物理镜腿仍待实机验收。当前已接受版本和回滚点仍是 aa132，不自动合并本试验分支。
+
 2026-10-09：最新 skill 候选39c75c被用户实机判定导航回归，整批代码曾撤销并回滚ffe7；随后按用户要求完成下述独立输入修复包。失败包禁止安装，原因与证据见 [回归记录](docs/incident-2026-10-09-input-regression.md)。
 
 维护仓库：`WayneShao/BBLL-RayNeo`（private）。当前包名为用户指定的 `com.wayneshao.bbll`，版本1.5.2 / 126，组件类名仍为 `com.xx.blbl`。输入恢复修复以同包954a版本为基线；RenderNode支线已封存，不包含在本分支。
@@ -33,6 +41,8 @@ dcbd88426a675fbf6a4d40dfdfc40422c3a90c8a4bb453a696f3496da9910635
 python scripts/build.py --noop
 
 # 正常交付构建；输出路径与 SHA-256 在命令结果中显示。
+# 本独立键盘分支首次先下载并校验固定词库、模型及依赖。
+python scripts/keyboard_assets.py
 python scripts/build.py
 
 # 补丁和 APK 保护检查。

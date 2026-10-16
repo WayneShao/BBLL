@@ -26,7 +26,7 @@ def run(args, log, env=None):
 
 
 def build(args):
-    source_files = [ROOT / "config/input.json", ROOT / "config/output.json", *sorted((ROOT / "src").rglob("*.java")),
+    source_files = [ROOT / "config/input.json", ROOT / "config/output.json", ROOT / "config/keyboard-vendor.json", ROOT / "config/keyboard-voice.json", *sorted((ROOT / "src").rglob("*.java")),
                     *sorted((ROOT / "patches").glob("*.py")), *sorted((ROOT / "scripts").glob("*.py"))]
     source_hashes = {p.relative_to(ROOT).as_posix(): sha256(p.read_bytes()) for p in source_files}
     pin = json.loads((ROOT / "config/input.json").read_text(encoding="utf-8"))
@@ -63,12 +63,18 @@ def build(args):
     # Never decode over the existing user-maintained apktool_out tree.
     run([java, "-jar", apktool, "d", "-r", base, "-o", tree], log)
     patch_report = {"changed_dex": [], "edits": []}
+    additions = {}
     if not args.noop:
         spec = importlib.util.spec_from_file_location("bbll_patches", ROOT / "patches/apply.py")
         patches = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(patches)
         patch_report = patches.apply(tree)
-        sources = sorted((ROOT / "src/main/java").rglob("*.java"))
+        keyboard_spec = importlib.util.spec_from_file_location("keyboard_patches", ROOT / "patches/keyboard.py")
+        keyboard = importlib.util.module_from_spec(keyboard_spec); keyboard_spec.loader.exec_module(keyboard)
+        patch_report["keyboard"] = keyboard.apply(tree)
+        from keyboard_assets import prepare
+        vendor_sources, additions = prepare()
+        sources = sorted((ROOT / "src/main/java").rglob("*.java")) + sorted((ROOT / "src/embedded-input/java").rglob("*.java")) + vendor_sources
         if args.diagnostic_keys:
             sources += sorted((ROOT / "tests/diagnostic").rglob("*.java"))
             main_file = tree / "smali/com/xx/blbl/ui/MainActivity.smali"
@@ -80,7 +86,7 @@ def build(args):
             classes = job / "helper-classes"
             classes.mkdir()
             stubs = sorted((ROOT / "src/compile-stubs").rglob("*.java"))
-            run([javac, "-encoding", "UTF-8", "-source", "8", "-target", "8", "-bootclasspath", android,
+            run([javac, "-J-Duser.language=en", "-encoding", "UTF-8", "--release", "8", "-classpath", android,
                  "-d", classes, *stubs, *sources], log)
             # Compile stubs resolve existing app classes; never put them into the APK.
             for p in (ROOT / "src/compile-stubs").rglob("*.java"):
@@ -123,8 +129,14 @@ def build(args):
         patch_report["manifest"] = ["package", "permission/uses-permission: DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "provider authorities: androidx-startup, firebaseinitprovider"]
         patch_report["resources"] = ["resources.arsc: package name only; resource IDs and payloads retained"]
         patch_report["package_identity"] = {"from": pin["package"], "to": output_package, "class_namespace": pin["package"]}
+    if not args.noop:
+        audio_spec = importlib.util.spec_from_file_location("audio_permission", ROOT / "patches/audio_permission.py")
+        audio = importlib.util.module_from_spec(audio_spec); audio_spec.loader.exec_module(audio)
+        replacements["AndroidManifest.xml"] = audio.add_record_audio(replacements["AndroidManifest.xml"])
+        patch_report["manifest"].append("uses-permission: android.permission.RECORD_AUDIO")
+        patch_report["added_entries"] = {name: sha256(data) for name, data in additions.items()}
     unsigned, aligned = job / "unsigned.apk", job / "aligned.apk"
-    replace_dex(base, unsigned, replacements)
+    replace_dex(base, unsigned, replacements, additions)
     run([bt / "zipalign.exe", "-P", "16", "-f", "4", unsigned, aligned], log)
     output = job / f"BBLL-rayneo-{mode}-signed.apk"
     env = os.environ.copy()
@@ -140,7 +152,7 @@ def build(args):
     badging = run([bt / "aapt.exe", "dump", "badging", output], log)
     if f"name='{output_package}' versionCode='{pin['version_code']}' versionName='{pin['version_name']}'" not in badging:
         raise ValueError("Output APK identity mismatch")
-    comparison = compare_entries(base, output, allowed_entries)
+    comparison = compare_entries(base, output, allowed_entries, {name: sha256(data) for name, data in additions.items()})
     if any(sha256((ROOT / name).read_bytes()) != digest for name, digest in source_hashes.items()):
         raise ValueError("Maintenance source changed during build; rerun against a stable source snapshot")
     report = {"source_sha256": source_hashes, "mode": mode, "input_sha256": pin["sha256"], "output_sha256": sha256(output.read_bytes()),

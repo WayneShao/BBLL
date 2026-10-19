@@ -2,6 +2,9 @@
 
 这是基于本地 APK 的个人补丁工程，不是 BBLL 官方源码 fork。保留既有业务和媒体显示路径，维护双目窗口、鼠标/光标导航输入与可重复构建。
 
+2026-10-19：独立键盘分支新增仅限键盘窗口的双指操作：长按后松手提交语音；直接上划清空全文和拼音；长按后上划仅取消本次语音。其他窗口原双指 MENU 映射保留，WindowInput/NavigationFocus/播放器未改。68 项桌面控件检查和 13 项 Python 保护检查通过。
+已保留数据安装 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-embedded-input-gestures-20261019.apk`，SHA-256 `ba624c5c875d6c9a32b2dc21347980e75b76cafe3d1307d3dfab1b12f6941200`；设备 APK 哈希匹配，boot ID 未变，安装后未自动启动或播放。物理手势与原生语音未验收，之前真实搜索框唤起仍未取得成功证据；保持试验分支，勿描述为完整适配完成。
+
 2026-10-16 独立试验分支 `rayneo/in-app-keyboard`：新增应用内双目键盘，只替换系统输入法入口，保留原有 T9/简易键盘和搜索建议。
 双目窗口、Rime 拼音和本地 sherpa-onnx 语音由[独立输入模块](src/embedded-input/README.md)负责；BBLL 仅接线。
 候选包 `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-embedded-input-preview-20261016.apk`，SHA-256

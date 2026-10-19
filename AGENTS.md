@@ -1,5 +1,20 @@
 # Repository Guidelines
 
+## Keyboard Gesture Candidate (2026-10-19)
+
+User specified keyboard-window-only two-finger gestures: hold then release records
+and submits dictation; direct up-swipe clears the whole editor/preedit; hold then
+up-swipe cancels only that dictation, preserving existing text. All other windows
+retain the host's two-finger MENU behavior. WindowInput/NavigationFocus/player are unchanged.
+
+Installed once with data preserved: `BBLL-RayNeo-com.wayneshao.bbll-1.5.2-embedded-input-gestures-20261019.apk`,
+SHA-256 `ba624c5c875d6c9a32b2dc21347980e75b76cafe3d1307d3dfab1b12f6941200`.
+Installed bytes matched and boot ID was unchanged. No automatic launch/playback after this install.
+68 desktop widget checks and 13 Python guards passed. Physical gestures, native
+dictation and optical output remain unverified. Earlier real search-field invocation
+was not successfully demonstrated; do not mark the keyboard fully usable.
+Reference source remains isolated on `rayneo/in-app-keyboard`; aa132 is the accepted rollback.
+
 ## Embedded Input Preview (2026-10-16, this branch only)
 
 User narrowed the feature to replacing original system-IME interactions only;

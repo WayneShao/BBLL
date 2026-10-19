@@ -67,6 +67,17 @@ public class EditorContractTest {
         int[] actions = {0}; field.setOnEditorActionListener((v, action, event) -> { actions[0]++; return true; });
         new NativeEditor(field).submit(); assertEquals("\n", field.getText().toString()); assertEquals(0, actions[0]);
     }
+    @Test public void clearRemovesWholeTextRegardlessOfSelectionAndPreservesOriginalWatcher() {
+        Activity a = activity(); EditText field = new EditText(a); a.setContentView(field);
+        field.setText("before selected after"); field.setSelection(7, 9); Editable buffer = field.getText(); int[] changes = {0};
+        field.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            public void afterTextChanged(Editable text) { changes[0]++; }
+        });
+        new NativeEditor(field).clear(); assertSame(buffer, field.getText()); assertEquals("", field.getText().toString());
+        assertEquals(0, field.getSelectionStart()); assertEquals(1, changes[0]);
+    }
     @Test public void stereoSurfaceUsesOneMeasuredContentTree() {
         Activity a = activity(); KeyboardSurface surface = new KeyboardSurface(a); Button child = new Button(a); surface.addView(child);
         surface.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY));

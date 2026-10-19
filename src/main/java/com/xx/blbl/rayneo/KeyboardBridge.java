@@ -20,17 +20,17 @@ public final class KeyboardBridge {
         if (RayNeoRuntime.enabled(editor.getContext())) editor.setShowSoftInputOnFocus(false);
     }
     public static boolean open(View view) {
-        if (!(view instanceof EditText) || !RayNeoRuntime.enabled(view.getContext()) || Boolean.TRUE.equals(view.getTag(APP_KEYBOARD))) return false;
+        if (!(view instanceof EditText) || !RayNeoRuntime.enabled(view.getContext())) return false;
         return EmbeddedInput.show(new NativeEditor((EditText) view), HOST);
     }
     public static boolean key(EditText view, android.view.KeyEvent event) {
-        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_CENTER || !RayNeoRuntime.enabled(view.getContext())
-                || Boolean.TRUE.equals(view.getTag(APP_KEYBOARD))) return false;
+        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_CENTER || !RayNeoRuntime.enabled(view.getContext())) return false;
         if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) open(view);
         return true;
     }
     public static boolean showSoftInput(InputMethodManager manager, View view, int flags) {
         if (view == null || !RayNeoRuntime.enabled(view.getContext())) return manager.showSoftInput(view, flags);
+        // Keep the existing T9 page on entry. Only an explicit editor click/confirm opens our dialog.
         if (Boolean.TRUE.equals(view.getTag(APP_KEYBOARD))) return true;
         // The original request can arrive during inflation/focus. Wait until the actual owner is attached.
         if (!view.isAttachedToWindow()) { view.post(() -> open(view)); return true; }

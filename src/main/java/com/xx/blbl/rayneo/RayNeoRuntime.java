@@ -195,6 +195,10 @@ public final class RayNeoRuntime {
             String name = method.getName();
             if (name.equals("dispatchTouchEvent") || name.equals("dispatchGenericMotionEvent")) {
                 MotionEvent event = (MotionEvent) args[0];
+                if (keyboardSurface != null && io.github.wayneshao.rayneo.ime.EmbeddedInput.motion(dialog, event)) {
+                    input.cancel();
+                    return true;
+                }
                 if (input.motion(event)) return true;
                 if (activity != null) {
                     MotionEvent copy = MotionEvent.obtain(event);
@@ -209,6 +213,7 @@ public final class RayNeoRuntime {
             }
             if (name.equals("dispatchKeyEvent")) {
                 android.view.KeyEvent event = (android.view.KeyEvent) args[0];
+                if (keyboardSurface != null && io.github.wayneshao.rayneo.ime.EmbeddedInput.key(dialog, event)) return true;
                 if (WindowInput.isTracing()) android.util.Log.d("BBLLRayNeoInput", "received key=" + event.getKeyCode()
                         + " action=" + event.getAction() + " source=" + event.getSource() + " device=" + event.getDeviceId());
                 if (input.key(event)) return true;

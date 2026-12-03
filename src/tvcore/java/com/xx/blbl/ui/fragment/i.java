@@ -10,7 +10,7 @@ import kotlinx.coroutines.BuildersKt;
 import kotlinx.coroutines.CoroutineStart;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class i implements a5.c {
+public final class i implements com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final /* synthetic */ int a;

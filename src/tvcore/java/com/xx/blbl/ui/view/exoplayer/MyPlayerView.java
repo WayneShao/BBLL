@@ -299,13 +299,13 @@ public class MyPlayerView extends FrameLayout {
             YouTubeOverlay youTubeOverlay;
             Player g3;
             MyPlayerView myPlayerView;
-            com.xx.blbl.ui.view.youtubeTapView.youtube.b anonymousClass4;
+            com.xx.blbl.ui.view.youtubeTapView.youtube.YouTubeOverlayPerformListener anonymousClass4;
             if (this.isDoubleTapping) {
                 return;
             }
             this.isDoubleTapping = true;
             keepInDoubleTapMode();
-            if ((youTubeOverlay = this.controls) == null || (g3 = youTubeOverlay.P) == null || (myPlayerView = youTubeOverlay.O) == null || (anonymousClass4 = youTubeOverlay.Q) == null) {
+            if ((youTubeOverlay = this.controls) == null || (g3 = youTubeOverlay.player) == null || (myPlayerView = youTubeOverlay.playerView) == null || (anonymousClass4 = youTubeOverlay.performListener) == null) {
                 return;
             }
             Intrinsics.checkNotNull(myPlayerView);
@@ -399,7 +399,7 @@ public class MyPlayerView extends FrameLayout {
         public final void secondDoubleTap(float f7, float f8) {
             YouTubeOverlay youTubeOverlay = this.controls;
             if (youTubeOverlay != null) {
-                youTubeOverlay.n(f7, f8);
+                youTubeOverlay.onDoubleTapProgressUp(f7, f8);
             }
         }
 
@@ -418,7 +418,7 @@ public class MyPlayerView extends FrameLayout {
         public final void singleTapUp(float f7, float f8) {
             YouTubeOverlay youTubeOverlay = this.controls;
             if (youTubeOverlay != null) {
-                youTubeOverlay.n(f7, f8);
+                youTubeOverlay.onDoubleTapProgressUp(f7, f8);
             }
         }
     }
@@ -555,7 +555,7 @@ public class MyPlayerView extends FrameLayout {
         YouTubeOverlay youTubeOverlay = (YouTubeOverlay) findViewById(com.xx.blbl.R.id.view_youtube_overlay);
         this.tapOverlayView = youTubeOverlay;
         if (youTubeOverlay != null) {
-            youTubeOverlay.Q = new com.xx.blbl.ui.view.youtubeTapView.youtube.b() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerView.4
+            youTubeOverlay.performListener = new com.xx.blbl.ui.view.youtubeTapView.youtube.YouTubeOverlayPerformListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerView.4
                 @Override // com.xx.blbl.ui.view.youtubeTapView.youtube.b
                 public void onAnimationEnd() {
                     MyPlayerView.this.setUseController(true);
@@ -1351,35 +1351,35 @@ public class MyPlayerView extends FrameLayout {
         }
         YouTubeOverlay youTubeOverlay = this.tapOverlayView;
         if (youTubeOverlay != null) {
-            SecondsView secondsView = youTubeOverlay.L;
-            ValueAnimator valueAnimator = secondsView.P;
+            SecondsView secondsView = youTubeOverlay.secondsView;
+            ValueAnimator valueAnimator = secondsView.firstAnimator;
             if (valueAnimator != null) {
                 valueAnimator.cancel();
             }
-            ValueAnimator valueAnimator2 = secondsView.Q;
+            ValueAnimator valueAnimator2 = secondsView.secondAnimator;
             if (valueAnimator2 != null) {
                 valueAnimator2.cancel();
             }
-            ValueAnimator valueAnimator3 = secondsView.R;
+            ValueAnimator valueAnimator3 = secondsView.thirdAnimator;
             if (valueAnimator3 != null) {
                 valueAnimator3.cancel();
             }
-            ValueAnimator valueAnimator4 = secondsView.S;
+            ValueAnimator valueAnimator4 = secondsView.fourthAnimator;
             if (valueAnimator4 != null) {
                 valueAnimator4.cancel();
             }
-            ValueAnimator valueAnimator5 = secondsView.T;
+            ValueAnimator valueAnimator5 = secondsView.fifthAnimator;
             if (valueAnimator5 != null) {
                 valueAnimator5.cancel();
             }
-            secondsView.P = null;
-            secondsView.Q = null;
-            secondsView.R = null;
-            secondsView.S = null;
-            secondsView.T = null;
-            secondsView.M = null;
-            secondsView.N = null;
-            secondsView.O = null;
+            secondsView.firstAnimator = null;
+            secondsView.secondAnimator = null;
+            secondsView.thirdAnimator = null;
+            secondsView.fourthAnimator = null;
+            secondsView.fifthAnimator = null;
+            secondsView.firstIconView = null;
+            secondsView.secondIconView = null;
+            secondsView.thirdIconView = null;
         }
         DanmakuPlayer danmakuPlayer = this.dmPlayer;
         if (danmakuPlayer != null) {
@@ -1757,8 +1757,8 @@ public class MyPlayerView extends FrameLayout {
         }
         YouTubeOverlay youTubeOverlay2 = this.tapOverlayView;
         if (youTubeOverlay2 != null) {
-            youTubeOverlay2.P = g3;
-            youTubeOverlay2.O = g3 != null ? this : null;
+            youTubeOverlay2.player = g3;
+            youTubeOverlay2.playerView = g3 != null ? this : null;
         }
     }
 
@@ -1806,7 +1806,7 @@ public class MyPlayerView extends FrameLayout {
     public final void setSeekSecond(int i4) {
         YouTubeOverlay youTubeOverlay = this.tapOverlayView;
         if (youTubeOverlay != null) {
-            youTubeOverlay.R = i4;
+            youTubeOverlay.seekSeconds = i4;
         }
     }
 

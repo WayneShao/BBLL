@@ -1,6 +1,5 @@
 package com.xx.blbl.ui.fragment.user
 
-import B1.F
 import android.text.TextUtils
 import android.view.View
 import android.widget.ProgressBar
@@ -75,7 +74,7 @@ class i : j() {
         I0 = view.findViewById<AppCompatTextView>(R.id.text_result)
         view.findViewById<AppCompatButton>(R.id.button_check_result).setOnClickListener {
             if (!TextUtils.isEmpty(J0)) {
-                G0.value.checkSignInResult(J0, F(this, true))
+                G0.value.checkSignInResult(J0, SignInPollCallback(this, true))
             }
         }
         G0.value.getQRLoginInfo(SignInQrCallback(this))
@@ -97,7 +96,7 @@ class i : j() {
     /** Polling variant of the manual check: writes the text only through [F]. */
     private fun checkSignInResult() {
         if (!TextUtils.isEmpty(J0)) {
-            G0.value.checkSignInResult(J0, F(this, false))
+            G0.value.checkSignInResult(J0, SignInPollCallback(this, false))
         }
     }
 

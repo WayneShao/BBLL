@@ -548,7 +548,7 @@ public final class VideoPlayerFragment extends Fragment {
                 EpisodeChooserDialog.show(contextJ4,
                         EpisodeChooserDialog.MODE_MULTIPART,
                         list2, null, eVar.currentVideo,
-                        new a5.c() {
+                        new com.xx.blbl.ui.adapter.OnItemClickListener() {
                             @Override
                             public void onClick(View view, int position) {
                                 VideoModel current = uVar.controller.currentVideo;

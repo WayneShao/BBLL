@@ -70,7 +70,7 @@ public final class EpisodeChooserDialog {
      * @param onDismiss    resumed playback listener; may be null
      */
     public static void show(Context context, int mode, List<?> data, String title,
-                            VideoModel current, a5.c onItemClick,
+                            VideoModel current, com.xx.blbl.ui.adapter.OnItemClickListener onItemClick,
                             DialogInterface.OnDismissListener onDismiss) {
         AppCompatDialog dialog = new AppCompatDialog(context, R.style.DialogTheme);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -155,13 +155,13 @@ public final class EpisodeChooserDialog {
         /** Selected row container, kept as the focus target. */
         LinearLayoutCompat focused;
 
-        a5.c listener;
+        com.xx.blbl.ui.adapter.OnItemClickListener listener;
 
         /** Forwards the click, then updates the selected rows. */
         final ItemClick trampoline = new ItemClick() {
             @Override
             public void onClick(View view, int position) {
-                a5.c callback = Adapter.this.listener;
+                com.xx.blbl.ui.adapter.OnItemClickListener callback = Adapter.this.listener;
                 if (callback != null) {
                     callback.onClick(view, position);
                 }

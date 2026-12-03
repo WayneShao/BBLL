@@ -1,4 +1,4 @@
-package x5;
+package com.xx.blbl.ui.view.exoplayer;
 
 import android.view.View;
 import androidx.appcompat.widget.AppCompatTextView;
@@ -11,17 +11,17 @@ import com.xx.blbl.R;
  * <p>Direct port of the shipped {@code x5.a}. It only exposes the two text
  * views the adapter binds: the section title and the optional sub-title.</p>
  */
-public final class a extends RecyclerView.ViewHolder {
+public final class PlayerSettingHeaderViewHolder extends RecyclerView.ViewHolder {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final AppCompatTextView a;
+    public final AppCompatTextView titleView;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final AppCompatTextView b;
+    public final AppCompatTextView subtitleView;
 
-    public a(View view) {
+    public PlayerSettingHeaderViewHolder(View view) {
         super(view);
-        this.a = (AppCompatTextView) view.findViewById(R.id.textView);
-        this.b = (AppCompatTextView) view.findViewById(R.id.subTextView);
+        this.titleView = (AppCompatTextView) view.findViewById(R.id.textView);
+        this.subtitleView = (AppCompatTextView) view.findViewById(R.id.subTextView);
     }
 }

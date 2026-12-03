@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapper>>, a5.c {
+public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapper>>, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final /* synthetic */ c a;

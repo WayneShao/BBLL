@@ -115,7 +115,7 @@ public final class CircleClipTapView extends View {
      * Restarts the circle animation after running {@code body}, without letting
      * the forced end of the running animation trigger {@link #performAtEnd}.
      */
-    public final void a(Function0<Unit> body) {
+    public final void resetAnimation(Function0<Unit> body) {
         Intrinsics.checkNotNullParameter(body, "body");
         forceReset = true;
         getCircleAnimator().end();
@@ -127,7 +127,7 @@ public final class CircleClipTapView extends View {
     /**
      * Places the tap circle and flips the background arc to the tapped side.
      */
-    public final void c(float x, float y) {
+    public final void updatePosition(float x, float y) {
         cX = x;
         cY = y;
 

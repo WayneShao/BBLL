@@ -4,7 +4,7 @@ import androidx.media3.common.Player;
 import com.xx.blbl.ui.view.exoplayer.MyPlayerView;
 
 /* JADX INFO: loaded from: classes.dex */
-public interface b {
+public interface YouTubeOverlayPerformListener {
     void onAnimationEnd();
 
     void onAnimationStart();

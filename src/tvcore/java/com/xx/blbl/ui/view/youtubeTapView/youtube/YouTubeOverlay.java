@@ -24,29 +24,29 @@ import kotlin.jvm.internal.Intrinsics;
 public final class YouTubeOverlay extends ConstraintLayout {
 
     /* JADX INFO: renamed from: K, reason: collision with root package name */
-    public final ConstraintLayout K;
+    public final ConstraintLayout rootConstraintLayout;
 
     /* JADX INFO: renamed from: L, reason: collision with root package name */
-    public final SecondsView L;
-    public final CircleClipTapView M;
+    public final SecondsView secondsView;
+    public final CircleClipTapView circleClipTapView;
 
     /* JADX INFO: renamed from: N, reason: collision with root package name */
-    public final ProgressBar N;
+    public final ProgressBar progressBar;
 
     /* JADX INFO: renamed from: O, reason: collision with root package name */
-    public MyPlayerView O;
+    public MyPlayerView playerView;
 
     /* JADX INFO: renamed from: P, reason: collision with root package name */
-    public Player P;
+    public Player player;
 
     /* JADX INFO: renamed from: Q, reason: collision with root package name */
-    public com.xx.blbl.ui.view.youtubeTapView.youtube.b Q;
+    public com.xx.blbl.ui.view.youtubeTapView.youtube.YouTubeOverlayPerformListener performListener;
 
     /* JADX INFO: renamed from: R, reason: collision with root package name */
-    public int R;
+    public int seekSeconds;
 
     /* JADX INFO: renamed from: S, reason: collision with root package name */
-    public int S;
+    public int textAppearanceResId;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     public YouTubeOverlay(Context context, AttributeSet attributeSet) {
@@ -55,23 +55,23 @@ public final class YouTubeOverlay extends ConstraintLayout {
         LayoutInflater.from(context).inflate(com.xx.blbl.R.layout.yt_overlay, (ViewGroup) this, true);
         View viewFindViewById = findViewById(com.xx.blbl.R.id.root_constraint_layout);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
-        this.K = (ConstraintLayout) viewFindViewById;
+        this.rootConstraintLayout = (ConstraintLayout) viewFindViewById;
         View viewFindViewById2 = findViewById(com.xx.blbl.R.id.seconds_view);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
         SecondsView secondsView = (SecondsView) viewFindViewById2;
-        this.L = secondsView;
+        this.secondsView = secondsView;
         View viewFindViewById3 = findViewById(com.xx.blbl.R.id.circle_clip_tap_view);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById3, "findViewById(...)");
         CircleClipTapView circleClipTapView = (CircleClipTapView) viewFindViewById3;
-        this.M = circleClipTapView;
+        this.circleClipTapView = circleClipTapView;
         View viewFindViewById4 = findViewById(com.xx.blbl.R.id.progress_bar);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById4, "findViewById(...)");
-        this.N = (ProgressBar) viewFindViewById4;
+        this.progressBar = (ProgressBar) viewFindViewById4;
         if (attributeSet != null) {
             TypedArray typedArrayObtainStyledAttributes = getContext().obtainStyledAttributes(attributeSet, com.xx.blbl.R.styleable.YouTubeOverlay, 0, 0);
             Intrinsics.checkNotNullExpressionValue(typedArrayObtainStyledAttributes, "obtainStyledAttributes(...)");
             setAnimationDuration(typedArrayObtainStyledAttributes.getInt(com.xx.blbl.R.styleable.YouTubeOverlay_yt_animationDuration, 650));
-            this.R = typedArrayObtainStyledAttributes.getInt(com.xx.blbl.R.styleable.YouTubeOverlay_yt_seekSeconds, 10);
+            this.seekSeconds = typedArrayObtainStyledAttributes.getInt(com.xx.blbl.R.styleable.YouTubeOverlay_yt_seekSeconds, 10);
             setIconAnimationDuration(typedArrayObtainStyledAttributes.getInt(com.xx.blbl.R.styleable.YouTubeOverlay_yt_iconAnimationDuration, 750));
             setArcSize$app_appRelease(typedArrayObtainStyledAttributes.getDimensionPixelSize(com.xx.blbl.R.styleable.YouTubeOverlay_yt_arcSize, getContext().getResources().getDimensionPixelSize(com.xx.blbl.R.dimen.px100)));
             setTapCircleColor(typedArrayObtainStyledAttributes.getColor(com.xx.blbl.R.styleable.YouTubeOverlay_yt_tapCircleColor, ContextCompat.getColor(context, com.xx.blbl.R.color.dtpv_yt_tap_circle_color)));
@@ -85,145 +85,145 @@ public final class YouTubeOverlay extends ConstraintLayout {
             setCircleBackgroundColor(ContextCompat.getColor(context, com.xx.blbl.R.color.dtpv_yt_background_circle_color));
             setAnimationDuration(650L);
             setIconAnimationDuration(750L);
-            this.R = 10;
+            this.seekSeconds = 10;
             setTextAppearance(com.xx.blbl.R.style.YTOSecondsTextAppearance);
         }
         secondsView.setForward(true);
-        m(true);
-        circleClipTapView.setPerformAtEnd(new a(this));
+        positionSecondsView(true);
+        circleClipTapView.setPerformAtEnd(new YouTubeOverlayAnimationEndCallback(this));
     }
 
     private final void setAnimationDuration(long j7) {
-        this.M.setAnimationDuration(j7);
+        this.circleClipTapView.setAnimationDuration(j7);
     }
 
     private final void setCircleBackgroundColor(int i4) {
-        this.M.setCircleBackgroundColor(i4);
+        this.circleClipTapView.setCircleBackgroundColor(i4);
     }
 
     private final void setIcon(int i4) {
-        SecondsView secondsView = this.L;
-        secondsView.m();
+        SecondsView secondsView = this.secondsView;
+        secondsView.stopAnimation();
         secondsView.setIcon(i4);
     }
 
     private final void setIconAnimationDuration(long j7) {
-        this.L.setCycleDuration(j7);
+        this.secondsView.setCycleDuration(j7);
     }
 
     private final void setTapCircleColor(int i4) {
-        this.M.setCircleColor(i4);
+        this.circleClipTapView.setCircleColor(i4);
     }
 
     private final void setTextAppearance(int i4) {
-        TextViewCompat.setTextAppearance(this.L.getTextView(), i4);
-        this.S = i4;
+        TextViewCompat.setTextAppearance(this.secondsView.getTextView(), i4);
+        this.textAppearanceResId = i4;
     }
 
     public final long getAnimationDuration() {
-        return this.M.getAnimationDuration();
+        return this.circleClipTapView.getAnimationDuration();
     }
 
     public final float getArcSize() {
-        return this.M.getArcSize();
+        return this.circleClipTapView.getArcSize();
     }
 
     public final int getCircleBackgroundColor() {
-        return this.M.getCircleBackgroundColor();
+        return this.circleClipTapView.getCircleBackgroundColor();
     }
 
     public final int getIcon() {
-        return this.L.getIcon();
+        return this.secondsView.getIcon();
     }
 
     public final long getIconAnimationDuration() {
-        return this.L.getCycleDuration();
+        return this.secondsView.getCycleDuration();
     }
 
     public final TextView getSecondsTextView() {
-        return this.L.getTextView();
+        return this.secondsView.getTextView();
     }
 
     public final int getSeekSeconds() {
-        return this.R;
+        return this.seekSeconds;
     }
 
     public final int getTapCircleColor() {
-        return this.M.getCircleColor();
+        return this.circleClipTapView.getCircleColor();
     }
 
     public final int getTextAppearance() {
-        return this.S;
+        return this.textAppearanceResId;
     }
 
-    public final void m(boolean z7) {
+    public final void positionSecondsView(boolean z7) {
         ConstraintSet constraints = new ConstraintSet();
-        ConstraintLayout constraintLayout = this.K;
+        ConstraintLayout constraintLayout = this.rootConstraintLayout;
         constraints.clone(constraintLayout);
-        SecondsView secondsView = this.L;
+        SecondsView secondsView = this.secondsView;
         int edge = z7 ? ConstraintSet.END : ConstraintSet.START;
         constraints.clear(secondsView.getId(), z7 ? ConstraintSet.START : ConstraintSet.END);
         constraints.connect(secondsView.getId(), edge, ConstraintSet.PARENT_ID, edge);
-        secondsView.m();
-        ValueAnimator valueAnimator = secondsView.P;
+        secondsView.stopAnimation();
+        ValueAnimator valueAnimator = secondsView.firstAnimator;
         if (valueAnimator != null) {
             valueAnimator.start();
         }
         constraints.applyTo(constraintLayout);
     }
 
-    public final void n(float x, float y) {
-        Player player = this.P;
-        if (player == null || this.O == null) {
+    public final void onDoubleTapProgressUp(float x, float y) {
+        Player player = this.player;
+        if (player == null || this.playerView == null) {
             return;
         }
-        Boolean forward = this.Q == null ? null : this.Q.shouldForward(player, this.O, x);
-        SecondsView secondsView = this.L;
+        Boolean forward = this.performListener == null ? null : this.performListener.shouldForward(player, this.playerView, x);
+        SecondsView secondsView = this.secondsView;
         if (getVisibility() != View.VISIBLE) {
             if (forward == null) {
                 return;
             }
-            if (this.Q != null) {
-                this.Q.onAnimationStart();
+            if (this.performListener != null) {
+                this.performListener.onAnimationStart();
             }
             secondsView.setVisibility(View.VISIBLE);
-            secondsView.m();
-            if (secondsView.P != null) {
-                secondsView.P.start();
+            secondsView.stopAnimation();
+            if (secondsView.firstAnimator != null) {
+                secondsView.firstAnimator.start();
             }
         }
         if (forward != null) {
-            if (secondsView.a0 != forward) {
-                m(forward);
+            if (secondsView.isForward != forward) {
+                positionSecondsView(forward);
                 secondsView.setForward(forward);
                 secondsView.setSeconds(0);
             }
             if (forward) {
-                this.M.a(new d(this, x, y));
+                this.circleClipTapView.resetAnimation(new YouTubeOverlayForwardSeekAction(this, x, y));
             } else {
-                this.M.a(new c(this, x, y));
+                this.circleClipTapView.resetAnimation(new YouTubeOverlayRewindSeekAction(this, x, y));
             }
-            player = this.P;
+            player = this.player;
             if (player != null) {
                 // BBLL displays the positive step in the preview for both directions.
-                secondsView.setCurrentProgressStr(PlaybackTime.formatSeconds(player.getCurrentPosition() / 1000 + this.R));
+                secondsView.setCurrentProgressStr(PlaybackTime.formatSeconds(player.getCurrentPosition() / 1000 + this.seekSeconds));
             }
-            secondsView.setSeconds(secondsView.getSeconds() + this.R);
-            player = this.P;
+            secondsView.setSeconds(secondsView.getSeconds() + this.seekSeconds);
+            player = this.player;
             if (player != null) {
-                long stepMs = this.R * 1000L;
-                o(player.getCurrentPosition() + (forward ? stepMs : -stepMs));
+                long stepMs = this.seekSeconds * 1000L;
+                seekToPosition(player.getCurrentPosition() + (forward ? stepMs : -stepMs));
             }
         }
-        player = this.P;
+        player = this.player;
         if (player != null) {
-            this.N.setMax((int) player.getDuration());
-            this.N.setProgress((int) player.getCurrentPosition());
+            this.progressBar.setMax((int) player.getDuration());
+            this.progressBar.setProgress((int) player.getCurrentPosition());
         }
     }
 
-    public final void o(Long positionMs) {
-        Player player = this.P;
+    public final void seekToPosition(Long positionMs) {
+        Player player = this.player;
         if (positionMs == null || player == null) {
             return;
         }
@@ -236,15 +236,15 @@ public final class YouTubeOverlay extends ConstraintLayout {
             player.seekTo(durationMs);
             return;
         }
-        if (this.O != null) {
-            this.O.keepInDoubleTapMode();
+        if (this.playerView != null) {
+            this.playerView.keepInDoubleTapMode();
         }
-        if (this.P != null) {
-            this.P.seekTo(positionMs);
+        if (this.player != null) {
+            this.player.seekTo(positionMs);
         }
     }
 
     public final void setArcSize$app_appRelease(float f7) {
-        this.M.setArcSize(f7);
+        this.circleClipTapView.setArcSize(f7);
     }
 }

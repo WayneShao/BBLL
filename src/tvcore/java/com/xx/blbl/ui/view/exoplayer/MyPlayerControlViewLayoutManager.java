@@ -107,12 +107,12 @@ public final class MyPlayerControlViewLayoutManager {
     public MyPlayerControlViewLayoutManager(MyPlayerControlView playerControlView) {
         Intrinsics.checkNotNullParameter(playerControlView, "playerControlView");
         this.playerControlView = playerControlView;
-        this.showAllBarsRunnable = new c(this, 0);
-        this.hideAllBarsRunnable = new c(this, 3);
-        this.hideProgressBarRunnable = new c(this, 4);
-        this.hideMainBarRunnable = new c(this, 5);
-        this.hideControllerRunnable = new c(this, 6);
-        this.onLayoutChangeListener = new a(this, 1);
+        this.showAllBarsRunnable = new ControlViewLayoutRunnable(this, 0);
+        this.hideAllBarsRunnable = new ControlViewLayoutRunnable(this, 3);
+        this.hideProgressBarRunnable = new ControlViewLayoutRunnable(this, 4);
+        this.hideMainBarRunnable = new ControlViewLayoutRunnable(this, 5);
+        this.hideControllerRunnable = new ControlViewLayoutRunnable(this, 6);
+        this.onLayoutChangeListener = new ControlViewLayoutChangeDispatcher(this, 1);
         this.isAnimationEnabled = true;
         this.uxState = 0;
         this.shownButtons = new ArrayList<>();
@@ -554,13 +554,13 @@ public final class MyPlayerControlViewLayoutManager {
         boolean zUseMinimalMode = useMinimalMode();
         if (this.isMinimalMode != zUseMinimalMode) {
             this.isMinimalMode = zUseMinimalMode;
-            view.post(new c(this, 1));
+            view.post(new ControlViewLayoutRunnable(this, 1));
         }
         boolean z7 = i8 - i4 != i12 - i10;
         if (this.isMinimalMode || !z7) {
             return;
         }
-        view.post(new c(this, 2));
+        view.post(new ControlViewLayoutRunnable(this, 2));
     }
 
     /* JADX INFO: Access modifiers changed from: private */

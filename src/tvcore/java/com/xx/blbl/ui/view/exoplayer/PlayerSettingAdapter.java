@@ -1,4 +1,4 @@
-package e5;
+package com.xx.blbl.ui.view.exoplayer;
 
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -13,9 +13,7 @@ import com.xx.blbl.model.common.PlayerSettingModel;
 import com.xx.blbl.platform.Presentation;
 import java.util.ArrayList;
 import java.util.List;
-import a5.c;
-import x5.a;
-import x5.b;
+import com.xx.blbl.ui.adapter.OnItemClickListener;
 
 /**
  * Adapter behind the in-player settings panel.
@@ -29,87 +27,87 @@ import x5.b;
  * swaps it whenever it enters a sub-menu, so the holder must read it at click
  * time instead of capturing it when the row is created.</p>
  */
-public final class g extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class PlayerSettingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final ArrayList a = new ArrayList();
+    public final ArrayList items = new ArrayList();
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public c b;
+    public OnItemClickListener itemClickListener;
 
     /** Replace the whole list (menu level switch). */
-    public final void a(List list) {
+    public final void submitItems(List list) {
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(list, "list");
-        int size = this.a.size();
-        this.a.clear();
+        int size = this.items.size();
+        this.items.clear();
         if (size > 0) {
             notifyItemRangeRemoved(0, size);
         }
-        this.a.addAll(list);
-        notifyItemRangeInserted(0, this.a.size());
+        this.items.addAll(list);
+        notifyItemRangeInserted(0, this.items.size());
     }
 
     /** Update the value text of one row without rebuilding the list. */
-    public final void b(int i4, String value) {
+    public final void updateItemValue(int i4, String value) {
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(value, "value");
-        if (i4 < this.a.size()) {
-            ((PlayerSettingModel) this.a.get(i4)).setShowValue(value);
+        if (i4 < this.items.size()) {
+            ((PlayerSettingModel) this.items.get(i4)).setShowValue(value);
             notifyItemChanged(i4);
         }
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
-        return this.a.size();
+        return this.items.size();
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemViewType(int i4) {
-        return ((PlayerSettingModel) this.a.get(i4)).getType();
+        return ((PlayerSettingModel) this.items.get(i4)).getType();
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final void onBindViewHolder(RecyclerView.ViewHolder holder, int i4) {
         Presentation.bound(holder.itemView);
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(holder, "holder");
-        if (holder instanceof a) {
-            a header = (a) holder;
-            PlayerSettingModel model = (PlayerSettingModel) this.a.get(i4);
-            header.a.setText(model.getTitle());
+        if (holder instanceof PlayerSettingHeaderViewHolder) {
+            PlayerSettingHeaderViewHolder header = (PlayerSettingHeaderViewHolder) holder;
+            PlayerSettingModel model = (PlayerSettingModel) this.items.get(i4);
+            header.titleView.setText(model.getTitle());
             String showValue = model.getShowValue();
             if (TextUtils.isEmpty(showValue)) {
-                header.b.setVisibility(8);
+                header.subtitleView.setVisibility(8);
             } else {
-                header.b.setVisibility(0);
-                header.b.setText(showValue);
+                header.subtitleView.setVisibility(0);
+                header.subtitleView.setText(showValue);
             }
             return;
         }
-        if (holder instanceof b) {
-            b row = (b) holder;
-            PlayerSettingModel model = (PlayerSettingModel) this.a.get(i4);
+        if (holder instanceof PlayerSettingItemViewHolder) {
+            PlayerSettingItemViewHolder row = (PlayerSettingItemViewHolder) holder;
+            PlayerSettingModel model = (PlayerSettingModel) this.items.get(i4);
             int icon = model.getIcon();
             if (icon == 0) {
-                row.a.setVisibility(8);
+                row.iconView.setVisibility(8);
             } else {
-                row.a.setVisibility(0);
-                Glide.with(row.a.getContext())
+                row.iconView.setVisibility(0);
+                Glide.with(row.iconView.getContext())
                         .load(Integer.valueOf(model.getIcon()))
-                        .into(row.a);
+                        .into(row.iconView);
             }
-            row.b.setText(model.getTitle());
+            row.primaryTextView.setText(model.getTitle());
             if (TextUtils.isEmpty(model.getShowValue())) {
-                row.c.setVisibility(8);
+                row.valueTextView.setVisibility(8);
             } else {
-                row.c.setVisibility(0);
-                row.c.setText(model.getShowValue());
+                row.valueTextView.setVisibility(0);
+                row.valueTextView.setText(model.getShowValue());
             }
             if (model.getType() == 2) {
-                row.e.setVisibility(model.getCheck() ? 0 : 8);
-                row.d.setVisibility(8);
+                row.checkIconView.setVisibility(model.getCheck() ? 0 : 8);
+                row.moreIconView.setVisibility(8);
             } else {
-                row.e.setVisibility(8);
-                row.d.setVisibility(0);
+                row.checkIconView.setVisibility(8);
+                row.moreIconView.setVisibility(0);
             }
         }
     }
@@ -121,15 +119,15 @@ public final class g extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             View view = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.cell_player_setting_head, parent, false);
             kotlin.jvm.internal.Intrinsics.checkNotNull(view);
-            return new a(view);
+            return new PlayerSettingHeaderViewHolder(view);
         }
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.cell_player_setting, parent, false);
         kotlin.jvm.internal.Intrinsics.checkNotNull(view);
-        return new b(view, new c() { // from class: e5.g$onItemClickListener$1
+        return new PlayerSettingItemViewHolder(view, new OnItemClickListener() { // from class: e5.g$onItemClickListener$1
             @Override // a5.c
             public void onClick(View view2, int i7) {
-                c listener = g.this.b;
+                OnItemClickListener listener = PlayerSettingAdapter.this.itemClickListener;
                 if (listener != null) {
                     listener.onClick(view2, i7);
                 }

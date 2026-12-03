@@ -6,7 +6,7 @@ import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
 import kotlin.jvm.internal.Intrinsics;
-import a5.c;
+import com.xx.blbl.ui.adapter.OnItemClickListener;
 
 /**
  * One row of {@code cell_hot_word}: a single title line inside a clickable
@@ -25,7 +25,7 @@ public final class b extends RecyclerView.ViewHolder {
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final LinearLayoutCompat b;
 
-    public b(View view, c onItemClick) {
+    public b(View view, OnItemClickListener onItemClick) {
         super(view);
         Intrinsics.checkNotNullParameter(onItemClick, "onItemClick");
         this.a = (AppCompatTextView) view.findViewById(R.id.text_title);

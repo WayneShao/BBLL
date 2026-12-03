@@ -42,9 +42,9 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public final ArrayList b;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public a5.c c;
+    public com.xx.blbl.ui.adapter.OnItemClickListener c;
 
-    public final a5.c d;
+    public final com.xx.blbl.ui.adapter.OnItemClickListener d;
 
     public a(int i4) {
         this.a = i4;
@@ -130,7 +130,7 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * {@link a5.c}.
      */
     private void onItemClick(View view, int i4) {
-        a5.c target = this.c;
+        com.xx.blbl.ui.adapter.OnItemClickListener target = this.c;
         if (target != null) {
             target.onClick(view, i4);
         }

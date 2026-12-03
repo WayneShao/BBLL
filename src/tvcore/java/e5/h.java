@@ -45,7 +45,7 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public final ArrayList<VideoModel> a = new ArrayList<>();
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public a5.c b;
+    public com.xx.blbl.ui.adapter.OnItemClickListener b;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
     public boolean c = true;
@@ -54,7 +54,7 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public final ItemClick d = new ItemClick() {
         @Override
         public void onClick(View view, int position) {
-            a5.c listener = h.this.b;
+            com.xx.blbl.ui.adapter.OnItemClickListener listener = h.this.b;
             if (listener != null) {
                 listener.onClick(view, position);
             }

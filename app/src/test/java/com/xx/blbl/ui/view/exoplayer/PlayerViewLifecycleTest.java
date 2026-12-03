@@ -165,7 +165,7 @@ public class PlayerViewLifecycleTest {
     public void playbackSettingsRouteActionsFromBothMenuLevels() {
         MyPlayerSettingView settings = playerView.findViewById(R.id.setting_view);
         androidx.recyclerview.widget.RecyclerView rows = settings.findViewById(R.id.recyclerView);
-        e5.g menu = (e5.g) rows.getAdapter();
+        com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter menu = (com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter) rows.getAdapter();
         int[] announcedCount = {menu.getItemCount()};
         menu.registerAdapterDataObserver(new androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
             @Override public void onItemRangeRemoved(int start, int count) { announcedCount[0] -= count; }
@@ -192,11 +192,11 @@ public class PlayerViewLifecycleTest {
         assertEquals(java.util.Arrays.asList("reload", "diagnostics", "subtitles", "danmaku"), actions);
     }
 
-    private static void clickSetting(e5.g menu, androidx.recyclerview.widget.RecyclerView rows, int label) {
+    private static void clickSetting(com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter menu, androidx.recyclerview.widget.RecyclerView rows, int label) {
         String title = rows.getResources().getString(label);
-        for (int i = 0; i < menu.a.size(); i++) {
+        for (int i = 0; i < menu.items.size(); i++) {
             com.xx.blbl.model.common.PlayerSettingModel row =
-                    (com.xx.blbl.model.common.PlayerSettingModel) menu.a.get(i);
+                    (com.xx.blbl.model.common.PlayerSettingModel) menu.items.get(i);
             if (row.getType() != 1 && title.equals(row.getTitle())) {
                 rows.scrollToPosition(i);
                 rows.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
@@ -254,7 +254,7 @@ public class PlayerViewLifecycleTest {
     public void newSettingRowsCarryIconsAndLiveSummaries() {
         MyPlayerSettingView settings = playerView.findViewById(R.id.setting_view);
         androidx.recyclerview.widget.RecyclerView rows = settings.findViewById(R.id.recyclerView);
-        e5.g menu = (e5.g) rows.getAdapter();
+        com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter menu = (com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter) rows.getAdapter();
         android.content.Context ctx = settings.getContext();
         try {
             com.xx.blbl.diagnostics.DiagnosticsSession.stop();
@@ -266,7 +266,7 @@ public class PlayerViewLifecycleTest {
 
             for (int row : new int[] {8, 9, 10}) {
                 com.xx.blbl.model.common.PlayerSettingModel model =
-                        (com.xx.blbl.model.common.PlayerSettingModel) menu.a.get(row);
+                        (com.xx.blbl.model.common.PlayerSettingModel) menu.items.get(row);
                 assertTrue("main row " + row + " must carry an icon", model.getIcon() != 0);
                 bind(rows, row);
                 androidx.recyclerview.widget.RecyclerView.ViewHolder holder =
@@ -327,15 +327,15 @@ public class PlayerViewLifecycleTest {
         // The sub-menu swaps the adapter's click listener; remember the main-level one so the
         // next row opens its own menu. The panel restores it from a posted lambda, which a
         // paused Robolectric looper never reaches, so the test restores the same reference.
-        e5.g adapter = (e5.g) rows.getAdapter();
-        a5.c mainListener = adapter.b;
+        com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter adapter = (com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter) rows.getAdapter();
+        com.xx.blbl.ui.adapter.OnItemClickListener mainListener = adapter.itemClickListener;
         assertTrue("row " + position + " must open its menu",
                 main.itemView.findViewById(R.id.click_view).performClick());
         try {
             StringBuilder checked = new StringBuilder();
             for (int i = 0; i < adapter.getItemCount(); i++) {
                 com.xx.blbl.model.common.PlayerSettingModel model =
-                        (com.xx.blbl.model.common.PlayerSettingModel) adapter.a.get(i);
+                        (com.xx.blbl.model.common.PlayerSettingModel) adapter.items.get(i);
                 if (model.getType() != 2) {
                     continue; // section header, not a selectable entry
                 }
@@ -355,7 +355,7 @@ public class PlayerViewLifecycleTest {
             return checked.toString();
         } finally {
             settings.onBack(); // level 2 -> 1, main list rebound; no animation involved
-            ((e5.g) rows.getAdapter()).b = mainListener;
+            ((com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter) rows.getAdapter()).itemClickListener = mainListener;
         }
     }
 
@@ -398,8 +398,8 @@ public class PlayerViewLifecycleTest {
         assertEquals("view + control listeners must be registered", 2, a.listenerCount());
 
         YouTubeOverlay overlay = playerView.findViewById(R.id.view_youtube_overlay);
-        assertSame("the tap overlay must be bound to the attached player", a, overlay.P);
-        assertSame("the tap overlay must point back at the view", playerView, overlay.O);
+        assertSame("the tap overlay must be bound to the attached player", a, overlay.player);
+        assertSame("the tap overlay must point back at the view", playerView, overlay.playerView);
 
         playerView.setPlayer(a);
         assertEquals("same player must not be attached twice", 1, a.attachCount);
@@ -464,8 +464,8 @@ public class PlayerViewLifecycleTest {
         assertEquals("a null player must not attach anything", 1, a.attachCount);
 
         YouTubeOverlay overlay = playerView.findViewById(R.id.view_youtube_overlay);
-        assertNull("the tap overlay must be unbound from the player", overlay.P);
-        assertNull("the tap overlay must not keep the view", overlay.O);
+        assertNull("the tap overlay must be unbound from the player", overlay.player);
+        assertNull("the tap overlay must not keep the view", overlay.playerView);
     }
 
     @Test

@@ -32,7 +32,6 @@ import kotlin.jvm.internal.Reflection;
 import org.koin.core.Koin;
 import org.koin.core.component.KoinComponent;
 import org.koin.core.context.GlobalContext;
-import e5.g;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class MyPlayerSettingView extends LinearLayoutCompat implements View.OnClickListener, KoinComponent {
@@ -69,8 +68,8 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private int dmSpeedParam;
     private int dmTextScaleParam;
     private AppCompatImageView iconBack;
-    private g mainAdapter;
-    private final a5.c mainClickListener = (view, row) -> onMainSettingClick(row);
+    private PlayerSettingAdapter mainAdapter;
+    private final com.xx.blbl.ui.adapter.OnItemClickListener mainClickListener = (view, row) -> onMainSettingClick(row);
     private ArrayList<PlayerSettingModel> mainSettingList;
     private int menuLevel;
     private OnPlayerSettingChange onPlayerSettingChange;
@@ -218,18 +217,18 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
             this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
             if (this.menuLevel == 1 && this.mainAdapter != null) {
-                this.mainAdapter.b(SETTINGS_DIAGNOSTICS, diag);
-                this.mainAdapter.b(SETTINGS_SUBTITLE_APPEARANCE, sub);
+                this.mainAdapter.updateItemValue(SETTINGS_DIAGNOSTICS, diag);
+                this.mainAdapter.updateItemValue(SETTINGS_SUBTITLE_APPEARANCE, sub);
             }
         }
         if (this.dmSettingList.size() > DM_SETTING_DISPLAY_OPTIONS) {
             PlayerSettingModel dmRow = this.dmSettingList.get(DM_SETTING_DISPLAY_OPTIONS);
             dmRow.setShowValue(dmDisplay);
             if (this.menuLevel == 2 && this.mainAdapter != null
-                    && this.mainAdapter.a.size() > DM_SETTING_DISPLAY_OPTIONS) {
-                PlayerSettingModel shown = (PlayerSettingModel) this.mainAdapter.a.get(DM_SETTING_DISPLAY_OPTIONS);
+                    && this.mainAdapter.items.size() > DM_SETTING_DISPLAY_OPTIONS) {
+                PlayerSettingModel shown = (PlayerSettingModel) this.mainAdapter.items.get(DM_SETTING_DISPLAY_OPTIONS);
                 if (dmRow.getTitle().equals(shown.getTitle())) {
-                    this.mainAdapter.b(DM_SETTING_DISPLAY_OPTIONS, dmDisplay);
+                    this.mainAdapter.updateItemValue(DM_SETTING_DISPLAY_OPTIONS, dmDisplay);
                 }
             }
         }
@@ -260,11 +259,11 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         if (appCompatImageView2 != null) {
             appCompatImageView2.setImageResource(com.xx.blbl.R.drawable.icon_close);
         }
-        g gVar = this$0.mainAdapter;
+        PlayerSettingAdapter gVar = this$0.mainAdapter;
         if (gVar == null) {
             return;
         }
-        gVar.b = this$0.mainClickListener;
+        gVar.itemClickListener = this$0.mainClickListener;
     }
 
     private final void buildDmSetting() {
@@ -431,15 +430,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         mainSettingList.add(menuAction(com.xx.blbl.R.string.subtitle_appearance_menu,
                 com.xx.blbl.R.drawable.icon_subtitles, formatSubtitleAppearanceSummary()));
         setMenuLevel(1);
-        g gVar = this.mainAdapter;
+        PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {
-            gVar.a(this.mainSettingList);
+            gVar.submitItems(this.mainSettingList);
         }
-        g gVar2 = this.mainAdapter;
+        PlayerSettingAdapter gVar2 = this.mainAdapter;
         if (gVar2 == null) {
             return;
         }
-        gVar2.b = this.mainClickListener;
+        gVar2.itemClickListener = this.mainClickListener;
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -456,7 +455,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         if (recyclerView != null) {
             recyclerView.setLayoutManager(new LinearLayoutManager(getContext(), 1, false));
         }
-        g gVar = new g();
+        PlayerSettingAdapter gVar = new PlayerSettingAdapter();
         this.mainAdapter = gVar;
         RecyclerView recyclerView2 = this.recyclerView;
         if (recyclerView2 != null) {
@@ -484,15 +483,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
-            g gVar = this.mainAdapter;
+            PlayerSettingAdapter gVar = this.mainAdapter;
             if (gVar != null) {
-                gVar.a(arrayList);
+                gVar.submitItems(arrayList);
             }
-            g gVar2 = this.mainAdapter;
+            PlayerSettingAdapter gVar2 = this.mainAdapter;
             if (gVar2 == null) {
                 return;
             }
-            gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showAudioQuality$1$3
+            gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showAudioQuality$1$3
                 @Override // a5.c
                 public void onClick(View view, int i4) {
                     OnPlayerSettingChange onPlayerSettingChange = MyPlayerSettingView.this.getOnPlayerSettingChange();
@@ -510,15 +509,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     public final void showDmSetting() {
         refreshDynamicMenuValues();
         setMenuLevel(2);
-        g gVar = this.mainAdapter;
+        PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {
-            gVar.a(this.dmSettingList);
+            gVar.submitItems(this.dmSettingList);
         }
-        g gVar2 = this.mainAdapter;
+        PlayerSettingAdapter gVar2 = this.mainAdapter;
         if (gVar2 == null) {
             return;
         }
-        gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showDmSetting.1
+        gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showDmSetting.1
             @Override // a5.c
             public void onClick(View view, int i4) {
                 switch (i4) {
@@ -550,14 +549,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                         playerSettingModel3.setCheck(!myPlayerSettingView2.getDmEnable());
                         arrayList.add(playerSettingModel3);
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar3 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar3 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar3 != null) {
-                            gVar3.a(arrayList);
+                            gVar3.submitItems(arrayList);
                         }
-                        g gVar4 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar4 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar4 != null) {
                             final MyPlayerSettingView myPlayerSettingView3 = MyPlayerSettingView.this;
-                            gVar4.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$4
+                            gVar4.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$4
                                 @Override // a5.c
                                 public void onClick(View view2, int i7) {
                                     myPlayerSettingView3.setDmEnable(i7 == 1);
@@ -591,14 +590,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                             arrayList2.add(playerSettingModel5);
                         }
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar5 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar5 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar5 != null) {
-                            gVar5.a(arrayList2);
+                            gVar5.submitItems(arrayList2);
                         }
-                        g gVar6 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar6 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar6 != null) {
                             final MyPlayerSettingView myPlayerSettingView5 = MyPlayerSettingView.this;
-                            gVar6.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$7
+                            gVar6.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$7
                                 @Override // a5.c
                                 public void onClick(View view2, int i8) {
                                     int i9 = i8 - 1;
@@ -633,14 +632,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                             arrayList3.add(playerSettingModel7);
                         }
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar7 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar7 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar7 != null) {
-                            gVar7.a(arrayList3);
+                            gVar7.submitItems(arrayList3);
                         }
-                        g gVar8 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar8 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar8 != null) {
                             final MyPlayerSettingView myPlayerSettingView7 = MyPlayerSettingView.this;
-                            gVar8.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$10
+                            gVar8.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$10
                                 @Override // a5.c
                                 public void onClick(View view2, int i10) {
                                     int i11 = i10 - 1;
@@ -672,14 +671,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                             arrayList4.add(playerSettingModel9);
                         }
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar9 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar9 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar9 != null) {
-                            gVar9.a(arrayList4);
+                            gVar9.submitItems(arrayList4);
                         }
-                        g gVar10 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar10 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar10 != null) {
                             final MyPlayerSettingView myPlayerSettingView9 = MyPlayerSettingView.this;
-                            gVar10.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$13
+                            gVar10.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$13
                                 @Override // a5.c
                                 public void onClick(View view2, int i10) {
                                     int i11 = i10 - 1;
@@ -714,14 +713,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                             arrayList5.add(playerSettingModel11);
                         }
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar11 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar11 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar11 != null) {
-                            gVar11.a(arrayList5);
+                            gVar11.submitItems(arrayList5);
                         }
-                        g gVar12 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar12 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar12 != null) {
                             final MyPlayerSettingView myPlayerSettingView11 = MyPlayerSettingView.this;
-                            gVar12.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$16
+                            gVar12.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$16
                                 @Override // a5.c
                                 public void onClick(View view2, int i12) {
                                     int i13 = i12 - 1;
@@ -761,14 +760,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                         playerSettingModel14.setCheck(!myPlayerSettingView13.getDmAllowTop());
                         arrayList6.add(playerSettingModel14);
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar13 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar13 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar13 != null) {
-                            gVar13.a(arrayList6);
+                            gVar13.submitItems(arrayList6);
                         }
-                        g gVar14 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar14 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar14 != null) {
                             final MyPlayerSettingView myPlayerSettingView14 = MyPlayerSettingView.this;
-                            gVar14.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$20
+                            gVar14.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$20
                                 @Override // a5.c
                                 public void onClick(View view2, int i12) {
                                     myPlayerSettingView14.setDmAllowTop(i12 == 1);
@@ -807,14 +806,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                         playerSettingModel17.setCheck(!myPlayerSettingView16.getDmAllowBottom());
                         arrayList7.add(playerSettingModel17);
                         MyPlayerSettingView.this.setMenuLevel(3);
-                        g gVar15 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar15 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar15 != null) {
-                            gVar15.a(arrayList7);
+                            gVar15.submitItems(arrayList7);
                         }
-                        g gVar16 = MyPlayerSettingView.this.mainAdapter;
+                        PlayerSettingAdapter gVar16 = MyPlayerSettingView.this.mainAdapter;
                         if (gVar16 != null) {
                             final MyPlayerSettingView myPlayerSettingView17 = MyPlayerSettingView.this;
-                            gVar16.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$24
+                            gVar16.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showDmSetting$1$onClick$24
                                 @Override // a5.c
                                 public void onClick(View view2, int i12) {
                                     myPlayerSettingView17.setDmAllowBottom(i12 == 1);
@@ -856,15 +855,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             arrayList.add(playerSettingModel2);
         }
         setMenuLevel(2);
-        g gVar = this.mainAdapter;
+        PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {
-            gVar.a(arrayList);
+            gVar.submitItems(arrayList);
         }
-        g gVar2 = this.mainAdapter;
+        PlayerSettingAdapter gVar2 = this.mainAdapter;
         if (gVar2 == null) {
             return;
         }
-        gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showPlaybackSpeed.3
+        gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showPlaybackSpeed.3
             @Override // a5.c
             public void onClick(View view, int i7) {
                 int i8;
@@ -905,15 +904,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             i4++;
         }
         setMenuLevel(2);
-        g gVar = this.mainAdapter;
+        PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {
-            gVar.a(arrayList);
+            gVar.submitItems(arrayList);
         }
-        g gVar2 = this.mainAdapter;
+        PlayerSettingAdapter gVar2 = this.mainAdapter;
         if (gVar2 == null) {
             return;
         }
-        gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showScreenRatio.3
+        gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showScreenRatio.3
             @Override // a5.c
             public void onClick(View view, int i7) {
                 OnPlayerSettingInnerChange onPlayerSettingInnerChange = MyPlayerSettingView.this.getOnPlayerSettingInnerChange();
@@ -946,15 +945,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
-            g gVar = this.mainAdapter;
+            PlayerSettingAdapter gVar = this.mainAdapter;
             if (gVar != null) {
-                gVar.a(arrayList);
+                gVar.submitItems(arrayList);
             }
-            g gVar2 = this.mainAdapter;
+            PlayerSettingAdapter gVar2 = this.mainAdapter;
             if (gVar2 == null) {
                 return;
             }
-            gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showSubtitles$1$3
+            gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showSubtitles$1$3
                 @Override // a5.c
                 public void onClick(View view, int i4) {
                     OnPlayerSettingChange onPlayerSettingChange = MyPlayerSettingView.this.getOnPlayerSettingChange();
@@ -990,15 +989,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
-            g gVar = this.mainAdapter;
+            PlayerSettingAdapter gVar = this.mainAdapter;
             if (gVar != null) {
-                gVar.a(arrayList);
+                gVar.submitItems(arrayList);
             }
-            g gVar2 = this.mainAdapter;
+            PlayerSettingAdapter gVar2 = this.mainAdapter;
             if (gVar2 == null) {
                 return;
             }
-            gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showVideoCodec$1$3
+            gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showVideoCodec$1$3
                 @Override // a5.c
                 public void onClick(View view, int i4) {
                     OnPlayerSettingChange onPlayerSettingChange = MyPlayerSettingView.this.getOnPlayerSettingChange();
@@ -1044,15 +1043,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
-            g gVar = this.mainAdapter;
+            PlayerSettingAdapter gVar = this.mainAdapter;
             if (gVar != null) {
-                gVar.a(arrayList);
+                gVar.submitItems(arrayList);
             }
-            g gVar2 = this.mainAdapter;
+            PlayerSettingAdapter gVar2 = this.mainAdapter;
             if (gVar2 == null) {
                 return;
             }
-            gVar2.b = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showVideoQualityMenu$1$3
+            gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showVideoQualityMenu$1$3
                 @Override // a5.c
                 public void onClick(View view, int i7) {
                     OnPlayerSettingChange onPlayerSettingChange = MyPlayerSettingView.this.getOnPlayerSettingChange();
@@ -1175,9 +1174,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         }
         setMenuLevel(1);
         refreshDynamicMenuValues();
-        g gVar = this.mainAdapter;
+        PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {
-            gVar.a(this.mainSettingList);
+            gVar.submitItems(this.mainSettingList);
         }
     }
 
@@ -1194,7 +1193,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     }
 
     public final void setCurrentAudioQuality(AudioQuality value) {
-        g gVar;
+        PlayerSettingAdapter gVar;
         Intrinsics.checkNotNullParameter(value, "value");
         this.currentAudioQuality = value;
         if (this.mainSettingList.size() > 5) {
@@ -1202,12 +1201,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             if (this.menuLevel != 1 || (gVar = this.mainAdapter) == null) {
                 return;
             }
-            gVar.b(5, value.getShowName());
+            gVar.updateItemValue(5, value.getShowName());
         }
     }
 
     public final void setCurrentScreenRatio(int i4) {
-        g gVar;
+        PlayerSettingAdapter gVar;
         this.currentScreenRatio = i4;
         String[] stringArray = getResources().getStringArray(com.xx.blbl.R.array.screen_ratios);
         Intrinsics.checkNotNullExpressionValue(stringArray, "getStringArray(...)");
@@ -1221,12 +1220,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             }
             String str2 = stringArray[i4];
             Intrinsics.checkNotNullExpressionValue(str2, "get(...)");
-            gVar.b(6, str2);
+            gVar.updateItemValue(6, str2);
         }
     }
 
     public final void setCurrentSpeed(float f7) {
-        g gVar;
+        PlayerSettingAdapter gVar;
         this.currentSpeed = f7;
         if (this.mainSettingList.size() > 2) {
             PlayerSettingModel playerSettingModel = this.mainSettingList.get(2);
@@ -1240,13 +1239,13 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             StringBuilder sb2 = new StringBuilder();
             sb2.append(f7);
             sb2.append('x');
-            gVar.b(2, sb2.toString());
+            gVar.updateItemValue(2, sb2.toString());
         }
     }
 
     public final void setCurrentSubtitlePosition(int i4) {
         List<SubtitleInfoModel> list;
-        g gVar;
+        PlayerSettingAdapter gVar;
         this.currentSubtitlePosition = i4;
         if (this.mainSettingList.size() <= 3 || (list = this.subtitles) == null) {
             return;
@@ -1262,12 +1261,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             }
             List<SubtitleInfoModel> list3 = this.subtitles;
             Intrinsics.checkNotNull(list3);
-            gVar.b(3, list3.get(this.currentSubtitlePosition).getLan_doc());
+            gVar.updateItemValue(3, list3.get(this.currentSubtitlePosition).getLan_doc());
         }
     }
 
     public final void setCurrentVideoCodec(VideoCodecEnum value) {
-        g gVar;
+        PlayerSettingAdapter gVar;
         this.currentVideoCodec = value;
         if (this.mainSettingList.size() > 4) {
             // A null codec means the installed source does not name one (DURL, or an unknown
@@ -1278,12 +1277,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             if (this.menuLevel != 1 || (gVar = this.mainAdapter) == null) {
                 return;
             }
-            gVar.b(4, text);
+            gVar.updateItemValue(4, text);
         }
     }
 
     public final void setCurrentVideoQuality(VideoQuality videoQuality) {
-        g gVar;
+        PlayerSettingAdapter gVar;
         this.currentVideoQuality = videoQuality;
         if (this.mainSettingList.size() <= 1) {
             return;
@@ -1297,7 +1296,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         if (this.menuLevel != 1 || (gVar = this.mainAdapter) == null) {
             return;
         }
-        gVar.b(1, value);
+        gVar.updateItemValue(1, value);
     }
 
     public final void setDmAllowBottom(boolean z7) {
@@ -1394,9 +1393,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 Intrinsics.checkNotNullParameter(animation, "animation");
                 super.onAnimationEnd(animation);
                 MyPlayerSettingView.this.setMenuLevel(1);
-                g gVar = MyPlayerSettingView.this.mainAdapter;
+                PlayerSettingAdapter gVar = MyPlayerSettingView.this.mainAdapter;
                 if (gVar != null) {
-                    gVar.a(MyPlayerSettingView.this.mainSettingList);
+                    gVar.submitItems(MyPlayerSettingView.this.mainSettingList);
                 }
                 RecyclerView recyclerView = MyPlayerSettingView.this.recyclerView;
                 if (recyclerView != null) {

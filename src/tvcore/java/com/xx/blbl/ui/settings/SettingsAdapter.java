@@ -9,7 +9,7 @@ import com.xx.blbl.model.SettingModel;
 import com.xx.blbl.platform.Presentation;
 import java.util.ArrayList;
 import java.util.List;
-import a5.c;
+import com.xx.blbl.ui.adapter.OnItemClickListener;
 
 /**
  * Adapter behind the TV settings list.
@@ -30,7 +30,7 @@ public final class SettingsAdapter extends RecyclerView.Adapter<SettingsItemHold
     public final ArrayList b = new ArrayList();
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public c c;
+    public OnItemClickListener c;
 
     /** Replace the whole list, mirroring the shipped {@code b(List)}. */
     public final void b(List data) {

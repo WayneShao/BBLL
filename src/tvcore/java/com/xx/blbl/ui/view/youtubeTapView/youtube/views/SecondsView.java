@@ -25,47 +25,47 @@ import kotlin.jvm.internal.Intrinsics;
 public final class SecondsView extends ConstraintLayout {
 
     /* JADX INFO: renamed from: K, reason: collision with root package name */
-    public final LinearLayout K;
+    public final LinearLayout triangleContainer;
 
     /* JADX INFO: renamed from: L, reason: collision with root package name */
-    public final TextView L;
-    public ImageView M;
+    public final TextView secondsTextView;
+    public ImageView firstIconView;
 
     /* JADX INFO: renamed from: N, reason: collision with root package name */
-    public ImageView N;
+    public ImageView secondIconView;
 
     /* JADX INFO: renamed from: O, reason: collision with root package name */
-    public ImageView O;
+    public ImageView thirdIconView;
 
     /* JADX INFO: renamed from: P, reason: collision with root package name */
-    public ValueAnimator P;
+    public ValueAnimator firstAnimator;
 
     /* JADX INFO: renamed from: Q, reason: collision with root package name */
-    public ValueAnimator Q;
+    public ValueAnimator secondAnimator;
 
     /* JADX INFO: renamed from: R, reason: collision with root package name */
-    public ValueAnimator R;
+    public ValueAnimator thirdAnimator;
 
     /* JADX INFO: renamed from: S, reason: collision with root package name */
-    public ValueAnimator S;
+    public ValueAnimator fourthAnimator;
 
     /* JADX INFO: renamed from: T, reason: collision with root package name */
-    public ValueAnimator T;
+    public ValueAnimator fifthAnimator;
 
     /* JADX INFO: renamed from: U, reason: collision with root package name */
-    public long U;
+    public long cycleDuration;
 
     /* JADX INFO: renamed from: V, reason: collision with root package name */
-    public String V;
+    public String currentProgressStr;
 
     /* JADX INFO: renamed from: W, reason: collision with root package name */
-    public int W;
+    public int seconds;
 
     /* JADX INFO: renamed from: a0, reason: collision with root package name */
-    public boolean a0;
+    public boolean isForward;
 
     /* JADX INFO: renamed from: b0, reason: collision with root package name */
-    public int b0;
+    public int iconResId;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     public SecondsView(Context context, AttributeSet attributeSet) {
@@ -75,21 +75,21 @@ public final class SecondsView extends ConstraintLayout {
 
         View viewFindViewById = findViewById(com.xx.blbl.R.id.triangle_container);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
-        this.K = (LinearLayout) viewFindViewById;
+        this.triangleContainer = (LinearLayout) viewFindViewById;
 
         View viewFindViewById2 = findViewById(com.xx.blbl.R.id.tv_seconds);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
-        this.L = (TextView) viewFindViewById2;
+        this.secondsTextView = (TextView) viewFindViewById2;
 
-        this.M = (ImageView) findViewById(com.xx.blbl.R.id.icon_1);
-        this.N = (ImageView) findViewById(com.xx.blbl.R.id.icon_2);
-        this.O = (ImageView) findViewById(com.xx.blbl.R.id.icon_3);
+        this.firstIconView = (ImageView) findViewById(com.xx.blbl.R.id.icon_1);
+        this.secondIconView = (ImageView) findViewById(com.xx.blbl.R.id.icon_2);
+        this.thirdIconView = (ImageView) findViewById(com.xx.blbl.R.id.icon_3);
 
         // The durations intentionally use the not yet initialised cycle duration
         // (0 / 5), exactly like the original: YouTubeOverlay always calls
         // setCycleDuration(...) right after inflation.
         ValueAnimator firstAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        firstAnimator.setDuration(this.U / 5);
+        firstAnimator.setDuration(this.cycleDuration / 5);
         firstAnimator.addListener(new AnimatorListenerAdapter() {
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationStart(Animator animation) {
@@ -98,7 +98,7 @@ public final class SecondsView extends ConstraintLayout {
 
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationEnd(Animator animation) {
-                ValueAnimator next = SecondsView.this.Q;
+                ValueAnimator next = SecondsView.this.secondAnimator;
                 if (next != null) {
                     next.start();
                 }
@@ -107,16 +107,16 @@ public final class SecondsView extends ConstraintLayout {
         firstAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override // android.animation.ValueAnimator.AnimatorUpdateListener
             public void onAnimationUpdate(ValueAnimator animation) {
-                ImageView icon = SecondsView.this.M;
+                ImageView icon = SecondsView.this.firstIconView;
                 if (icon != null) {
                     icon.setAlpha(animatedFloat(animation));
                 }
             }
         });
-        this.P = firstAnimator;
+        this.firstAnimator = firstAnimator;
 
         ValueAnimator secondAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        secondAnimator.setDuration(this.U / 5);
+        secondAnimator.setDuration(this.cycleDuration / 5);
         secondAnimator.addListener(new AnimatorListenerAdapter() {
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationStart(Animator animation) {
@@ -125,7 +125,7 @@ public final class SecondsView extends ConstraintLayout {
 
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationEnd(Animator animation) {
-                ValueAnimator next = SecondsView.this.R;
+                ValueAnimator next = SecondsView.this.thirdAnimator;
                 if (next != null) {
                     next.start();
                 }
@@ -134,16 +134,16 @@ public final class SecondsView extends ConstraintLayout {
         secondAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override // android.animation.ValueAnimator.AnimatorUpdateListener
             public void onAnimationUpdate(ValueAnimator animation) {
-                ImageView icon = SecondsView.this.N;
+                ImageView icon = SecondsView.this.secondIconView;
                 if (icon != null) {
                     icon.setAlpha(animatedFloat(animation));
                 }
             }
         });
-        this.Q = secondAnimator;
+        this.secondAnimator = secondAnimator;
 
         ValueAnimator thirdAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        thirdAnimator.setDuration(this.U / 5);
+        thirdAnimator.setDuration(this.cycleDuration / 5);
         thirdAnimator.addListener(new AnimatorListenerAdapter() {
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationStart(Animator animation) {
@@ -152,7 +152,7 @@ public final class SecondsView extends ConstraintLayout {
 
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationEnd(Animator animation) {
-                ValueAnimator next = SecondsView.this.S;
+                ValueAnimator next = SecondsView.this.fourthAnimator;
                 if (next != null) {
                     next.start();
                 }
@@ -161,18 +161,18 @@ public final class SecondsView extends ConstraintLayout {
         thirdAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override // android.animation.ValueAnimator.AnimatorUpdateListener
             public void onAnimationUpdate(ValueAnimator animation) {
-                ImageView icon1 = SecondsView.this.M;
-                ImageView icon3 = SecondsView.this.O;
+                ImageView icon1 = SecondsView.this.firstIconView;
+                ImageView icon3 = SecondsView.this.thirdIconView;
                 if (icon1 != null && icon3 != null) {
                     icon1.setAlpha(1.0f - icon3.getAlpha());
                     icon3.setAlpha(animatedFloat(animation));
                 }
             }
         });
-        this.R = thirdAnimator;
+        this.thirdAnimator = thirdAnimator;
 
         ValueAnimator fourthAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        fourthAnimator.setDuration(this.U / 5);
+        fourthAnimator.setDuration(this.cycleDuration / 5);
         fourthAnimator.addListener(new AnimatorListenerAdapter() {
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationStart(Animator animation) {
@@ -181,7 +181,7 @@ public final class SecondsView extends ConstraintLayout {
 
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationEnd(Animator animation) {
-                ValueAnimator next = SecondsView.this.T;
+                ValueAnimator next = SecondsView.this.fifthAnimator;
                 if (next != null) {
                     next.start();
                 }
@@ -190,16 +190,16 @@ public final class SecondsView extends ConstraintLayout {
         fourthAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override // android.animation.ValueAnimator.AnimatorUpdateListener
             public void onAnimationUpdate(ValueAnimator animation) {
-                ImageView icon = SecondsView.this.N;
+                ImageView icon = SecondsView.this.secondIconView;
                 if (icon != null) {
                     icon.setAlpha(1.0f - animatedFloat(animation));
                 }
             }
         });
-        this.S = fourthAnimator;
+        this.fourthAnimator = fourthAnimator;
 
         ValueAnimator fifthAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        fifthAnimator.setDuration(this.U / 5);
+        fifthAnimator.setDuration(this.cycleDuration / 5);
         fifthAnimator.addListener(new AnimatorListenerAdapter() {
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationStart(Animator animation) {
@@ -208,7 +208,7 @@ public final class SecondsView extends ConstraintLayout {
 
             @Override // android.animation.AnimatorListenerAdapter
             public void onAnimationEnd(Animator animation) {
-                ValueAnimator next = SecondsView.this.P;
+                ValueAnimator next = SecondsView.this.firstAnimator;
                 if (next != null) {
                     next.start();
                 }
@@ -217,18 +217,18 @@ public final class SecondsView extends ConstraintLayout {
         fifthAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override // android.animation.ValueAnimator.AnimatorUpdateListener
             public void onAnimationUpdate(ValueAnimator animation) {
-                ImageView icon = SecondsView.this.O;
+                ImageView icon = SecondsView.this.thirdIconView;
                 if (icon != null) {
                     icon.setAlpha(1.0f - animatedFloat(animation));
                 }
             }
         });
-        this.T = fifthAnimator;
+        this.fifthAnimator = fifthAnimator;
 
-        this.U = 750L;
-        this.V = "";
-        this.a0 = true;
-        this.b0 = com.xx.blbl.R.drawable.ic_play_triangle;
+        this.cycleDuration = 750L;
+        this.currentProgressStr = "";
+        this.isForward = true;
+        this.iconResId = com.xx.blbl.R.drawable.ic_play_triangle;
     }
 
     private static float animatedFloat(ValueAnimator animation) {
@@ -238,73 +238,73 @@ public final class SecondsView extends ConstraintLayout {
     }
 
     private void setIconAlphas(float icon1Alpha, float icon2Alpha, float icon3Alpha) {
-        ImageView icon1 = this.M;
+        ImageView icon1 = this.firstIconView;
         if (icon1 != null) {
             icon1.setAlpha(icon1Alpha);
         }
-        ImageView icon2 = this.N;
+        ImageView icon2 = this.secondIconView;
         if (icon2 != null) {
             icon2.setAlpha(icon2Alpha);
         }
-        ImageView icon3 = this.O;
+        ImageView icon3 = this.thirdIconView;
         if (icon3 != null) {
             icon3.setAlpha(icon3Alpha);
         }
     }
 
     public final String getCurrentProgressStr() {
-        return this.V;
+        return this.currentProgressStr;
     }
 
     public final long getCycleDuration() {
-        return this.U;
+        return this.cycleDuration;
     }
 
     public final int getIcon() {
-        return this.b0;
+        return this.iconResId;
     }
 
     public final int getSeconds() {
-        return this.W;
+        return this.seconds;
     }
 
     public final TextView getTextView() {
-        return this.L;
+        return this.secondsTextView;
     }
 
     /**
      * Stops the triangle animation and resets the icon alphas.
      */
-    public final void m() {
-        ValueAnimator valueAnimator = this.P;
+    public final void stopAnimation() {
+        ValueAnimator valueAnimator = this.firstAnimator;
         if (valueAnimator != null) {
             valueAnimator.cancel();
         }
-        ValueAnimator valueAnimator2 = this.Q;
+        ValueAnimator valueAnimator2 = this.secondAnimator;
         if (valueAnimator2 != null) {
             valueAnimator2.cancel();
         }
-        ValueAnimator valueAnimator3 = this.R;
+        ValueAnimator valueAnimator3 = this.thirdAnimator;
         if (valueAnimator3 != null) {
             valueAnimator3.cancel();
         }
-        ValueAnimator valueAnimator4 = this.S;
+        ValueAnimator valueAnimator4 = this.fourthAnimator;
         if (valueAnimator4 != null) {
             valueAnimator4.cancel();
         }
-        ValueAnimator valueAnimator5 = this.T;
+        ValueAnimator valueAnimator5 = this.fifthAnimator;
         if (valueAnimator5 != null) {
             valueAnimator5.cancel();
         }
-        ImageView imageView = this.M;
+        ImageView imageView = this.firstIconView;
         if (imageView != null) {
             imageView.setAlpha(0.0f);
         }
-        ImageView imageView2 = this.N;
+        ImageView imageView2 = this.secondIconView;
         if (imageView2 != null) {
             imageView2.setAlpha(0.0f);
         }
-        ImageView imageView3 = this.O;
+        ImageView imageView3 = this.thirdIconView;
         if (imageView3 == null) {
             return;
         }
@@ -313,7 +313,7 @@ public final class SecondsView extends ConstraintLayout {
 
     public final void setCurrentProgressStr(String str) {
         Intrinsics.checkNotNullParameter(str, "<set-?>");
-        this.V = str;
+        this.currentProgressStr = str;
     }
 
     /**
@@ -321,63 +321,63 @@ public final class SecondsView extends ConstraintLayout {
      * the five animation steps takes 20% of it.
      */
     public final void setCycleDuration(long j7) {
-        ValueAnimator valueAnimator = this.P;
+        ValueAnimator valueAnimator = this.firstAnimator;
         if (valueAnimator != null) {
             valueAnimator.setDuration(j7 / ((long) 5));
         }
-        ValueAnimator valueAnimator2 = this.Q;
+        ValueAnimator valueAnimator2 = this.secondAnimator;
         if (valueAnimator2 != null) {
             valueAnimator2.setDuration(j7 / ((long) 5));
         }
-        ValueAnimator valueAnimator3 = this.R;
+        ValueAnimator valueAnimator3 = this.thirdAnimator;
         if (valueAnimator3 != null) {
             valueAnimator3.setDuration(j7 / ((long) 5));
         }
-        ValueAnimator valueAnimator4 = this.S;
+        ValueAnimator valueAnimator4 = this.fourthAnimator;
         if (valueAnimator4 != null) {
             valueAnimator4.setDuration(j7 / ((long) 5));
         }
-        ValueAnimator valueAnimator5 = this.T;
+        ValueAnimator valueAnimator5 = this.fifthAnimator;
         if (valueAnimator5 != null) {
             valueAnimator5.setDuration(j7 / ((long) 5));
         }
-        this.U = j7;
+        this.cycleDuration = j7;
     }
 
     /**
      * Mirrors the triangles depending on the seek direction.
      */
     public final void setForward(boolean z7) {
-        this.K.setRotation(z7 ? 0.0f : 180.0f);
-        this.a0 = z7;
+        this.triangleContainer.setRotation(z7 ? 0.0f : 180.0f);
+        this.isForward = z7;
     }
 
     public final void setIcon(int i4) {
         if (i4 > 0) {
-            ImageView imageView = this.M;
+            ImageView imageView = this.firstIconView;
             if (imageView != null) {
                 imageView.setImageResource(i4);
             }
-            ImageView imageView2 = this.N;
+            ImageView imageView2 = this.secondIconView;
             if (imageView2 != null) {
                 imageView2.setImageResource(i4);
             }
-            ImageView imageView3 = this.O;
+            ImageView imageView3 = this.thirdIconView;
             if (imageView3 != null) {
                 imageView3.setImageResource(i4);
             }
         }
-        this.b0 = i4;
+        this.iconResId = i4;
     }
 
     public final void setSeconds(int i4) {
-        boolean zIsEmpty = TextUtils.isEmpty(this.V);
-        TextView textView = this.L;
+        boolean zIsEmpty = TextUtils.isEmpty(this.currentProgressStr);
+        TextView textView = this.secondsTextView;
         if (zIsEmpty) {
             textView.setText(getContext().getResources().getQuantityString(com.xx.blbl.R.plurals.quick_seek_x_second, i4, Integer.valueOf(i4)));
         } else {
-            textView.setText(String.format("%s(%s)", getContext().getResources().getQuantityString(com.xx.blbl.R.plurals.quick_seek_x_second, i4, Integer.valueOf(i4)), this.V));
+            textView.setText(String.format("%s(%s)", getContext().getResources().getQuantityString(com.xx.blbl.R.plurals.quick_seek_x_second, i4, Integer.valueOf(i4)), this.currentProgressStr));
         }
-        this.W = i4;
+        this.seconds = i4;
     }
 }

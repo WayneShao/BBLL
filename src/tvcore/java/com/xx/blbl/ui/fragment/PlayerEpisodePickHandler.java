@@ -7,7 +7,7 @@ import com.xx.blbl.model.video.VideoModel;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class PlayerEpisodePickHandler implements a5.c {
+public final class PlayerEpisodePickHandler implements com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final /* synthetic */ int a;

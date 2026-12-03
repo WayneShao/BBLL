@@ -5,22 +5,24 @@ import kotlin.jvm.functions.Function0;
 import kotlin.jvm.internal.Lambda;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class d extends Lambda<Unit> implements Function0<Unit> {
-    final /* synthetic */ float $posX;
-    final /* synthetic */ float $posY;
+public final class YouTubeOverlayAnimationEndCallback extends Lambda<Unit> implements Function0<Unit> {
     final /* synthetic */ YouTubeOverlay this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public d(YouTubeOverlay youTubeOverlay, float f7, float f8) {
+    public YouTubeOverlayAnimationEndCallback(YouTubeOverlay youTubeOverlay) {
         super(0);
         this.this$0 = youTubeOverlay;
-        this.$posX = f7;
-        this.$posY = f8;
     }
 
     @Override // kotlin.jvm.functions.Function0
     public Unit invoke() {
-        this.this$0.M.c(this.$posX, this.$posY);
+        YouTubeOverlayPerformListener bVar = this.this$0.performListener;
+        if (bVar != null) {
+            bVar.onAnimationEnd();
+        }
+        this.this$0.secondsView.setVisibility(4);
+        this.this$0.secondsView.setSeconds(0);
+        this.this$0.secondsView.stopAnimation();
         return Unit.INSTANCE;
     }
 }

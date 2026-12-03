@@ -29,7 +29,7 @@ import kotlinx.coroutines.CoroutineStart;
  * same JVM package and would overwrite each other's {@code .class} file on a
  * case-insensitive checkout.</p>
  */
-public final class DynamicTabCallback implements NetResultCallback, a5.c {
+public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final int a;

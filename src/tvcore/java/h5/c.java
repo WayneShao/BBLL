@@ -29,7 +29,7 @@ public final class c extends RecyclerView.ViewHolder {
     /* JADX INFO: renamed from: c, reason: collision with root package name */
     public final LinearLayoutCompat c;
 
-    public c(View view, a5.c onItemClick) {
+    public c(View view, com.xx.blbl.ui.adapter.OnItemClickListener onItemClick) {
         super(view);
         Intrinsics.checkNotNullParameter(onItemClick, "onItemClick");
         this.a = (AppCompatImageView) view.findViewById(R.id.image_icon);

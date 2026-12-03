@@ -1,14 +1,14 @@
 package com.xx.blbl.ui.fragment.main;
 
 import android.view.View;
-import a5.c;
+import com.xx.blbl.ui.adapter.OnItemClickListener;
 import com.xx.blbl.model.search.HotWordModel;
 import com.xx.blbl.network.NetResultCallback;
 import com.xx.blbl.network.response.HotWordWrapper;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class D implements NetResultCallback<HotWordWrapper>, c {
+public final class D implements NetResultCallback<HotWordWrapper>, OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final /* synthetic */ J a;

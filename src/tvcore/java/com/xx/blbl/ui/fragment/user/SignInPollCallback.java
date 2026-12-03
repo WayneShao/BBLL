@@ -1,4 +1,4 @@
-package B1;
+package com.xx.blbl.ui.fragment.user;
 
 import androidx.appcompat.widget.AppCompatTextView;
 import com.xx.blbl.analytics.AppAnalytics;
@@ -28,22 +28,22 @@ import org.greenrobot.eventbus.EventBus;
  * "check result" button unless the caller is the auto-poll variant.</p>
  *
  */
-public final class F implements NetResultCallback<BaseResponse<SignInResultModel>> {
+public final class SignInPollCallback implements NetResultCallback<BaseResponse<SignInResultModel>> {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public boolean a;
+    public boolean manualCheck;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public i b;
+    public i fragment;
 
-    public F(i iVar, boolean z7) {
-        this.b = iVar;
-        this.a = z7;
+    public SignInPollCallback(i iVar, boolean z7) {
+        this.fragment = iVar;
+        this.manualCheck = z7;
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        i iVar = this.b;
+        i iVar = this.fragment;
         i.j0(iVar);
         AppCompatTextView appCompatTextView = iVar.I0;
         if (appCompatTextView == null) {
@@ -58,8 +58,8 @@ public final class F implements NetResultCallback<BaseResponse<SignInResultModel
         SignInResultModel signInResultModel =
                 baseResponse != null ? baseResponse.getData() : null;
         int code = signInResultModel != null ? signInResultModel.getCode() : -1;
-        boolean z7 = this.a;
-        i iVar = this.b;
+        boolean z7 = this.manualCheck;
+        i iVar = this.fragment;
         if (code == 0) {
             EventBus.getDefault().post("signIn");
             AppAnalytics.event("signIn", "signIn");

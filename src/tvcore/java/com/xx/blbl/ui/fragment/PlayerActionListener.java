@@ -15,7 +15,7 @@ import com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class PlayerActionListener implements OnVideoSettingChangeListener, a5.c {
+public final class PlayerActionListener implements OnVideoSettingChangeListener, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final /* synthetic */ VideoPlayerFragment a;

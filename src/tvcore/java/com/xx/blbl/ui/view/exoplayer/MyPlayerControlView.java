@@ -500,7 +500,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         popupWindow.setOnDismissListener(componentListener);
         this.needToHideBars = true;
         myPlayerControlViewLayoutManager.setShowButton((ViewGroup) findViewById(com.xx.blbl.R.id.exo_bottom_bar), true);
-        addOnLayoutChangeListener(new a(this, 0));
+        addOnLayoutChangeListener(new ControlViewLayoutChangeDispatcher(this, 0));
         View viewFindViewById2 = findViewById(com.xx.blbl.R.id.text_title);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
         TextView textView = (TextView) viewFindViewById2;

@@ -4,7 +4,7 @@ import android.view.View;
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
-import a5.c;
+import com.xx.blbl.ui.adapter.OnItemClickListener;
 
 /**
  * Row of the TV settings list ({@code cell_setting}).
@@ -35,7 +35,7 @@ public final class SettingsItemHolder extends RecyclerView.ViewHolder {
         clickView.setOnClickListener(new View.OnClickListener() { // from class: com.xx.blbl.ui.settings.SettingsItemHolder$onItemClickListener$1
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
-                c listener = adapter.c;
+                OnItemClickListener listener = adapter.c;
                 if (listener != null) {
                     listener.onClick(v, getBindingAdapterPosition());
                 }

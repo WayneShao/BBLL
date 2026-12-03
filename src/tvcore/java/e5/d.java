@@ -65,7 +65,7 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public int c;
 
     /** Shipped {@code d}: row click callback, swapped in by the owning page. */
-    public a5.c d;
+    public com.xx.blbl.ui.adapter.OnItemClickListener d;
 
     /** Shipped {@code e}: holder trampoline, one shape per mode. */
     public final ItemClick e;
@@ -75,7 +75,7 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (mode == 1) {
             this.b = new ArrayList();
             this.e = (view, position) -> {
-                a5.c listener = d.this.d;
+                com.xx.blbl.ui.adapter.OnItemClickListener listener = d.this.d;
                 if (listener != null) {
                     listener.onClick(view, position);
                 }
@@ -99,7 +99,7 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.c = position;
         notifyItemChanged(previous);
         notifyItemChanged(this.c);
-        a5.c listener = this.d;
+        com.xx.blbl.ui.adapter.OnItemClickListener listener = this.d;
         if (listener != null) {
             listener.onClick(view, position);
         }

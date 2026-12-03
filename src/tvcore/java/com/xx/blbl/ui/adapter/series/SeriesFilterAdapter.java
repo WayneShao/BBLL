@@ -18,10 +18,10 @@ import java.util.List;
 public final class SeriesFilterAdapter extends RecyclerView.Adapter<SeriesFilterAdapter.Holder> {
     private final ArrayList<AllSeriesFilterModel> rows = new ArrayList<>();
     private final List<AllSeriesFilterModel> filters = Collections.unmodifiableList(rows);
-    private final a5.c onClick;
+    private final com.xx.blbl.ui.adapter.OnItemClickListener onClick;
     private final Runnable onFocusGained;
 
-    public SeriesFilterAdapter(a5.c onClick, Runnable onFocusGained) {
+    public SeriesFilterAdapter(com.xx.blbl.ui.adapter.OnItemClickListener onClick, Runnable onFocusGained) {
         this.onClick = onClick;
         this.onFocusGained = onFocusGained;
     }

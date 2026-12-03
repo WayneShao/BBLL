@@ -5,12 +5,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import com.xx.blbl.network.NetworkManager;
-import com.xx.blbl.ui.j;
+import com.xx.blbl.ui.BaseFragment;
 import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class d extends j {
+public final class WebSignInFragment extends BaseFragment {
 
     /** Shipped WebView user agent; the shipped dex set it inside the settings block. */
     private static final String USER_AGENT =
@@ -18,10 +18,10 @@ public final class d extends j {
                     + "Chrome/91.0.4472.124 Safari/537.36";
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public FrameLayout H0;
+    public FrameLayout webContainer;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public WebView I0;
+    public WebView webView;
 
     /*
      * JADX INFO: renamed from: G0.
@@ -30,33 +30,33 @@ public final class d extends j {
      * lazy-injection adapter (`D5.f.d(fragment).c(..., NetworkManager.class)`),
      * so the public Koin API is the direct equivalent.
      */
-    public final Lazy<NetworkManager> G0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
-    public final c J0 = new c(this);
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public final WebSignInClient webViewClient = new WebSignInClient(this);
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return com.xx.blbl.R.layout.fragment_web;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final boolean g0() {
+    public final boolean showTopBar() {
         return true;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         String title = getString(com.xx.blbl.R.string.sign_in_other_way);
-        a0(title);
-        this.H0 = (FrameLayout) view.findViewById(com.xx.blbl.R.id.web_container);
-        this.I0 = new WebView(view.getContext());
+        setTitle(title);
+        this.webContainer = (FrameLayout) view.findViewById(com.xx.blbl.R.id.web_container);
+        this.webView = new WebView(view.getContext());
         FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(-1, -1);
-        FrameLayout frameLayout = this.H0;
+        FrameLayout frameLayout = this.webContainer;
         if (frameLayout != null) {
-            frameLayout.addView(this.I0, layoutParams);
+            frameLayout.addView(this.webView, layoutParams);
         }
-        WebView webView = this.I0;
+        WebView webView = this.webView;
         WebSettings settings = webView != null ? webView.getSettings() : null;
-        WebView webView2 = this.I0;
+        WebView webView2 = this.webView;
         if (webView2 != null) {
             webView2.clearCache(true);
         }
@@ -73,11 +73,11 @@ public final class d extends j {
             // settings object that was just validated.
             settings.setUserAgentString(USER_AGENT);
         }
-        WebView webView3 = this.I0;
+        WebView webView3 = this.webView;
         if (webView3 != null) {
-            webView3.setWebViewClient(this.J0);
+            webView3.setWebViewClient(this.webViewClient);
         }
-        WebView webView4 = this.I0;
+        WebView webView4 = this.webView;
         if (webView4 != null) {
             webView4.loadUrl("https://passport.bilibili.com/login");
         }

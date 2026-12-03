@@ -12,87 +12,87 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
+public final class UserFollowListFragment extends com.xx.blbl.ui.fragment.BaseListFragment<UserInfoModel> {
     private final Lazy<NetworkManager> network = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: P0, reason: collision with root package name */
-    public String P0 = "0";
+    public String userId = "0";
 
     /* JADX INFO: renamed from: Q0, reason: collision with root package name */
-    public int Q0;
+    public int listType;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter R0;
+    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter userAdapter;
 
-    public static final void q0(b bVar, int i4, GetFollowUserWrapper getFollowUserWrapper) {
+    public static final void applyFollowUsers(UserFollowListFragment bVar, int i4, GetFollowUserWrapper getFollowUserWrapper) {
         List<UserInfoModel> list;
         bVar.getClass();
         if (getFollowUserWrapper == null || (list = getFollowUserWrapper.getList()) == null) {
             return;
         }
         if (i4 == 1) {
-            com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = bVar.R0;
+            com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = bVar.userAdapter;
             if (aVar != null) {
                 aVar.replaceItems(list);
             }
-            bVar.p0(list.size() >= 50);
+            bVar.setHasMorePages(list.size() >= 50);
             return;
         }
         if (list.isEmpty()) {
-            bVar.p0(false);
+            bVar.setHasMorePages(false);
             return;
         }
-        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar2 = bVar.R0;
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar2 = bVar.userAdapter;
         if (aVar2 != null) {
             aVar2.appendItems(list);
         }
     }
 
     @Override // com.xx.blbl.ui.j
-    public final boolean g0() {
+    public final boolean showTopBar() {
         return true;
     }
 
     @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
-    public final void i0(View view) {
-        super.i0(view);
-        a0(getString(this.Q0 == 1 ? com.xx.blbl.R.string.my_follower : com.xx.blbl.R.string.my_following));
-        p0(false);
+    public final void bindContentView(View view) {
+        super.bindContentView(view);
+        setTitle(getString(this.listType == 1 ? com.xx.blbl.R.string.my_follower : com.xx.blbl.R.string.my_following));
+        setHasMorePages(false);
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final com.xx.blbl.ui.BaseListAdapter j0() {
+    public final com.xx.blbl.ui.BaseListAdapter createAdapter() {
         com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(6);
-        this.R0 = aVar;
+        this.userAdapter = aVar;
         return aVar;
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final int k0() {
+    public final int spanCount() {
         return 8;
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final void n0(int page) {
+    public final void loadPage(int page) {
         if (page == 1) {
-            e0(true);
+            setLoading(true);
         }
         NetResultCallback<BaseResponse<GetFollowUserWrapper>> callback = new NetResultCallback<BaseResponse<GetFollowUserWrapper>>() {
             @Override public void onResponse(BaseResponse<GetFollowUserWrapper> response) {
-                e0(false);
-                W();
-                q0(b.this, page, response == null ? null : response.getData());
+                setLoading(false);
+                showContent();
+                applyFollowUsers(UserFollowListFragment.this, page, response == null ? null : response.getData());
             }
 
             @Override public void onFailure(Throwable error) {
-                if (page == 1) d0(error == null ? null : error.getMessage());
-                e0(false);
+                if (page == 1) showError(error == null ? null : error.getMessage());
+                setLoading(false);
             }
         };
-        if (this.Q0 == 1) {
-            network.getValue().getFollower(this.P0, page, callback);
+        if (this.listType == 1) {
+            network.getValue().getFollower(this.userId, page, callback);
         } else {
-            network.getValue().getFollowing(this.P0, page, callback);
+            network.getValue().getFollowing(this.userId, page, callback);
         }
     }
 
@@ -102,11 +102,11 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
         super.onCreate(bundle);
         Bundle bundle2 = getArguments();
         if (bundle2 != null && (string = bundle2.getString("userId")) != null) {
-            this.P0 = string;
+            this.userId = string;
         }
         Bundle bundle3 = getArguments();
         if (bundle3 != null) {
-            this.Q0 = bundle3.getInt("type");
+            this.listType = bundle3.getInt("type");
         }
     }
 }

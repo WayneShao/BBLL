@@ -24,7 +24,7 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class c extends com.xx.blbl.ui.j {
+public final class c extends com.xx.blbl.ui.BaseFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public RecyclerView G0;
@@ -115,16 +115,16 @@ public final class c extends com.xx.blbl.ui.j {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return R.layout.fragment_all_series;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         AppCompatImageView back = (AppCompatImageView) view.findViewById(R.id.button_back_1);
         if (back != null) {
             back.setOnClickListener(v -> {
-                MainActivity activity = this.r0;
+                MainActivity activity = this.hostActivity;
                 if (activity != null) {
                     activity.onBackPressed();
                 }

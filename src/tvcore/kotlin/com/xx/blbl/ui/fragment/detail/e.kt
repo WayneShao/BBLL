@@ -15,20 +15,20 @@ object e {
 
     @JvmStatic
     fun a(fragment: g, response: BaseResponse<GetVideoByChannelWrapper>?, page: Int) {
-        fragment.D0.launch {
+        fragment.mainScope.launch {
             val list = response?.data?.list
             if (list != null) {
                 if (list.isNotEmpty()) {
-                    fragment.W()
+                    fragment.showContent()
                     if (page == 1) {
                         fragment.O0.replaceItems(list)
-                        fragment.o0()
+                        fragment.scrollToTop()
                     } else {
                         fragment.O0.appendItems(list)
                     }
                 }
             }
-            fragment.e0(false)
+            fragment.setLoading(false)
         }
     }
 }

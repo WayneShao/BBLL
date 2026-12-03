@@ -9,7 +9,7 @@ import java.util.ArrayList;
 
 /* JADX INFO: renamed from: com.xx.blbl.ui.fragment.main.a, reason: case insensitive filesystem */
 /* JADX INFO: loaded from: classes.dex */
-public final class a extends com.xx.blbl.ui.fragment.l {
+public final class a extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public TabLayout G0;
@@ -21,12 +21,12 @@ public final class a extends com.xx.blbl.ui.fragment.l {
     public com.xx.blbl.ui.adapter.MainTabPagerAdapter I0;
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return com.xx.blbl.R.layout.fragment_category;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         this.G0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
         this.H0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();

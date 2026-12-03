@@ -30,7 +30,7 @@ import org.koin.java.KoinJavaComponent;
  * page of the user dynamic feed through {@code getUserDynamic}; the first page
  * replaces the list, later pages append.</p>
  */
-public final class l extends com.xx.blbl.ui.j {
+public final class l extends com.xx.blbl.ui.BaseFragment {
 
     /** Shipped {@code G0}: the network manager, resolved from Koin. */
     public final Lazy<NetworkManager> G0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
@@ -78,19 +78,19 @@ public final class l extends com.xx.blbl.ui.j {
     }
 
     @Override // com.xx.blbl.ui.j
-    public int U() {
+    public int contentLayoutRes() {
         return R.layout.fragment_series_detail;
     }
 
     @Override // com.xx.blbl.ui.j
-    public void i0(View view) {
+    public void bindContentView(View view) {
         AppCompatImageView back = view.findViewById(R.id.button_back_1);
         if (back != null) {
             back.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (l.this.r0 != null) {
-                        l.this.r0.onBackPressed();
+                    if (l.this.hostActivity != null) {
+                        l.this.hostActivity.onBackPressed();
                     }
                 }
             });
@@ -171,7 +171,7 @@ public final class l extends com.xx.blbl.ui.j {
     public void j0() {
         this.R0 = true;
         if (this.N0 == 1) {
-            e0(true);
+            setLoading(true);
         }
         this.G0.getValue().getUserDynamic(this.K0, this.N0, 20,
                 new NetResultCallback<BaseResponse<UserDynamicResponse>>() {
@@ -183,7 +183,7 @@ public final class l extends com.xx.blbl.ui.j {
                                     String.valueOf(throwable != null ? throwable.getMessage() : null), 0);
                         }
                         l.this.R0 = false;
-                        l.this.e0(false);
+                        l.this.setLoading(false);
                     }
 
                     @Override
@@ -220,7 +220,7 @@ public final class l extends com.xx.blbl.ui.j {
                             }
                         }
                         l.this.R0 = false;
-                        l.this.e0(false);
+                        l.this.setLoading(false);
                     }
                 });
     }

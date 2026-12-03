@@ -79,7 +79,7 @@ public final class c extends SuspendLambda implements Function2<CoroutineScope, 
         if (baseResponse2 != null && (data = baseResponse2.getData()) != null) {
             this.this$0.P0 = data.getOffset();
         }
-        this.this$0.e0(false);
+        this.this$0.setLoading(false);
         this.this$0.T0 = false;
         return Unit.INSTANCE;
     }

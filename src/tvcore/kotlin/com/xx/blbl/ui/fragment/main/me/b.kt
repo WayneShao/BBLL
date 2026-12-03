@@ -12,7 +12,7 @@ import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.FavoriteFolderDetailWrapper
 import com.xx.blbl.ui.MainActivity
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.session.SessionState
 import com.xx.blbl.ui.adapter.favorite.FavoriteFolderDetailAdapter as FolderDetailAdapter
 import org.greenrobot.eventbus.EventBus
@@ -67,33 +67,33 @@ class b : BaseListFragment<HistoryVideoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun Y() {
+    override fun onRetryLoad() {
         if (Q0.value.isSignedIn) {
-            m0()
+            reloadFirstPage()
             return
         }
-        val activity: MainActivity? = r0
+        val activity: MainActivity? = hostActivity
         activity?.openSignIn()
     }
 
-    override fun g0(): Boolean = true
+    override fun showTopBar(): Boolean = true
 
-    override fun i0(view: View) {
-        super.i0(view)
-        a0(T0)
+    override fun bindContentView(view: View) {
+        super.bindContentView(view)
+        setTitle(T0)
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = FolderDetailAdapter()
         O0 = adapter
         return adapter
     }
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         if (!Q0.value.isSignedIn) {
-            f0(R.mipmap.empty, getString(R.string.need_sign_in))
+            showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
-            N0 = true
+            isLoadingMore = true
             P0.value.getFavoriteFolderDetail(
                 S0,
                 page,
@@ -118,7 +118,7 @@ class b : BaseListFragment<HistoryVideoModel>() {
         if ((str == "signIn" || str == "updateUserInfo" || str == "clickTab4") &&
             !isHidden
         ) {
-            m0()
+            reloadFirstPage()
         }
     }
 
@@ -139,18 +139,18 @@ class b : BaseListFragment<HistoryVideoModel>() {
         page: Int,
         response: BaseResponse<FavoriteFolderDetailWrapper>?,
     ) {
-        e0(false)
-        N0 = false
+        setLoading(false)
+        isLoadingMore = false
         val medias = response?.data?.medias
         if (medias == null || medias.isEmpty()) {
-            b0()
+            showEmpty()
             return
         }
-        W()
+        showContent()
         if (page == 1) {
-            p0(true)
+            setHasMorePages(true)
             adapter().replaceItems(medias)
-            G0?.requestFocus()
+            recyclerView?.requestFocus()
             var cover = ""
             for (media in medias) {
                 if (!TextUtils.isEmpty(media.cover)) {
@@ -167,17 +167,17 @@ class b : BaseListFragment<HistoryVideoModel>() {
             adapter().appendItems(medias)
         }
         if (medias.size < R0) {
-            p0(false)
+            setHasMorePages(false)
         }
     }
 
     /** Failure path: page one shows the network error panel. */
     private fun handleFailure(page: Int) {
         if (page == 1) {
-            c0()
+            showNetworkError()
         }
-        e0(false)
-        N0 = false
+        setLoading(false)
+        isLoadingMore = false
     }
 
     private fun adapter(): FolderDetailAdapter =

@@ -42,7 +42,7 @@ import org.koin.java.KoinJavaComponent
  * classes and still read [G0], [I0], [K0], [L0], [R0], [T0], [U0] and [V0]
  * directly, so those fields stay Java-visible.</p>
  */
-class J : com.xx.blbl.ui.fragment.l(), com.xx.blbl.ui.view.keyboard.SearchKeyboardListener, View.OnClickListener {
+class J : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui.view.keyboard.SearchKeyboardListener, View.OnClickListener {
 
     /** Search box. The keyboard and the IME action both write through it. */
     @JvmField
@@ -138,9 +138,9 @@ class J : com.xx.blbl.ui.fragment.l(), com.xx.blbl.ui.view.keyboard.SearchKeyboa
         onSubmitSearch()
     }
 
-    override fun U(): Int = R.layout.fragment_search_new
+    override fun contentLayoutRes(): Int = R.layout.fragment_search_new
 
-    override fun i0(view: View) {
+    override fun bindContentView(view: View) {
         G0 = view.findViewById(R.id.edit_text)
         H0 = view.findViewById<KeyboardView>(R.id.view_keyboard)?.also {
             it.setKeySelectListener(this)
@@ -199,14 +199,14 @@ class J : com.xx.blbl.ui.fragment.l(), com.xx.blbl.ui.view.keyboard.SearchKeyboa
      * the adapters.</p>
      */
     override fun onClearInput() {
-        S().launch {
+        getIoScope().launch {
             if (V0.isNotEmpty()) {
                 publishRecentSearches()
                 return@launch
             }
             val cached = T0.value.diskCache.getObject("recentSearch")
             when {
-                cached == null -> D0.launch { I0?.visibility = View.GONE }
+                cached == null -> mainScope.launch { I0?.visibility = View.GONE }
                 cached is List<*> && cached.isNotEmpty() -> {
                     @Suppress("UNCHECKED_CAST")
                     val keywords = cached as List<String>
@@ -266,7 +266,7 @@ class J : com.xx.blbl.ui.fragment.l(), com.xx.blbl.ui.view.keyboard.SearchKeyboa
             S0.value.searchAll(U0, G(this, 1).asCallback())
             return
         }
-        r0?.let { InAppToast.show(it, getString(R.string.empty_keyword), 0) }
+        hostActivity?.let { InAppToast.show(it, getString(R.string.empty_keyword), 0) }
     }
 
     /**
@@ -328,7 +328,7 @@ class J : com.xx.blbl.ui.fragment.l(), com.xx.blbl.ui.view.keyboard.SearchKeyboa
                 hot_id = "-1"
             }
         }
-        D0.launch {
+        mainScope.launch {
             K0?.submitItems(rows)
             I0?.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
         }

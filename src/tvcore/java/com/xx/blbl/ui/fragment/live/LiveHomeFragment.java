@@ -5,7 +5,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
 import com.xx.blbl.network.NetworkManager;
-import com.xx.blbl.ui.j;
+import com.xx.blbl.ui.BaseFragment;
 import com.xx.blbl.ui.adapter.live.LiveHomeLaneAdapter;
 import kotlin.Lazy;
 import kotlin.jvm.internal.Intrinsics;
@@ -27,7 +27,7 @@ import org.koin.java.KoinJavaComponent;
  * {@code Fragment.isHidden()} to {@code r()}), so a page that is still hidden
  * does not fire a request.</p>
  */
-public final class LiveHomeFragment extends j {
+public final class LiveHomeFragment extends BaseFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public RecyclerView recyclerView;
@@ -50,12 +50,12 @@ public final class LiveHomeFragment extends j {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return R.layout.fragment_base_list;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
         this.recyclerView = recyclerView;
         if (recyclerView != null) {
@@ -67,7 +67,7 @@ public final class LiveHomeFragment extends j {
         if (recyclerView2 != null) {
             recyclerView2.setAdapter(aVar);
         }
-        e0(true);
+        setLoading(true);
         network.getValue().getLiveList(new LiveListReloadCallback(this, 26));
     }
 
@@ -76,7 +76,7 @@ public final class LiveHomeFragment extends j {
         if ((Intrinsics.areEqual(str, "clickTab3")
                 || Intrinsics.areEqual(str, "clickLiveTopTab0")
                 || Intrinsics.areEqual(str, "keyMenuPress")) && !isHidden()) {
-            e0(true);
+            setLoading(true);
             network.getValue().getLiveList(new LiveListReloadCallback(this, 26));
         }
     }

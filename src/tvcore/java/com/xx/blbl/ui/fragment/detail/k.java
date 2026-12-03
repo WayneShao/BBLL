@@ -21,7 +21,7 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class k extends com.xx.blbl.ui.j {
+public final class k extends com.xx.blbl.ui.BaseFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public final Lazy<NetworkManager> G0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
@@ -49,16 +49,16 @@ public final class k extends com.xx.blbl.ui.j {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return R.layout.fragment_series_detail;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         AppCompatImageView back = (AppCompatImageView) view.findViewById(R.id.button_back_1);
         if (back != null) {
             back.setOnClickListener(v -> {
-                MainActivity activity = this.r0;
+                MainActivity activity = this.hostActivity;
                 if (activity != null) {
                     activity.onBackPressed();
                 }
@@ -91,7 +91,7 @@ public final class k extends com.xx.blbl.ui.j {
                 }
             });
         }
-        e0(true);
+        setLoading(true);
         j.a(this);
     }
 

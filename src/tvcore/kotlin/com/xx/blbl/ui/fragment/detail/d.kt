@@ -13,11 +13,11 @@ object d {
 
     @JvmStatic
     fun a(fragment: g, page: Int) {
-        fragment.D0.launch {
+        fragment.mainScope.launch {
             if (page == 1) {
-                fragment.c0()
+                fragment.showNetworkError()
             }
-            fragment.e0(false)
+            fragment.setLoading(false)
         }
     }
 }

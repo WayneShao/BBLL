@@ -28,7 +28,7 @@ import kotlin.jvm.internal.Intrinsics;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
+public final class B extends com.xx.blbl.ui.BaseFragment implements View.OnClickListener {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public RecyclerView G0;
@@ -100,13 +100,13 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return com.xx.blbl.R.layout.fragment_search;
     }
 
     /* JADX WARN: Type inference failed for: r6v10, types: [O5.c, java.lang.Object] */
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         this.G0 = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerViewHotSearch);
         this.H0 = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerViewSuggest);
         this.L0 = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.view_hot_search);
@@ -245,7 +245,7 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
         Context contextJ;
         Editable text;
         if (Intrinsics.areEqual(view, this.I0)) {
-            MainActivity mainActivity = this.r0;
+            MainActivity mainActivity = this.hostActivity;
             if (mainActivity != null) {
                 mainActivity.onBackPressed();
                 return;

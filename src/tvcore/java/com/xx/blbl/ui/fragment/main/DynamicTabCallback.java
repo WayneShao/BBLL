@@ -56,7 +56,7 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
             case 0:
                 l lVar = this.b;
                 lVar.T0 = false;
-                BuildersKt.launch(lVar.D0, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicFailureHop(lVar, th, null));
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicFailureHop(lVar, th, null));
                 break;
             default:
                 l lVar2 = this.b;
@@ -65,7 +65,7 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
                     InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
                 }
                 lVar2.T0 = false;
-                lVar2.e0(false);
+                lVar2.setLoading(false);
                 break;
         }
     }
@@ -77,7 +77,7 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
         switch (this.a) {
             case 0:
                 l lVar = this.b;
-                BuildersKt.launch(lVar.D0, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new c((BaseResponse) obj, lVar, null));
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new c((BaseResponse) obj, lVar, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
@@ -104,7 +104,7 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
                     }
                 }
                 lVar2.T0 = false;
-                lVar2.e0(false);
+                lVar2.setLoading(false);
                 break;
         }
     }

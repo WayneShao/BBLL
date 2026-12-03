@@ -11,7 +11,7 @@ import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.GetLaneWrapper
 import com.xx.blbl.network.response.GetTimeLineWrapper
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.ui.adapter.video.CategoryLaneAdapter as LaneAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
@@ -66,9 +66,9 @@ class i : BaseListFragment<LaneInfoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun T(): String = "laneCacheList$S0"
+    override fun cacheKey(): String = "laneCacheList$S0"
 
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 adapter().replaceItems(obj)
@@ -78,23 +78,23 @@ class i : BaseListFragment<LaneInfoModel>() {
         }
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = LaneAdapter()
         O0 = adapter
         return adapter
     }
 
-    override fun l0(): LinearLayoutManager = LinearLayoutManager(requireContext())
+    override fun createLayoutManager(): LinearLayoutManager = LinearLayoutManager(requireContext())
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         if (page == 1) {
             R0 = 0L
         }
-        N0 = true
+        isLoadingMore = true
         if (page == 1) {
-            h0()
+            restoreCacheOnce()
         }
-        S().launch { fetch(page) }
+        getIoScope().launch { fetch(page) }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -104,12 +104,12 @@ class i : BaseListFragment<LaneInfoModel>() {
                 (str == "clickTopTab3" && S0 == 2)) &&
             !isHidden
         ) {
-            m0()
+            reloadFirstPage()
         } else {
             if (str != "backPressed" || isHidden) {
                 return
             }
-            o0()
+            scrollToTop()
         }
     }
 
@@ -126,8 +126,8 @@ class i : BaseListFragment<LaneInfoModel>() {
             R0,
             object : NetResultCallback<BaseResponse<GetLaneWrapper>> {
                 override fun onResponse(response: BaseResponse<GetLaneWrapper>?) {
-                    N0 = false
-                    D0.launch { handleResponse(page, response) }
+                    isLoadingMore = false
+                    mainScope.launch { handleResponse(page, response) }
                     val data = response?.data
                     if (data != null) {
                         R0 = data.next_cursor
@@ -138,8 +138,8 @@ class i : BaseListFragment<LaneInfoModel>() {
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    N0 = false
-                    D0.launch { handleFailure(page) }
+                    isLoadingMore = false
+                    mainScope.launch { handleFailure(page) }
                 }
             },
         )
@@ -153,7 +153,7 @@ class i : BaseListFragment<LaneInfoModel>() {
      * ignored; the shipped screen has no empty panel for this feed.</p>
      */
     private fun handleResponse(page: Int, response: BaseResponse<GetLaneWrapper>?) {
-        e0(false)
+        setLoading(false)
         val modules = response?.data?.modules ?: return
         if (modules.isEmpty()) {
             return
@@ -164,25 +164,25 @@ class i : BaseListFragment<LaneInfoModel>() {
                 filtered.add(module)
             }
         }
-        W()
+        showContent()
         if (page == 1) {
-            p0(true)
+            setHasMorePages(true)
             adapter().replaceItems(filtered)
-            Z(filtered)
+            saveCache(filtered)
         } else {
             adapter().appendItems(filtered)
         }
         if (modules.size < Q0) {
-            p0(false)
+            setHasMorePages(false)
         }
     }
 
     /** Failure path: page one shows the network error panel. */
     private fun handleFailure(page: Int) {
         if (page == 1) {
-            c0()
+            showNetworkError()
         }
-        e0(false)
+        setLoading(false)
     }
 
     /**
@@ -198,7 +198,7 @@ class i : BaseListFragment<LaneInfoModel>() {
         P0.value.getSeriesTimeLine(
             object : NetResultCallback<GetTimeLineWrapper> {
                 override fun onResponse(response: GetTimeLineWrapper?) {
-                    D0.launch { insertTimeline(response) }
+                    mainScope.launch { insertTimeline(response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {

@@ -20,7 +20,7 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickListener {
+public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements View.OnClickListener {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public AppCompatImageView G0;
@@ -48,12 +48,12 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return com.xx.blbl.R.layout.fragment_me;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         AppCompatImageView appCompatImageView = (AppCompatImageView) view.findViewById(com.xx.blbl.R.id.image_avatar);
         this.G0 = appCompatImageView;
         if (appCompatImageView != null) {
@@ -138,7 +138,7 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
             if (this.H0.getValue().isSignedIn) {
                 AccountDialog.show(view.getContext());
             } else {
-                MainActivity mainActivity = this.r0;
+                MainActivity mainActivity = this.hostActivity;
                 if (mainActivity != null) {
                     mainActivity.openSignIn();
                 }

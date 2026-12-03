@@ -8,7 +8,7 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
+public final class g extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVideoModel> {
     public com.xx.blbl.ui.adapter.video.SeriesCardAdapter O0;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
@@ -44,28 +44,28 @@ public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
      */
     @Override // androidx.fragment.app.Fragment
     public final void onViewCreated(View view, Bundle bundle) {
-        a0(this.T0);
+        setTitle(this.T0);
     }
 
     @Override // com.xx.blbl.ui.j
-    public final boolean g0() {
+    public final boolean showTopBar() {
         return true;
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final com.xx.blbl.ui.BaseListAdapter j0() {
+    public final com.xx.blbl.ui.BaseListAdapter createAdapter() {
         com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(1);
         this.O0 = aVar;
         return aVar;
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final void n0(int i4) {
+    public final void loadPage(int i4) {
         if (i4 == 1) {
             this.R0 = "";
         }
-        this.N0 = true;
-        e0(true);
+        this.isLoadingMore = true;
+        setLoading(true);
         f.a(this, i4);
     }
 

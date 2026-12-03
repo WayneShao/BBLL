@@ -16,7 +16,7 @@ object o {
 
     @JvmStatic
     fun a(fragment: p) {
-        fragment.S().launch {
+        fragment.getIoScope().launch {
             fragment.G0.value.getVideoDetail(
                 fragment.K0,
                 fragment.J0,

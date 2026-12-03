@@ -57,7 +57,7 @@ public final class DynamicTabFirstLoad extends SuspendLambda implements Function
         l lVar = this.this$0;
         if (!lVar.U0 && (objA = lVar.N0.diskCache.getObject("dynamicUserCacheList")) != null) {
             l lVar2 = this.this$0;
-            BuildersKt.launch(lVar2.D0, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingCacheRestore(lVar2, objA, null));
+            BuildersKt.launch(lVar2.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingCacheRestore(lVar2, objA, null));
         }
         this.this$0.M0.getValue().getFollowing(new FollowingPageCallback(this.this$0, 0));
         return Unit.INSTANCE;

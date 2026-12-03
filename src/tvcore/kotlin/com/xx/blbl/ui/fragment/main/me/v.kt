@@ -8,7 +8,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.MyFollowingResponseWrapper
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.session.SessionState
 import com.xx.blbl.ui.adapter.video.SeriesCardAdapter as SeriesAdapter
 import java.io.Serializable
@@ -70,10 +70,10 @@ class v : BaseListFragment<SeriesModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun T(): String =
+    override fun cacheKey(): String =
         if (S0 == 2) "followingSeriesCacheList" else "followingAnimationCacheList"
 
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 adapter().replaceItems(obj)
@@ -83,39 +83,39 @@ class v : BaseListFragment<SeriesModel>() {
         }
     }
 
-    override fun Y() {
+    override fun onRetryLoad() {
         if (Q0.value.isSignedIn) {
-            m0()
+            reloadFirstPage()
             return
         }
-        val activity = r0
+        val activity = hostActivity
         activity?.openSignIn()
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = SeriesAdapter(0)
         O0 = adapter
         return adapter
     }
 
-    override fun k0(): Int = 6
+    override fun spanCount(): Int = 6
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         if (!Q0.value.isSignedIn) {
-            f0(R.mipmap.empty, getString(R.string.need_sign_in))
+            showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
-            N0 = true
+            isLoadingMore = true
             if (page == 1) {
-                h0()
+                restoreCacheOnce()
             }
-            S().launch { fetch(page) }
+            getIoScope().launch { fetch(page) }
         }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onMessageEvent(str: String) {
         if (str == "clickTab4" || str == "updateUserInfo" || str == "signIn") {
-            m0()
+            reloadFirstPage()
         }
     }
 
@@ -135,12 +135,12 @@ class v : BaseListFragment<SeriesModel>() {
                 override fun onResponse(
                     response: BaseResponse<MyFollowingResponseWrapper>?,
                 ) {
-                    N0 = false
-                    D0.launch { handleResponse(page, response) }
+                    isLoadingMore = false
+                    mainScope.launch { handleResponse(page, response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    D0.launch { handleFailure(page) }
+                    mainScope.launch { handleFailure(page) }
                 }
             },
         )
@@ -157,35 +157,35 @@ class v : BaseListFragment<SeriesModel>() {
         page: Int,
         response: BaseResponse<MyFollowingResponseWrapper>?,
     ) {
-        e0(false)
+        setLoading(false)
         val list = response?.data?.list ?: return
         if (list.isEmpty()) {
-            b0()
-            p0(false)
+            showEmpty()
+            setHasMorePages(false)
             return
         }
-        W()
+        showContent()
         if (page == 1) {
             adapter().replaceItems(list)
-            p0(true)
+            setHasMorePages(true)
             @Suppress("UNCHECKED_CAST")
-            Z(list as Serializable)
-            o0()
+            saveCache(list as Serializable)
+            scrollToTop()
         } else {
             adapter().appendItems(list)
         }
         if (list.size < R0) {
-            p0(false)
+            setHasMorePages(false)
         }
     }
 
     /** Failure path: page one shows the network error panel. */
     private fun handleFailure(page: Int) {
         if (page == 1) {
-            c0()
+            showNetworkError()
         }
-        e0(false)
-        N0 = false
+        setLoading(false)
+        isLoadingMore = false
     }
 
     private fun adapter(): SeriesAdapter =

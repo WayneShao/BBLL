@@ -12,9 +12,9 @@ object h {
 
     @JvmStatic
     fun a(fragment: k, throwable: Throwable?) {
-        fragment.D0.launch {
-            fragment.e0(false)
-            fragment.d0(throwable?.message)
+        fragment.mainScope.launch {
+            fragment.setLoading(false)
+            fragment.showError(throwable?.message)
         }
     }
 }

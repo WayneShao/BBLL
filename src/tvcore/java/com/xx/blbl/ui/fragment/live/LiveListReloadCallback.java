@@ -33,15 +33,15 @@ public final class LiveListReloadCallback implements NetResultCallback {
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
         LiveHomeFragment dVar = (LiveHomeFragment) this.target;
-        dVar.e0(false);
-        dVar.d0(th != null ? th.getMessage() : null);
+        dVar.setLoading(false);
+        dVar.showError(th != null ? th.getMessage() : null);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onResponse(Object obj) {
         BaseResponse baseResponse = (BaseResponse) obj;
         LiveHomeFragment dVar = (LiveHomeFragment) this.target;
-        dVar.e0(false);
+        dVar.setLoading(false);
         if (baseResponse == null) {
             return;
         }

@@ -43,7 +43,7 @@ object SettingsWork {
      * values below are the ones the shipped fragment installed.</p>
      */
     @JvmStatic
-    fun load(scope: CoroutineScope, fragment: k, view: View) {
+    fun load(scope: CoroutineScope, fragment: SettingsFragment, view: View) {
         scope.launch {
             val context = AppController.accessor.get()
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -165,16 +165,16 @@ object SettingsWork {
                     "Android " + Build.VERSION.RELEASE + " API" + Build.VERSION.SDK_INT,
                 ),
             )
-            devices.add(SettingModel("分辨率", "${fragment.G0.videoWidth}x${fragment.G0.videoHeight}"))
+            devices.add(SettingModel("分辨率", "${fragment.session.videoWidth}x${fragment.session.videoHeight}"))
             devices.add(SettingModel("网络", ""))
             devices.add(
                 SettingModel(
                     "User-Agent(点击可以刷新)",
-                    fragment.H0.value.currentUA,
+                    fragment.networkManager.value.currentUA,
                 ),
             )
 
-            fragment.D0.launch { showCommon(fragment) }
+            fragment.mainScope.launch { showCommon(fragment) }
         }
     }
 
@@ -189,42 +189,42 @@ object SettingsWork {
      * its directory (one level only, as the shipped code did).</p>
      */
     @JvmStatic
-    fun clear(scope: CoroutineScope, fragment: k, activity: MainActivity) {
+    fun clear(scope: CoroutineScope, fragment: SettingsFragment, activity: MainActivity) {
         scope.launch {
             CacheMaintenance.clear(activity)
-            val store = fragment.G0.diskCache.store
+            val store = fragment.session.diskCache.store
             store.lastUsageDates.clear()
             store.cacheSizeBytes.set(0L)
             store.cacheDir.listFiles()?.forEach { it.delete() }
 
             val size = CacheMaintenance.formatSize(CacheMaintenance.sizeBytes(activity))
-            fragment.D0.launch { updateCacheSize(fragment, size) }
+            fragment.mainScope.launch { updateCacheSize(fragment, size) }
         }
     }
 
     /** Selects the common tab and installs its list, on the main thread. */
-    private fun showCommon(fragment: k) {
-        fragment.Q0 = 0
-        fragment.P0.b(commonRows(fragment))
-        fragment.P0.c = fragment.V0
-        fragment.I0.setSelected(true)
+    private fun showCommon(fragment: SettingsFragment) {
+        fragment.currentSection = 0
+        fragment.settingsAdapter.b(commonRows(fragment))
+        fragment.settingsAdapter.c = fragment.commonClickListener
+        fragment.commonTabButton.setSelected(true)
     }
 
     /** Writes the refreshed cache size into the first common row. */
-    private fun updateCacheSize(fragment: k, newSize: String) {
-        k.j0(fragment, 0, 0, newSize)
+    private fun updateCacheSize(fragment: SettingsFragment, newSize: String) {
+        SettingsFragment.updateSettingValue(fragment, 0, 0, newSize)
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun commonRows(fragment: k): List<SettingModel> = fragment.R0 as List<SettingModel>
+    private fun commonRows(fragment: SettingsFragment): List<SettingModel> = fragment.commonSettings as List<SettingModel>
 
     @Suppress("UNCHECKED_CAST")
-    private fun playerRows(fragment: k): List<SettingModel> = fragment.S0 as List<SettingModel>
+    private fun playerRows(fragment: SettingsFragment): List<SettingModel> = fragment.playerSettings as List<SettingModel>
 
     @Suppress("UNCHECKED_CAST")
-    private fun danmakuRows(fragment: k): List<SettingModel> = fragment.T0 as List<SettingModel>
+    private fun danmakuRows(fragment: SettingsFragment): List<SettingModel> = fragment.danmakuSettings as List<SettingModel>
 
     @Suppress("UNCHECKED_CAST")
-    private fun deviceRows(fragment: k): ArrayList<SettingModel> =
-        fragment.U0 as ArrayList<SettingModel>
+    private fun deviceRows(fragment: SettingsFragment): ArrayList<SettingModel> =
+        fragment.deviceSettings as ArrayList<SettingModel>
 }

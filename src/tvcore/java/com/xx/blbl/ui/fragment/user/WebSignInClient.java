@@ -16,13 +16,13 @@ import okhttp3.Cookie;
 import org.greenrobot.eventbus.EventBus;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class c extends WebViewClient {
+public final class WebSignInClient extends WebViewClient {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ d a;
+    public final /* synthetic */ WebSignInFragment fragment;
 
-    public c(d dVar) {
-        this.a = dVar;
+    public WebSignInClient(WebSignInFragment dVar) {
+        this.fragment = dVar;
     }
 
     /**
@@ -71,8 +71,8 @@ public final class c extends WebViewClient {
         boolean signedIn;
         String cookieString = CookieManager.getInstance().getCookie(str);
         if (cookieString != null) {
-            d dVar = this.a;
-            NetworkManager networkManager = dVar.G0.getValue();
+            WebSignInFragment dVar = this.fragment;
+            NetworkManager networkManager = dVar.networkManager.getValue();
             SharedPreferences.Editor editor = networkManager.getCookiePersistor().sharedPreferences.edit();
             List<String> cookies = split(cookieString, ";");
             if (cookies.isEmpty()) {

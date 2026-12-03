@@ -7,7 +7,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.HistoryListResponse
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.session.SessionState
 import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import kotlinx.coroutines.launch
@@ -67,9 +67,9 @@ class l : BaseListFragment<HistoryVideoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun T(): String = "historyCacheList"
+    override fun cacheKey(): String = "historyCacheList"
 
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 adapter().replaceItems(obj)
@@ -79,31 +79,31 @@ class l : BaseListFragment<HistoryVideoModel>() {
         }
     }
 
-    override fun Y() {
+    override fun onRetryLoad() {
         if (Q0.value.isSignedIn) {
-            m0()
+            reloadFirstPage()
             return
         }
-        val activity = r0
+        val activity = hostActivity
         activity?.openSignIn()
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(1)
         O0 = adapter
         return adapter
     }
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         if (!Q0.value.isSignedIn) {
-            f0(R.mipmap.empty, getString(R.string.need_sign_in))
+            showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             if (page == 1) {
                 S0 = 0L
-                h0()
+                restoreCacheOnce()
             }
-            N0 = true
-            S().launch { fetch(page) }
+            isLoadingMore = true
+            getIoScope().launch { fetch(page) }
         }
     }
 
@@ -113,7 +113,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
                 str == "clickTopTab0" || str == "keyMenuPress") &&
             !isHidden
         ) {
-            m0()
+            reloadFirstPage()
             return
         }
         if (!str.startsWith("playUgc")) {
@@ -140,13 +140,13 @@ class l : BaseListFragment<HistoryVideoModel>() {
             R0,
             object : NetResultCallback<BaseResponse<HistoryListResponse>> {
                 override fun onResponse(response: BaseResponse<HistoryListResponse>?) {
-                    N0 = false
-                    D0.launch { handleResponse(page, response) }
+                    isLoadingMore = false
+                    mainScope.launch { handleResponse(page, response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    D0.launch { handleFailure(page) }
-                    N0 = false
+                    mainScope.launch { handleFailure(page) }
+                    isLoadingMore = false
                 }
             },
         )
@@ -160,7 +160,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
      * last raw item's {@code view_at}.</p>
      */
     private fun handleResponse(page: Int, response: BaseResponse<HistoryListResponse>?) {
-        e0(false)
+        setLoading(false)
         val list = response?.data?.list ?: return
         val filtered = ArrayList<HistoryVideoModel>()
         for (item in list) {
@@ -171,17 +171,17 @@ class l : BaseListFragment<HistoryVideoModel>() {
         if (filtered.isEmpty()) {
             return
         }
-        W()
+        showContent()
         if (page == 1) {
-            p0(true)
+            setHasMorePages(true)
             adapter().replaceItems(filtered)
-            Z(filtered)
-            o0()
+            saveCache(filtered)
+            scrollToTop()
         } else {
             adapter().appendItems(filtered)
         }
         if (list.size < R0) {
-            p0(false)
+            setHasMorePages(false)
         }
         S0 = list.last().view_at
     }
@@ -189,9 +189,9 @@ class l : BaseListFragment<HistoryVideoModel>() {
     /** Failure path: page one shows the network error panel. */
     private fun handleFailure(page: Int) {
         if (page == 1) {
-            c0()
+            showNetworkError()
         }
-        e0(false)
+        setLoading(false)
     }
 
     private fun adapter(): VideoAdapter =

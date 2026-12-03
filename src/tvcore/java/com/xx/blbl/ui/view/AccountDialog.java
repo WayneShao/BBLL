@@ -244,7 +244,7 @@ public final class AccountDialog extends AppCompatDialog {
         if (activity == null) {
             return;
         }
-        com.xx.blbl.ui.fragment.user.b fragment = new com.xx.blbl.ui.fragment.user.b();
+        com.xx.blbl.ui.fragment.user.UserFollowListFragment fragment = new com.xx.blbl.ui.fragment.user.UserFollowListFragment();
         Bundle bundle = new Bundle();
         bundle.putString("userId", userId);
         bundle.putInt("type", type);

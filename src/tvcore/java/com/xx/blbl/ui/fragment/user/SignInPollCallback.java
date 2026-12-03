@@ -8,7 +8,6 @@ import com.xx.blbl.network.NetworkManager;
 import com.xx.blbl.network.response.BaseResponse;
 import com.xx.blbl.ui.MainActivity;
 import com.xx.blbl.ui.fragment.user.SignInQrCallback;
-import com.xx.blbl.ui.fragment.user.i;
 import kotlin.jvm.internal.Intrinsics;
 import org.greenrobot.eventbus.EventBus;
 
@@ -34,18 +33,18 @@ public final class SignInPollCallback implements NetResultCallback<BaseResponse<
     public boolean manualCheck;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public i fragment;
+    public QrSignInFragment fragment;
 
-    public SignInPollCallback(i iVar, boolean z7) {
+    public SignInPollCallback(QrSignInFragment iVar, boolean z7) {
         this.fragment = iVar;
         this.manualCheck = z7;
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        i iVar = this.fragment;
-        i.j0(iVar);
-        AppCompatTextView appCompatTextView = iVar.I0;
+        QrSignInFragment iVar = this.fragment;
+        QrSignInFragment.schedulePoll(iVar);
+        AppCompatTextView appCompatTextView = iVar.statusTextView;
         if (appCompatTextView == null) {
             Intrinsics.throwUninitializedPropertyAccessException("textResult");
             return;
@@ -59,7 +58,7 @@ public final class SignInPollCallback implements NetResultCallback<BaseResponse<
                 baseResponse != null ? baseResponse.getData() : null;
         int code = signInResultModel != null ? signInResultModel.getCode() : -1;
         boolean z7 = this.manualCheck;
-        i iVar = this.fragment;
+        QrSignInFragment iVar = this.fragment;
         if (code == 0) {
             EventBus.getDefault().post("signIn");
             AppAnalytics.event("signIn", "signIn");
@@ -68,13 +67,13 @@ public final class SignInPollCallback implements NetResultCallback<BaseResponse<
                 activity.onBackPressed();
             }
         } else if (code == 86038) {
-            ((NetworkManager) ((kotlin.Lazy) iVar.G0).getValue())
+            ((NetworkManager) ((kotlin.Lazy) iVar.networkManager).getValue())
                     .getQRLoginInfo(new SignInQrCallback(iVar));
         } else if (!z7) {
-            i.j0(iVar);
+            QrSignInFragment.schedulePoll(iVar);
         }
         if (z7) {
-            AppCompatTextView appCompatTextView = iVar.I0;
+            AppCompatTextView appCompatTextView = iVar.statusTextView;
             if (appCompatTextView == null) {
                 Intrinsics.throwUninitializedPropertyAccessException("textResult");
                 return;

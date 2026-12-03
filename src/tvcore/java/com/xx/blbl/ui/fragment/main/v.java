@@ -53,7 +53,7 @@ public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
             case 0:
                 break;
             default:
-                this.b.e0(false);
+                this.b.setLoading(false);
                 break;
         }
     }
@@ -77,9 +77,9 @@ public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 B b5 = this.b;
-                b5.e0(false);
+                b5.setLoading(false);
                 b5.b1 = 0;
-                SearchHistory.recordRecentSearch(b5.S(), b5.X0, b5.a1, b5.Z0);
+                SearchHistory.recordRecentSearch(b5.getIoScope(), b5.X0, b5.a1, b5.Z0);
                 if (baseResponse != null) {
                     SearchAllResponseData data = (SearchAllResponseData) baseResponse.getData();
                     if (data != null) {

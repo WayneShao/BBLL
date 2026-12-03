@@ -58,7 +58,7 @@ public final class AllDynamicFailureHop extends SuspendLambda implements Functio
             Throwable th = this.$throwable;
             InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
         }
-        this.this$0.e0(false);
+        this.this$0.setLoading(false);
         return Unit.INSTANCE;
     }
 }

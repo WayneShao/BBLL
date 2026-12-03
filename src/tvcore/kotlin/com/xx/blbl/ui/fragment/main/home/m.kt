@@ -9,7 +9,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.RecommendListDataModel
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.session.SessionState
 import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import kotlinx.coroutines.launch
@@ -60,9 +60,9 @@ class m : BaseListFragment<VideoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun T(): String = "recommendCacheList"
+    override fun cacheKey(): String = "recommendCacheList"
 
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
@@ -75,36 +75,36 @@ class m : BaseListFragment<VideoModel>() {
         }
     }
 
-    override fun i0(view: View) {
-        super.i0(view)
-        p0(Q0.isSignedIn)
+    override fun bindContentView(view: View) {
+        super.bindContentView(view)
+        setHasMorePages(Q0.isSignedIn)
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
         O0 = adapter
         return adapter
     }
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         if (page == 1) {
-            h0()
+            restoreCacheOnce()
         }
-        N0 = true
-        S().launch { fetch(page) }
+        isLoadingMore = true
+        getIoScope().launch { fetch(page) }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onMessageEvent(str: String) {
         if ((str == "signIn" || str == "updateUserInfo" || str == "clickTab0" ||
                 str == "clickTopTab0" || str == "keyMenuPress") && !isHidden) {
-            p0(Q0.isSignedIn)
-            m0()
+            setHasMorePages(Q0.isSignedIn)
+            reloadFirstPage()
         } else {
             if (str != "backPressed" || isHidden) {
                 return
             }
-            o0()
+            scrollToTop()
         }
     }
 
@@ -117,13 +117,13 @@ class m : BaseListFragment<VideoModel>() {
                 override fun onResponse(
                     response: BaseResponse<RecommendListDataModel<VideoModel>>?,
                 ) {
-                    N0 = false
-                    D0.launch { handleResponse(page, response) }
+                    isLoadingMore = false
+                    mainScope.launch { handleResponse(page, response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    D0.launch { handleFailure(page) }
-                    N0 = false
+                    mainScope.launch { handleFailure(page) }
+                    isLoadingMore = false
                 }
             },
         )
@@ -136,10 +136,10 @@ class m : BaseListFragment<VideoModel>() {
                 "lateinit property adapter has not been initialized",
             )
             if (adapter.items.size < 1) {
-                c0()
+                showNetworkError()
             }
         }
-        e0(false)
+        setLoading(false)
     }
 
     /**
@@ -153,7 +153,7 @@ class m : BaseListFragment<VideoModel>() {
         page: Int,
         response: BaseResponse<RecommendListDataModel<VideoModel>>?,
     ) {
-        e0(false)
+        setLoading(false)
         val item = response?.data?.item ?: return
         val filtered = ArrayList<VideoModel>()
         for (video in item) {
@@ -162,15 +162,15 @@ class m : BaseListFragment<VideoModel>() {
             }
         }
         if (filtered.isNotEmpty()) {
-            W()
+            showContent()
             if (page == 1) {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
                 )
                 adapter.replaceItems(filtered)
-                p0(true)
-                Z(item)
-                o0()
+                setHasMorePages(true)
+                saveCache(item)
+                scrollToTop()
             } else {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
@@ -178,10 +178,10 @@ class m : BaseListFragment<VideoModel>() {
                 adapter.appendItems(filtered)
             }
             if (item.size < R0) {
-                p0(false)
+                setHasMorePages(false)
             }
         } else if (page == 1) {
-            b0()
+            showEmpty()
         }
     }
 }

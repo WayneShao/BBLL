@@ -64,8 +64,8 @@ public final class FollowingFailureHop extends SuspendLambda implements Function
                 InAppToast.show(context2, String.valueOf(th != null ? th.getMessage() : null), 0);
             }
         }
-        this.this$0.e0(false);
-        this.this$0.c0();
+        this.this$0.setLoading(false);
+        this.this$0.showNetworkError();
         return Unit.INSTANCE;
     }
 }

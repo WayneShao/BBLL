@@ -15,7 +15,7 @@ import com.xx.blbl.session.SessionState
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.xx.blbl.AppController
 import com.xx.blbl.R
-import com.xx.blbl.ui.fragment.k as SettingsFragment
+import com.xx.blbl.ui.fragment.SettingsFragment
 import java.io.Serializable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,63 +34,63 @@ import org.koin.java.KoinJavaComponent
  *
  * <p>Threading mirrors the shipped code: the cache lives on a per-instance
  * {@code Dispatchers.IO} scope created on first use ([S]), results are handed
- * back on the main scope ([D0]). The session/cache holder is resolved lazily
+ * back on the main scope ([mainScope]). The session/cache holder is resolved lazily
  * from the Koin instance started by {@link AppController}.</p>
  */
-abstract class j : Fragment() {
+abstract class BaseFragment : Fragment() {
 
     /** Host activity, set in [onCreate] and cleared in [onDestroyView]. */
     @JvmField
-    var r0: MainActivity? = null
+    var hostActivity: MainActivity? = null
 
     /** Root view of {@code fragment_base}. */
     @JvmField
-    var s0: View? = null
+    var rootView: View? = null
 
     /** Content container the subclass layout is inflated into. */
     @JvmField
-    var t0: FrameLayout? = null
+    var contentContainer: FrameLayout? = null
 
     /** Error panel. */
     @JvmField
-    var u0: ConstraintLayout? = null
+    var errorPanel: ConstraintLayout? = null
 
     @JvmField
-    var v0: AppCompatTextView? = null
+    var errorTextView: AppCompatTextView? = null
 
     @JvmField
-    var w0: AppCompatImageView? = null
+    var errorImageView: AppCompatImageView? = null
 
     @JvmField
-    var x0: AppCompatTextView? = null
+    var retryButton: AppCompatTextView? = null
 
     @JvmField
-    var y0: ProgressBar? = null
+    var loadingProgressBar: ProgressBar? = null
 
     @JvmField
-    var z0: LinearLayoutCompat? = null
+    var topBar: LinearLayoutCompat? = null
 
     @JvmField
-    var A0: AppCompatImageView? = null
+    var backButton: AppCompatImageView? = null
 
     @JvmField
-    var B0: AppCompatTextView? = null
+    var titleTextView: AppCompatTextView? = null
 
     /** True once the cache has been read, so [h0] only restores once. */
     @JvmField
-    var F0: Boolean = false
+    var cacheLoaded: Boolean = false
 
     /** Session/playback state and its disk cache handle, resolved from Koin. */
     @JvmField
-    val C0: Lazy<SessionState> = lazy { KoinJavaComponent.get(SessionState::class.java) }
+    val sessionLazy: Lazy<SessionState> = lazy { KoinJavaComponent.get(SessionState::class.java) }
 
     /** Main-thread scope for cache results and other UI hops. */
     @JvmField
-    val D0: CoroutineScope = CoroutineScope(Job() + Dispatchers.Main)
+    val mainScope: CoroutineScope = CoroutineScope(Job() + Dispatchers.Main)
 
     /** IO scope for cache reads and writes, created on first use. */
     @JvmField
-    val E0: Lazy<CoroutineScope> = lazy(d.b)
+    val ioScopeLazy: Lazy<CoroutineScope> = lazy(CoroutineScopes.fragmentIoScopeFactory)
 
     override fun onResume() {
         super.onResume()
@@ -110,114 +110,114 @@ abstract class j : Fragment() {
     }
 
     /** IO scope used by the cache helpers. */
-    fun S(): CoroutineScope = E0.value
+    fun getIoScope(): CoroutineScope = ioScopeLazy.value
 
     /** Disk-cache key for this screen. */
-    open fun T(): String = javaClass.simpleName + "Cache"
+    open fun cacheKey(): String = javaClass.simpleName + "Cache"
 
-    /** Layout resource of the subclass content, inflated into [t0]. */
-    abstract fun U(): Int
+    /** Layout resource of the subclass content, inflated into [contentContainer]. */
+    abstract fun contentLayoutRes(): Int
 
     /** Session/playback state and cache handle. */
-    fun V(): SessionState = C0.value
+    fun getSession(): SessionState = sessionLazy.value
 
     /** Shows the content container and hides the error panel. */
-    fun W() {
+    fun showContent() {
         if (isAdded) {
-            u0?.visibility = View.GONE
-            t0?.visibility = View.VISIBLE
+            errorPanel?.visibility = View.GONE
+            contentContainer?.visibility = View.VISIBLE
         }
     }
 
     /** Receives the payload read back by [h0]. */
-    open fun X(obj: Any) {
+    open fun onCacheRestored(obj: Any) {
     }
 
     /** Retry hook for the error panel. */
-    open fun Y() {
+    open fun onRetryLoad() {
     }
 
     /** Writes [serializable] to this screen's cache entry off the main thread. */
-    fun Z(serializable: Serializable) {
-        V()
-        S().launch { V().diskCache.put(T(), serializable) }
+    fun saveCache(serializable: Serializable) {
+        getSession()
+        getIoScope().launch { getSession().diskCache.put(cacheKey(), serializable) }
     }
 
     /** Sets the title bar text. */
-    fun a0(text: String) {
+    fun setTitle(text: String) {
         if (isAdded) {
-            B0?.text = text
+            titleTextView?.text = text
         }
     }
 
     /** Shows the "empty" error panel. */
-    fun b0() {
+    fun showEmpty() {
         if (isAdded) {
-            f0(R.mipmap.empty, getString(R.string.empty))
+            showErrorPanel(R.mipmap.empty, getString(R.string.empty))
         }
     }
 
     /** Shows the "network error" panel. */
-    fun c0() {
+    fun showNetworkError() {
         if (isAdded) {
-            f0(R.mipmap.net_error, getString(R.string.net_error))
+            showErrorPanel(R.mipmap.net_error, getString(R.string.net_error))
         }
     }
 
     /** Shows the network error panel with [str] as the message. */
-    fun d0(str: String?) {
+    fun showError(str: String?) {
         if (isAdded) {
-            f0(R.mipmap.net_error, str ?: "")
+            showErrorPanel(R.mipmap.net_error, str ?: "")
         }
     }
 
     /** Shows or hides the loading spinner. */
-    fun e0(show: Boolean) {
+    fun setLoading(show: Boolean) {
         if (isAdded) {
-            y0?.visibility = if (show) View.VISIBLE else View.GONE
+            loadingProgressBar?.visibility = if (show) View.VISIBLE else View.GONE
         }
     }
 
     /** Shows the error panel with [iconRes] and [text], hiding the content. */
-    fun f0(iconRes: Int, text: String) {
+    fun showErrorPanel(iconRes: Int, text: String) {
         if (isAdded) {
-            u0?.visibility = View.VISIBLE
-            w0?.setImageResource(iconRes)
-            v0?.text = text
-            x0?.requestFocus()
-            t0?.visibility = View.GONE
+            errorPanel?.visibility = View.VISIBLE
+            errorImageView?.setImageResource(iconRes)
+            errorTextView?.text = text
+            retryButton?.requestFocus()
+            contentContainer?.visibility = View.GONE
         }
     }
 
     /** True for screens that show the title bar. */
-    open fun g0(): Boolean = this is SettingsFragment
+    open fun showTopBar(): Boolean = this is SettingsFragment
 
     /**
      * Restores this screen's cached payload once.
      *
      * <p>The entry is read on [S] and, when present, delivered to [X] on the
-     * main scope. [F0] latches even on a miss so a screen never re-reads.</p>
+     * main scope. [cacheLoaded] latches even on a miss so a screen never re-reads.</p>
      */
-    fun h0() {
-        V()
-        if (F0) {
+    fun restoreCacheOnce() {
+        getSession()
+        if (cacheLoaded) {
             return
         }
-        S().launch {
-            val data = V().diskCache.getObject(T())
-            F0 = true
+        getIoScope().launch {
+            val data = getSession().diskCache.getObject(cacheKey())
+            cacheLoaded = true
             if (data != null) {
-                D0.launch { X(data) }
+                mainScope.launch { onCacheRestored(data) }
             }
         }
     }
 
     /** Binds the inflated subclass content. */
-    abstract fun i0(view: View)
+    abstract fun bindContentView(view: View)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        (context as? MainActivity)?.let { r0 = it }
+        (context as? MainActivity)?.let { hostActivity = it }
     }
 
     override fun onCreateView(
@@ -225,23 +225,23 @@ abstract class j : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        val existing = s0
+        val existing = rootView
         if (existing == null) {
             val view = inflater.inflate(R.layout.fragment_base, container, false)
-            s0 = view
-            t0 = view.findViewById(R.id.contentContainer)
-            v0 = view.findViewById(R.id.text_error)
-            w0 = view.findViewById(R.id.image_error)
-            x0 = view.findViewById(R.id.button_retry)
-            z0 = view.findViewById(R.id.top_bar)
-            A0 = view.findViewById(R.id.button_back)
-            B0 = view.findViewById(R.id.text_main_title)
-            z0?.visibility = if (g0()) View.VISIBLE else View.GONE
-            y0 = view.findViewById(R.id.loading_progress_bar)
-            x0?.setOnClickListener { Y() }
-            A0?.setOnClickListener { r0?.onBackPressed() }
-            u0 = view.findViewById(R.id.view_error)
-            i0(inflater.inflate(U(), t0, true))
+            rootView = view
+            contentContainer = view.findViewById(R.id.contentContainer)
+            errorTextView = view.findViewById(R.id.text_error)
+            errorImageView = view.findViewById(R.id.image_error)
+            retryButton = view.findViewById(R.id.button_retry)
+            topBar = view.findViewById(R.id.top_bar)
+            backButton = view.findViewById(R.id.button_back)
+            titleTextView = view.findViewById(R.id.text_main_title)
+            topBar?.visibility = if (showTopBar()) View.VISIBLE else View.GONE
+            loadingProgressBar = view.findViewById(R.id.loading_progress_bar)
+            retryButton?.setOnClickListener { onRetryLoad() }
+            backButton?.setOnClickListener { hostActivity?.onBackPressed() }
+            errorPanel = view.findViewById(R.id.view_error)
+            bindContentView(inflater.inflate(contentLayoutRes(), contentContainer, true))
             return view
         }
         return existing
@@ -249,17 +249,17 @@ abstract class j : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        r0 = null
-        u0 = null
-        v0 = null
-        w0 = null
-        x0 = null
-        y0 = null
-        s0 = null
-        z0 = null
-        A0 = null
-        B0 = null
-        t0?.removeAllViews()
-        t0 = null
+        hostActivity = null
+        errorPanel = null
+        errorTextView = null
+        errorImageView = null
+        retryButton = null
+        loadingProgressBar = null
+        rootView = null
+        topBar = null
+        backButton = null
+        titleTextView = null
+        contentContainer?.removeAllViews()
+        contentContainer = null
     }
 }

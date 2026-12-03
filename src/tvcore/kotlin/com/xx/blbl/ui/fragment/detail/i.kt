@@ -14,8 +14,8 @@ object i {
 
     @JvmStatic
     fun a(fragment: k, response: Base2Response<EpisodesDetailModel>?) {
-        fragment.D0.launch {
-            fragment.e0(false)
+        fragment.mainScope.launch {
+            fragment.setLoading(false)
             val result = response?.result
             val adapter = fragment.H0
             if (result != null && adapter != null) {

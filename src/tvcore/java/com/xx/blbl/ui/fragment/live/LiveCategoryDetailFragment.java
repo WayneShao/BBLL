@@ -30,7 +30,7 @@ import org.koin.java.KoinJavaComponent;
  * list, and a failed first page shows the network error panel. Signed-out users
  * are sent to the sign-in screen instead of firing the request.</p>
  */
-public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
+public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.BaseListFragment<LiveRoomItem> {
 
     /** Live-room adapter (shipped {@code p031e5.a} case {@code 2}). */
     public SeriesCardAdapter roomAdapter;
@@ -49,39 +49,39 @@ public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.b<
     public String areaTitle = "";
 
     @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
-    public final void Y() {
-        if (V().isSignedIn) {
-            m0();
+    public final void onRetryLoad() {
+        if (getSession().isSignedIn) {
+            reloadFirstPage();
             return;
         }
-        MainActivity host = this.r0;
+        MainActivity host = this.hostActivity;
         if (host != null) {
             host.openSignIn();
         }
     }
 
     @Override // com.xx.blbl.ui.j
-    public final boolean g0() {
+    public final boolean showTopBar() {
         return true;
     }
 
     @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
-    public final void i0(View view) {
-        super.i0(view);
-        a0(this.areaTitle);
-        p0(false);
+    public final void bindContentView(View view) {
+        super.bindContentView(view);
+        setTitle(this.areaTitle);
+        setHasMorePages(false);
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final com.xx.blbl.ui.BaseListAdapter j0() {
+    public final com.xx.blbl.ui.BaseListAdapter createAdapter() {
         SeriesCardAdapter adapter = new SeriesCardAdapter(2);
         this.roomAdapter = adapter;
         return adapter;
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final void n0(int page) {
-        this.N0 = true;
+    public final void loadPage(int page) {
+        this.isLoadingMore = true;
         this.network.getValue().getLiveCategoryDetailList(
                 this.areaId, this.areaParentId, page, new Callback(this, page));
     }
@@ -119,18 +119,18 @@ public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.b<
         @Override // com.xx.blbl.network.NetResultCallback
         public void onFailure(Throwable th) {
             LiveCategoryDetailFragment target = this.page;
-            target.N0 = false;
-            target.e0(false);
+            target.isLoadingMore = false;
+            target.setLoading(false);
             if (this.index == 1) {
-                target.d0(th != null ? th.getMessage() : null);
+                target.showError(th != null ? th.getMessage() : null);
             }
         }
 
         @Override // com.xx.blbl.network.NetResultCallback
         public void onResponse(BaseResponse<LiveCategoryDetailListWrapper> response) {
             LiveCategoryDetailFragment target = this.page;
-            target.N0 = false;
-            target.e0(false);
+            target.isLoadingMore = false;
+            target.setLoading(false);
 
             LiveCategoryDetailListWrapper wrapper =
                     response != null ? response.getData() : null;
@@ -139,9 +139,9 @@ public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.b<
                 return;
             }
 
-            target.W();
+            target.showContent();
             if (this.index != 1) {
-                target.p0(true);
+                target.setHasMorePages(true);
                 SeriesCardAdapter adapter = target.roomAdapter;
                 if (adapter != null) {
                     adapter.appendItems(list);
@@ -149,12 +149,12 @@ public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.b<
                 return;
             }
 
-            target.p0(list.size() >= 20);
+            target.setHasMorePages(list.size() >= 20);
             SeriesCardAdapter adapter = target.roomAdapter;
             if (adapter != null) {
                 adapter.replaceItems(list);
             }
-            RecyclerView recyclerView = target.G0;
+            RecyclerView recyclerView = target.recyclerView;
             if (recyclerView != null) {
                 recyclerView.requestFocus();
             }

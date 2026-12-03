@@ -15,7 +15,7 @@ object n {
 
     @JvmStatic
     fun a(fragment: p, response: BaseResponse<VideoDetailModel>?) {
-        fragment.D0.launch {
+        fragment.mainScope.launch {
             val data = response?.data
             if (data != null) {
                 val owner = data.view?.owner
@@ -30,7 +30,7 @@ object n {
                     adapter.notifyDataSetChanged()
                 }
             }
-            fragment.e0(false)
+            fragment.setLoading(false)
         }
     }
 }

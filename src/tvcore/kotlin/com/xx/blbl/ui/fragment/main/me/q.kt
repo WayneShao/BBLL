@@ -7,7 +7,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.LaterWatchWrapper
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.session.SessionState
 import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import java.io.Serializable
@@ -60,9 +60,9 @@ class q : BaseListFragment<VideoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun T(): String = "watchLaterCacheList"
+    override fun cacheKey(): String = "watchLaterCacheList"
 
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 adapter().replaceItems(obj)
@@ -72,29 +72,29 @@ class q : BaseListFragment<VideoModel>() {
         }
     }
 
-    override fun Y() {
+    override fun onRetryLoad() {
         if (Q0.value.isSignedIn) {
-            m0()
+            reloadFirstPage()
             return
         }
-        val activity = r0
+        val activity = hostActivity
         activity?.openSignIn()
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
         O0 = adapter
         return adapter
     }
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         if (!Q0.value.isSignedIn) {
-            f0(R.mipmap.empty, getString(R.string.need_sign_in))
+            showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
-            N0 = true
-            p0(false)
-            h0()
-            S().launch { fetch(page) }
+            isLoadingMore = true
+            setHasMorePages(false)
+            restoreCacheOnce()
+            getIoScope().launch { fetch(page) }
         }
     }
 
@@ -104,12 +104,12 @@ class q : BaseListFragment<VideoModel>() {
                 str == "clickTopTab4") &&
             !isHidden
         ) {
-            m0()
+            reloadFirstPage()
         } else {
             if (str != "backPressed" || isHidden) {
                 return
             }
-            o0()
+            scrollToTop()
         }
     }
 
@@ -118,13 +118,13 @@ class q : BaseListFragment<VideoModel>() {
         P0.value.getLaterWatch(
             object : NetResultCallback<BaseResponse<LaterWatchWrapper>> {
                 override fun onResponse(response: BaseResponse<LaterWatchWrapper>?) {
-                    N0 = false
-                    D0.launch { handleResponse(response) }
+                    isLoadingMore = false
+                    mainScope.launch { handleResponse(response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    D0.launch { handleFailure(page) }
-                    N0 = false
+                    mainScope.launch { handleFailure(page) }
+                    isLoadingMore = false
                 }
             },
         )
@@ -132,25 +132,25 @@ class q : BaseListFragment<VideoModel>() {
 
     /** Success path: replaces the adapter, caches the list and scrolls to the top. */
     private fun handleResponse(response: BaseResponse<LaterWatchWrapper>?) {
-        e0(false)
+        setLoading(false)
         val list = response?.data?.list
         if (list == null || list.isEmpty()) {
-            b0()
+            showEmpty()
             return
         }
-        W()
+        showContent()
         adapter().replaceItems(list)
         @Suppress("UNCHECKED_CAST")
-        Z(list as Serializable)
-        o0()
+        saveCache(list as Serializable)
+        scrollToTop()
     }
 
     /** Failure path: page one shows the network error panel. */
     private fun handleFailure(page: Int) {
         if (page == 1) {
-            c0()
+            showNetworkError()
         }
-        e0(false)
+        setLoading(false)
     }
 
     private fun adapter(): VideoAdapter =

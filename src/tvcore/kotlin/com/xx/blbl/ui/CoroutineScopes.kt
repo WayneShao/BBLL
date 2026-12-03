@@ -12,13 +12,13 @@ import kotlinx.coroutines.Dispatchers
  * They are exposed as Java fields because {@code MainActivity} and the base
  * fragment take them directly.</p>
  */
-object d {
+object CoroutineScopes {
 
     /** Scope factory for [j]'s cache reads and writes. */
     @JvmField
-    val b: () -> CoroutineScope = { CoroutineScope(Dispatchers.IO) }
+    val fragmentIoScopeFactory: () -> CoroutineScope = { CoroutineScope(Dispatchers.IO) }
 
     /** Scope factory for MainActivity's startup work. */
     @JvmField
-    val c: () -> CoroutineScope = { CoroutineScope(Dispatchers.IO) }
+    val activityIoScopeFactory: () -> CoroutineScope = { CoroutineScope(Dispatchers.IO) }
 }

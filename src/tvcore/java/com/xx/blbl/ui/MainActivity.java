@@ -176,8 +176,8 @@ public final class MainActivity extends FragmentActivity {
         List listP = getSupportFragmentManager().getFragments();
         Intrinsics.checkNotNullExpressionValue(listP, "getFragments(...)");
         Fragment componentCallbacksC0311x = (Fragment) CollectionsKt.last(listP);
-        j jVar = componentCallbacksC0311x instanceof j ? (j) componentCallbacksC0311x : null;
-        if (jVar != null && (view = jVar.s0) != null) {
+        BaseFragment jVar = componentCallbacksC0311x instanceof BaseFragment ? (BaseFragment) componentCallbacksC0311x : null;
+        if (jVar != null && (view = jVar.rootView) != null) {
             view.requestFocus();
         }
         if (getSupportFragmentManager().getBackStackEntryCount() <= 1) {
@@ -327,10 +327,10 @@ public final class MainActivity extends FragmentActivity {
         if (!listP.isEmpty()) {
             List listP2 = getSupportFragmentManager().getFragments();
             Intrinsics.checkNotNullExpressionValue(listP2, "getFragments(...)");
-            com.xx.blbl.ui.fragment.l lVar = null;
+            com.xx.blbl.ui.fragment.BaseTabFragment lVar = null;
             for (int iC = listP2.size() - 1; -1 < iC; iC--) {
-                if (getSupportFragmentManager().getFragments().get(iC) instanceof com.xx.blbl.ui.fragment.l) {
-                    lVar = (com.xx.blbl.ui.fragment.l) getSupportFragmentManager().getFragments().get(iC);
+                if (getSupportFragmentManager().getFragments().get(iC) instanceof com.xx.blbl.ui.fragment.BaseTabFragment) {
+                    lVar = (com.xx.blbl.ui.fragment.BaseTabFragment) getSupportFragmentManager().getFragments().get(iC);
                 }
             }
             if (lVar != null) {
@@ -386,7 +386,7 @@ public final class MainActivity extends FragmentActivity {
             }
             List listP3 = getSupportFragmentManager().getFragments();
             Intrinsics.checkNotNullExpressionValue(listP3, "getFragments(...)");
-            if (!(CollectionsKt.last(listP3) instanceof com.xx.blbl.ui.fragment.l)) {
+            if (!(CollectionsKt.last(listP3) instanceof com.xx.blbl.ui.fragment.BaseTabFragment)) {
                 setLeftTabVisible(false);
             }
         }
@@ -437,7 +437,7 @@ public final class MainActivity extends FragmentActivity {
             Presentation.show(agreement);
         }
         refreshProfile();
-        com.xx.blbl.storage.CacheStartup.launch(com.xx.blbl.ui.d.c.invoke());
+        com.xx.blbl.storage.CacheStartup.launch(com.xx.blbl.ui.CoroutineScopes.activityIoScopeFactory.invoke());
     }
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
@@ -579,7 +579,7 @@ public final class MainActivity extends FragmentActivity {
     }
 
     public final void openSignIn() {
-        pushFragment(new com.xx.blbl.ui.fragment.user.i(), "signIn");
+        pushFragment(new com.xx.blbl.ui.fragment.user.QrSignInFragment(), "signIn");
     }
 
     public final void pushFragment(Fragment fragment, String str) {
@@ -597,8 +597,8 @@ public final class MainActivity extends FragmentActivity {
             List listP2 = fragmentManager.getFragments();
             Intrinsics.checkNotNullExpressionValue(listP2, "getFragments(...)");
             Fragment lastFragment = (Fragment) CollectionsKt.last(listP2);
-            j jVar = lastFragment instanceof j ? (j) lastFragment : null;
-            if (jVar != null && (view = jVar.s0) != null) {
+            BaseFragment jVar = lastFragment instanceof BaseFragment ? (BaseFragment) lastFragment : null;
+            if (jVar != null && (view = jVar.rootView) != null) {
                 view.clearFocus();
             }
             for (Fragment item : (List<Fragment>) fragmentManager.getFragments()) {

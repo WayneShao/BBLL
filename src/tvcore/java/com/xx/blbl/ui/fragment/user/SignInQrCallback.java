@@ -30,9 +30,9 @@ public final class SignInQrCallback
     /** Side length of the shipped QR bitmap, in pixels. */
     private static final int QR_SIZE = 500;
 
-    private final i page;
+    private final QrSignInFragment page;
 
-    public SignInQrCallback(i page) {
+    public SignInQrCallback(QrSignInFragment page) {
         this.page = page;
     }
 
@@ -45,32 +45,32 @@ public final class SignInQrCallback
         }
         if (!TextUtils.isEmpty(qr.getUrl())) {
             Bitmap bitmap = encodeQrCode(qr.getUrl());
-            if (this.page.H0 == null) {
+            if (this.page.qrImageView == null) {
                 Intrinsics.throwUninitializedPropertyAccessException("imageView");
                 return;
             }
-            this.page.H0.setImageBitmap(bitmap);
+            this.page.qrImageView.setImageBitmap(bitmap);
         }
-        this.page.J0 = qr.getQrcode_key();
-        i.j0(this.page);
+        this.page.authKey = qr.getQrcode_key();
+        QrSignInFragment.schedulePoll(this.page);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onFailure(Throwable th) {
-        if (this.page.H0 == null) {
+        if (this.page.qrImageView == null) {
             Intrinsics.throwUninitializedPropertyAccessException("imageView");
             return;
         }
-        this.page.H0.setImageResource(com.xx.blbl.R.drawable.icon_sad_face);
+        this.page.qrImageView.setImageResource(com.xx.blbl.R.drawable.icon_sad_face);
         setResultText(String.valueOf(th));
     }
 
     private void setResultText(String text) {
-        if (this.page.I0 == null) {
+        if (this.page.statusTextView == null) {
             Intrinsics.throwUninitializedPropertyAccessException("textResult");
             return;
         }
-        this.page.I0.setText(text);
+        this.page.statusTextView.setText(text);
     }
 
     /**

@@ -11,7 +11,7 @@ import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.FavoriteFoldersWrapper
-import com.xx.blbl.ui.j as BaseFragment
+import com.xx.blbl.ui.BaseFragment
 import com.xx.blbl.session.SessionState
 import com.xx.blbl.ui.adapter.video.LaneGridAdapter as FolderAdapter
 import java.io.Serializable
@@ -59,11 +59,11 @@ class g : BaseFragment() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun T(): String = "collectionCacheList"
+    override fun cacheKey(): String = "collectionCacheList"
 
-    override fun U(): Int = R.layout.fragment_base_list
+    override fun contentLayoutRes(): Int = R.layout.fragment_base_list
 
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 val adapter = H0
@@ -79,11 +79,11 @@ class g : BaseFragment() {
         }
     }
 
-    override fun Y() {
+    override fun onRetryLoad() {
         j0()
     }
 
-    override fun i0(view: View) {
+    override fun bindContentView(view: View) {
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
         G0 = recyclerView
         recyclerView?.layoutManager = GridLayoutManager(view.context, 4)
@@ -96,11 +96,11 @@ class g : BaseFragment() {
     /** Loads the folder list, or shows the sign-in panel when signed out. */
     fun j0() {
         if (J0.value.isSignedIn) {
-            e0(true)
-            h0()
-            S().launch { fetch() }
+            setLoading(true)
+            restoreCacheOnce()
+            getIoScope().launch { fetch() }
         } else {
-            f0(R.mipmap.empty, getString(R.string.need_sign_in))
+            showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         }
     }
 
@@ -122,11 +122,11 @@ class g : BaseFragment() {
                 override fun onResponse(
                     response: BaseResponse<FavoriteFoldersWrapper>?,
                 ) {
-                    D0.launch { handleResponse(response) }
+                    mainScope.launch { handleResponse(response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    D0.launch { handleFailure() }
+                    mainScope.launch { handleFailure() }
                 }
             },
         )
@@ -137,7 +137,7 @@ class g : BaseFragment() {
      * caches the raw folder list.
      */
     private fun handleResponse(response: BaseResponse<FavoriteFoldersWrapper>?) {
-        e0(false)
+        setLoading(false)
         val list = response?.data?.list ?: return
         for (folder in list) {
             val key = "fav" + folder.id
@@ -156,12 +156,12 @@ class g : BaseFragment() {
             adapter.notifyDataSetChanged()
         }
         @Suppress("UNCHECKED_CAST")
-        Z(list as Serializable)
+        saveCache(list as Serializable)
     }
 
     /** Failure path: stops the spinner and shows the network error panel. */
     private fun handleFailure() {
-        e0(false)
-        c0()
+        setLoading(false)
+        showNetworkError()
     }
 }

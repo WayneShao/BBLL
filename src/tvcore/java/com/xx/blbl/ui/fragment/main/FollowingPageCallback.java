@@ -43,7 +43,7 @@ public final class FollowingPageCallback implements NetResultCallback {
         switch (this.a) {
             case 0:
                 l lVar = this.b;
-                BuildersKt.launch(lVar.D0, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFailureHop(lVar, th, null));
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFailureHop(lVar, th, null));
                 break;
             default:
                 l lVar2 = this.b;
@@ -62,7 +62,7 @@ public final class FollowingPageCallback implements NetResultCallback {
             case 0:
                 l lVar = this.b;
                 lVar.T0 = true;
-                BuildersKt.launch(lVar.D0, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFirstPageHop((BaseResponse) obj, lVar, null));
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFirstPageHop((BaseResponse) obj, lVar, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;

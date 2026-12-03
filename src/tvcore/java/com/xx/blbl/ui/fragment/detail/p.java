@@ -22,7 +22,7 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class p extends com.xx.blbl.ui.j {
+public final class p extends com.xx.blbl.ui.BaseFragment {
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
     public VideoDetailAdapter H0;
@@ -58,16 +58,16 @@ public final class p extends com.xx.blbl.ui.j {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return R.layout.fragment_series_detail;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         AppCompatImageView back = (AppCompatImageView) view.findViewById(R.id.button_back_1);
         if (back != null) {
             back.setOnClickListener(v -> {
-                MainActivity activity = this.r0;
+                MainActivity activity = this.hostActivity;
                 if (activity != null) {
                     activity.onBackPressed();
                 }
@@ -100,7 +100,7 @@ public final class p extends com.xx.blbl.ui.j {
                 }
             }
         });
-        e0(true);
+        setLoading(true);
         o.a(this);
     }
 

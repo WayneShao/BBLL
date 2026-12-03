@@ -9,7 +9,7 @@ import android.widget.FrameLayout;
 import androidx.appcompat.widget.AppCompatImageView;
 import com.xx.blbl.R;
 import com.xx.blbl.ui.MainActivity;
-import com.xx.blbl.ui.fragment.k;
+import com.xx.blbl.ui.fragment.SettingsFragment;
 import java.util.ArrayList;
 import kotlin.Lazy;
 import kotlin.jvm.internal.Intrinsics;
@@ -189,7 +189,7 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
         }
         if (Intrinsics.areEqual(view, this.d)) {
             if (getContext() instanceof MainActivity) {
-                ((MainActivity) getContext()).pushFragment(new k(), "setting");
+                ((MainActivity) getContext()).pushFragment(new SettingsFragment(), "setting");
             }
             return;
         }

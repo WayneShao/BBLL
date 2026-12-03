@@ -17,90 +17,90 @@ import kotlinx.coroutines.CoroutineStart;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
+public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implements View.OnClickListener {
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public LinearLayoutCompat I0;
-    public LinearLayoutCompat J0;
+    public LinearLayoutCompat commonTabButton;
+    public LinearLayoutCompat playTabButton;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public LinearLayoutCompat K0;
+    public LinearLayoutCompat danmakuTabButton;
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
-    public LinearLayoutCompat L0;
-    public LinearLayoutCompat M0;
+    public LinearLayoutCompat aboutTabButton;
+    public LinearLayoutCompat deviceTabButton;
 
     /* JADX INFO: renamed from: N0, reason: collision with root package name */
-    public RecyclerView N0;
-    public LinearLayoutCompat O0;
+    public RecyclerView settingsRecyclerView;
+    public LinearLayoutCompat aboutContainer;
 
     /* JADX INFO: renamed from: P0, reason: collision with root package name */
-    public SettingsAdapter P0;
+    public SettingsAdapter settingsAdapter;
 
     /* JADX INFO: renamed from: Q0, reason: collision with root package name */
-    public int Q0;
+    public int currentSection;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public List R0;
+    public List commonSettings;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
-    public List S0;
-    public List T0;
+    public List playerSettings;
+    public List danmakuSettings;
 
     /* JADX INFO: renamed from: X0, reason: collision with root package name */
-    public final i X0;
+    public final SettingsMenuActionHandler danmakuClickListener;
 
     /* JADX INFO: renamed from: Y0, reason: collision with root package name */
-    public final e Y0;
+    public final SettingsItemClickHandler zoneCallback;
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public final com.xx.blbl.session.SessionState G0 = (com.xx.blbl.session.SessionState) KoinJavaComponent.get(com.xx.blbl.session.SessionState.class);
+    public final com.xx.blbl.session.SessionState session = (com.xx.blbl.session.SessionState) KoinJavaComponent.get(com.xx.blbl.session.SessionState.class);
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public final Lazy<NetworkManager> H0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: U0, reason: collision with root package name */
-    public final ArrayList U0 = new ArrayList();
+    public final ArrayList deviceSettings = new ArrayList();
 
     /* JADX INFO: renamed from: V0, reason: collision with root package name */
-    public final i V0 = new i(this, 0);
+    public final SettingsMenuActionHandler commonClickListener = new SettingsMenuActionHandler(this, 0);
 
     /* JADX INFO: renamed from: W0, reason: collision with root package name */
-    public final e W0 = new e(this, 2);
+    public final SettingsItemClickHandler playerClickListener = new SettingsItemClickHandler(this, 2);
 
-    public k() {
+    public SettingsFragment() {
         int i4 = 1;
-        this.X0 = new i(this, i4);
-        this.Y0 = new e(this, i4);
+        this.danmakuClickListener = new SettingsMenuActionHandler(this, i4);
+        this.zoneCallback = new SettingsItemClickHandler(this, i4);
     }
 
-    public static final void j0(k kVar, int i4, int i7, String text) {
+    public static final void updateSettingValue(SettingsFragment kVar, int i4, int i7, String text) {
         if (i4 == 0) {
-            List list = kVar.R0;
+            List list = kVar.commonSettings;
             if (list == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceCommon");
                 throw null;
             }
             ((SettingModel) list.get(i7)).setInfo(text);
         } else if (i4 == 1) {
-            List list2 = kVar.S0;
+            List list2 = kVar.playerSettings;
             if (list2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourcePlayer");
                 throw null;
             }
             ((SettingModel) list2.get(i7)).setInfo(text);
         } else if (i4 == 2) {
-            List list3 = kVar.T0;
+            List list3 = kVar.danmakuSettings;
             if (list3 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceDm");
                 throw null;
             }
             ((SettingModel) list3.get(i7)).setInfo(text);
         } else if (i4 == 4) {
-            ((SettingModel) kVar.U0.get(i7)).setInfo(text);
+            ((SettingModel) kVar.deviceSettings.get(i7)).setInfo(text);
         }
-        if (kVar.Q0 == i4) {
-            SettingsAdapter jVar = kVar.P0;
+        if (kVar.currentSection == i4) {
+            SettingsAdapter jVar = kVar.settingsAdapter;
             if (jVar == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
@@ -117,30 +117,30 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return com.xx.blbl.R.layout.fragment_settings;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         Presentation.settings(view);
         String strN = getString(com.xx.blbl.R.string.setting);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN, "getString(...)");
-        a0(strN);
+        setTitle(strN);
         View viewFindViewById = view.findViewById(com.xx.blbl.R.id.recyclerViewSetting);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
         RecyclerView recyclerView = (RecyclerView) viewFindViewById;
-        this.N0 = recyclerView;
+        this.settingsRecyclerView = recyclerView;
         recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext(), 1, false));
         SettingsAdapter jVar = new SettingsAdapter();
-        this.P0 = jVar;
-        RecyclerView recyclerView2 = this.N0;
+        this.settingsAdapter = jVar;
+        RecyclerView recyclerView2 = this.settingsRecyclerView;
         if (recyclerView2 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
             throw null;
         }
         recyclerView2.setAdapter(jVar);
-        RecyclerView recyclerView3 = this.N0;
+        RecyclerView recyclerView3 = this.settingsRecyclerView;
         if (recyclerView3 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
             throw null;
@@ -166,7 +166,7 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
         SettingModel settingModel6 = new SettingModel(strN7, "黑色");
         String strN8 = getString(com.xx.blbl.R.string.fullscreen_app);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN8, "getString(...)");
-        this.R0 = kotlin.collections.CollectionsKt.listOf(settingModel, settingModel2, settingModel3, settingModel4, settingModel5, settingModel6, new SettingModel(strN8, "开"));
+        this.commonSettings = kotlin.collections.CollectionsKt.listOf(settingModel, settingModel2, settingModel3, settingModel4, settingModel5, settingModel6, new SettingModel(strN8, "开"));
         String strN9 = getString(com.xx.blbl.R.string.default_video_quality);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN9, "getString(...)");
         SettingModel settingModel7 = new SettingModel(strN9, "1080P");
@@ -217,7 +217,7 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
         SettingModel settingModel22 = new SettingModel(strN24, "关");
         String strN25 = getString(com.xx.blbl.R.string.ff_seek_second);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN25, "getString(...)");
-        this.S0 = kotlin.collections.CollectionsKt.listOf(settingModel7, settingModel8, settingModel9, settingModel10, settingModel11, settingModel12, settingModel13, settingModel14, settingModel15, settingModel16, settingModel17, settingModel18, settingModel19, settingModel20, settingModel21, settingModel22, new SettingModel(strN25, "10s"));
+        this.playerSettings = kotlin.collections.CollectionsKt.listOf(settingModel7, settingModel8, settingModel9, settingModel10, settingModel11, settingModel12, settingModel13, settingModel14, settingModel15, settingModel16, settingModel17, settingModel18, settingModel19, settingModel20, settingModel21, settingModel22, new SettingModel(strN25, "10s"));
         String strN26 = getString(com.xx.blbl.R.string.dm_switch);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN26, "getString(...)");
         SettingModel settingModel23 = new SettingModel(strN26, "开");
@@ -244,33 +244,33 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
         SettingModel settingModel30 = new SettingModel(strN33, "关");
         String strN34 = getString(com.xx.blbl.R.string.allow_vip_colorful_dm);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN34, "getString(...)");
-        this.T0 = kotlin.collections.CollectionsKt.listOf(settingModel23, settingModel24, settingModel25, settingModel26, settingModel27, settingModel28, settingModel29, settingModel30, new SettingModel(strN34, "关"));
-        SettingsAdapter jVar2 = this.P0;
+        this.danmakuSettings = kotlin.collections.CollectionsKt.listOf(settingModel23, settingModel24, settingModel25, settingModel26, settingModel27, settingModel28, settingModel29, settingModel30, new SettingModel(strN34, "关"));
+        SettingsAdapter jVar2 = this.settingsAdapter;
         if (jVar2 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
             throw null;
         }
-        List list = this.R0;
+        List list = this.commonSettings;
         if (list == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceCommon");
             throw null;
         }
         jVar2.b(list);
-        SettingsAdapter jVar3 = this.P0;
+        SettingsAdapter jVar3 = this.settingsAdapter;
         if (jVar3 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
             throw null;
         }
-        jVar3.c = this.V0;
+        jVar3.c = this.commonClickListener;
         View viewFindViewById2 = view.findViewById(com.xx.blbl.R.id.container_about);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
-        this.O0 = (LinearLayoutCompat) viewFindViewById2;
+        this.aboutContainer = (LinearLayoutCompat) viewFindViewById2;
         View viewFindViewById3 = view.findViewById(com.xx.blbl.R.id.button_setting_common);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById3, "findViewById(...)");
         LinearLayoutCompat linearLayoutCompat = (LinearLayoutCompat) viewFindViewById3;
-        this.I0 = linearLayoutCompat;
+        this.commonTabButton = linearLayoutCompat;
         linearLayoutCompat.setOnClickListener(this);
-        LinearLayoutCompat linearLayoutCompat2 = this.I0;
+        LinearLayoutCompat linearLayoutCompat2 = this.commonTabButton;
         if (linearLayoutCompat2 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
             throw null;
@@ -279,92 +279,92 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
         View viewFindViewById4 = view.findViewById(com.xx.blbl.R.id.button_setting_play);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById4, "findViewById(...)");
         LinearLayoutCompat linearLayoutCompat3 = (LinearLayoutCompat) viewFindViewById4;
-        this.J0 = linearLayoutCompat3;
+        this.playTabButton = linearLayoutCompat3;
         linearLayoutCompat3.setOnClickListener(this);
         View viewFindViewById5 = view.findViewById(com.xx.blbl.R.id.button_setting_dm);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById5, "findViewById(...)");
         LinearLayoutCompat linearLayoutCompat4 = (LinearLayoutCompat) viewFindViewById5;
-        this.K0 = linearLayoutCompat4;
+        this.danmakuTabButton = linearLayoutCompat4;
         linearLayoutCompat4.setOnClickListener(this);
         View viewFindViewById6 = view.findViewById(com.xx.blbl.R.id.button_setting_about);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById6, "findViewById(...)");
         LinearLayoutCompat linearLayoutCompat5 = (LinearLayoutCompat) viewFindViewById6;
-        this.L0 = linearLayoutCompat5;
+        this.aboutTabButton = linearLayoutCompat5;
         linearLayoutCompat5.setOnClickListener(this);
         View viewFindViewById7 = view.findViewById(com.xx.blbl.R.id.button_setting_device);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById7, "findViewById(...)");
         LinearLayoutCompat linearLayoutCompat6 = (LinearLayoutCompat) viewFindViewById7;
-        this.M0 = linearLayoutCompat6;
+        this.deviceTabButton = linearLayoutCompat6;
         linearLayoutCompat6.setOnClickListener(this);
         try {
-            SettingsWork.load(S(), this, view);
+            SettingsWork.load(getIoScope(), this, view);
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
     @Override // android.view.View.OnClickListener
     public final void onClick(View view) {
-        LinearLayoutCompat linearLayoutCompat = this.I0;
+        LinearLayoutCompat linearLayoutCompat = this.commonTabButton;
         if (linearLayoutCompat == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
             throw null;
         }
         if (kotlin.jvm.internal.Intrinsics.areEqual(view, linearLayoutCompat)) {
-            RecyclerView recyclerView = this.N0;
+            RecyclerView recyclerView = this.settingsRecyclerView;
             if (recyclerView == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
                 throw null;
             }
             recyclerView.setVisibility(0);
-            LinearLayoutCompat linearLayoutCompat2 = this.O0;
+            LinearLayoutCompat linearLayoutCompat2 = this.aboutContainer;
             if (linearLayoutCompat2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewAbout");
                 throw null;
             }
             linearLayoutCompat2.setVisibility(8);
-            this.Q0 = 0;
-            SettingsAdapter jVar = this.P0;
+            this.currentSection = 0;
+            SettingsAdapter jVar = this.settingsAdapter;
             if (jVar == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            List list = this.R0;
+            List list = this.commonSettings;
             if (list == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceCommon");
                 throw null;
             }
             jVar.b(list);
-            SettingsAdapter jVar2 = this.P0;
+            SettingsAdapter jVar2 = this.settingsAdapter;
             if (jVar2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar2.c = this.V0;
-            LinearLayoutCompat linearLayoutCompat3 = this.I0;
+            jVar2.c = this.commonClickListener;
+            LinearLayoutCompat linearLayoutCompat3 = this.commonTabButton;
             if (linearLayoutCompat3 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
                 throw null;
             }
             linearLayoutCompat3.setSelected(true);
-            LinearLayoutCompat linearLayoutCompat4 = this.J0;
+            LinearLayoutCompat linearLayoutCompat4 = this.playTabButton;
             if (linearLayoutCompat4 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryPlayer");
                 throw null;
             }
             linearLayoutCompat4.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat5 = this.K0;
+            LinearLayoutCompat linearLayoutCompat5 = this.danmakuTabButton;
             if (linearLayoutCompat5 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDm");
                 throw null;
             }
             linearLayoutCompat5.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat6 = this.L0;
+            LinearLayoutCompat linearLayoutCompat6 = this.aboutTabButton;
             if (linearLayoutCompat6 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryAbout");
                 throw null;
             }
             linearLayoutCompat6.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat7 = this.M0;
+            LinearLayoutCompat linearLayoutCompat7 = this.deviceTabButton;
             if (linearLayoutCompat7 != null) {
                 linearLayoutCompat7.setSelected(false);
                 return;
@@ -373,67 +373,67 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
                 throw null;
             }
         }
-        LinearLayoutCompat linearLayoutCompat8 = this.J0;
+        LinearLayoutCompat linearLayoutCompat8 = this.playTabButton;
         if (linearLayoutCompat8 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryPlayer");
             throw null;
         }
         if (kotlin.jvm.internal.Intrinsics.areEqual(view, linearLayoutCompat8)) {
-            RecyclerView recyclerView2 = this.N0;
+            RecyclerView recyclerView2 = this.settingsRecyclerView;
             if (recyclerView2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
                 throw null;
             }
             recyclerView2.setVisibility(0);
-            LinearLayoutCompat linearLayoutCompat9 = this.O0;
+            LinearLayoutCompat linearLayoutCompat9 = this.aboutContainer;
             if (linearLayoutCompat9 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewAbout");
                 throw null;
             }
             linearLayoutCompat9.setVisibility(8);
-            this.Q0 = 1;
-            SettingsAdapter jVar3 = this.P0;
+            this.currentSection = 1;
+            SettingsAdapter jVar3 = this.settingsAdapter;
             if (jVar3 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            List list2 = this.S0;
+            List list2 = this.playerSettings;
             if (list2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourcePlayer");
                 throw null;
             }
             jVar3.b(list2);
-            SettingsAdapter jVar4 = this.P0;
+            SettingsAdapter jVar4 = this.settingsAdapter;
             if (jVar4 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar4.c = this.W0;
-            LinearLayoutCompat linearLayoutCompat10 = this.I0;
+            jVar4.c = this.playerClickListener;
+            LinearLayoutCompat linearLayoutCompat10 = this.commonTabButton;
             if (linearLayoutCompat10 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
                 throw null;
             }
             linearLayoutCompat10.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat11 = this.J0;
+            LinearLayoutCompat linearLayoutCompat11 = this.playTabButton;
             if (linearLayoutCompat11 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryPlayer");
                 throw null;
             }
             linearLayoutCompat11.setSelected(true);
-            LinearLayoutCompat linearLayoutCompat12 = this.K0;
+            LinearLayoutCompat linearLayoutCompat12 = this.danmakuTabButton;
             if (linearLayoutCompat12 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDm");
                 throw null;
             }
             linearLayoutCompat12.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat13 = this.L0;
+            LinearLayoutCompat linearLayoutCompat13 = this.aboutTabButton;
             if (linearLayoutCompat13 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryAbout");
                 throw null;
             }
             linearLayoutCompat13.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat14 = this.M0;
+            LinearLayoutCompat linearLayoutCompat14 = this.deviceTabButton;
             if (linearLayoutCompat14 != null) {
                 linearLayoutCompat14.setSelected(false);
                 return;
@@ -442,67 +442,67 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
                 throw null;
             }
         }
-        LinearLayoutCompat linearLayoutCompat15 = this.K0;
+        LinearLayoutCompat linearLayoutCompat15 = this.danmakuTabButton;
         if (linearLayoutCompat15 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDm");
             throw null;
         }
         if (kotlin.jvm.internal.Intrinsics.areEqual(view, linearLayoutCompat15)) {
-            RecyclerView recyclerView3 = this.N0;
+            RecyclerView recyclerView3 = this.settingsRecyclerView;
             if (recyclerView3 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
                 throw null;
             }
             recyclerView3.setVisibility(0);
-            LinearLayoutCompat linearLayoutCompat16 = this.O0;
+            LinearLayoutCompat linearLayoutCompat16 = this.aboutContainer;
             if (linearLayoutCompat16 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewAbout");
                 throw null;
             }
             linearLayoutCompat16.setVisibility(8);
-            this.Q0 = 2;
-            SettingsAdapter jVar5 = this.P0;
+            this.currentSection = 2;
+            SettingsAdapter jVar5 = this.settingsAdapter;
             if (jVar5 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            List list3 = this.T0;
+            List list3 = this.danmakuSettings;
             if (list3 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceDm");
                 throw null;
             }
             jVar5.b(list3);
-            SettingsAdapter jVar6 = this.P0;
+            SettingsAdapter jVar6 = this.settingsAdapter;
             if (jVar6 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar6.c = this.X0;
-            LinearLayoutCompat linearLayoutCompat17 = this.I0;
+            jVar6.c = this.danmakuClickListener;
+            LinearLayoutCompat linearLayoutCompat17 = this.commonTabButton;
             if (linearLayoutCompat17 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
                 throw null;
             }
             linearLayoutCompat17.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat18 = this.J0;
+            LinearLayoutCompat linearLayoutCompat18 = this.playTabButton;
             if (linearLayoutCompat18 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryPlayer");
                 throw null;
             }
             linearLayoutCompat18.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat19 = this.K0;
+            LinearLayoutCompat linearLayoutCompat19 = this.danmakuTabButton;
             if (linearLayoutCompat19 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDm");
                 throw null;
             }
             linearLayoutCompat19.setSelected(true);
-            LinearLayoutCompat linearLayoutCompat20 = this.L0;
+            LinearLayoutCompat linearLayoutCompat20 = this.aboutTabButton;
             if (linearLayoutCompat20 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryAbout");
                 throw null;
             }
             linearLayoutCompat20.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat21 = this.M0;
+            LinearLayoutCompat linearLayoutCompat21 = this.deviceTabButton;
             if (linearLayoutCompat21 != null) {
                 linearLayoutCompat21.setSelected(false);
                 return;
@@ -511,49 +511,49 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
                 throw null;
             }
         }
-        LinearLayoutCompat linearLayoutCompat22 = this.L0;
+        LinearLayoutCompat linearLayoutCompat22 = this.aboutTabButton;
         if (linearLayoutCompat22 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryAbout");
             throw null;
         }
         if (kotlin.jvm.internal.Intrinsics.areEqual(view, linearLayoutCompat22)) {
-            RecyclerView recyclerView4 = this.N0;
+            RecyclerView recyclerView4 = this.settingsRecyclerView;
             if (recyclerView4 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
                 throw null;
             }
             recyclerView4.setVisibility(8);
-            LinearLayoutCompat linearLayoutCompat23 = this.O0;
+            LinearLayoutCompat linearLayoutCompat23 = this.aboutContainer;
             if (linearLayoutCompat23 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewAbout");
                 throw null;
             }
             linearLayoutCompat23.setVisibility(0);
-            LinearLayoutCompat linearLayoutCompat24 = this.I0;
+            LinearLayoutCompat linearLayoutCompat24 = this.commonTabButton;
             if (linearLayoutCompat24 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
                 throw null;
             }
             linearLayoutCompat24.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat25 = this.J0;
+            LinearLayoutCompat linearLayoutCompat25 = this.playTabButton;
             if (linearLayoutCompat25 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryPlayer");
                 throw null;
             }
             linearLayoutCompat25.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat26 = this.K0;
+            LinearLayoutCompat linearLayoutCompat26 = this.danmakuTabButton;
             if (linearLayoutCompat26 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDm");
                 throw null;
             }
             linearLayoutCompat26.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat27 = this.L0;
+            LinearLayoutCompat linearLayoutCompat27 = this.aboutTabButton;
             if (linearLayoutCompat27 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryAbout");
                 throw null;
             }
             linearLayoutCompat27.setSelected(true);
-            LinearLayoutCompat linearLayoutCompat28 = this.M0;
+            LinearLayoutCompat linearLayoutCompat28 = this.deviceTabButton;
             if (linearLayoutCompat28 != null) {
                 linearLayoutCompat28.setSelected(false);
                 return;
@@ -562,67 +562,67 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
                 throw null;
             }
         }
-        LinearLayoutCompat linearLayoutCompat29 = this.M0;
+        LinearLayoutCompat linearLayoutCompat29 = this.deviceTabButton;
         if (linearLayoutCompat29 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDeviceInfo");
             throw null;
         }
         if (kotlin.jvm.internal.Intrinsics.areEqual(view, linearLayoutCompat29)) {
-            RecyclerView recyclerView5 = this.N0;
+            RecyclerView recyclerView5 = this.settingsRecyclerView;
             if (recyclerView5 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerViewSettings");
                 throw null;
             }
             recyclerView5.setVisibility(0);
-            LinearLayoutCompat linearLayoutCompat30 = this.O0;
+            LinearLayoutCompat linearLayoutCompat30 = this.aboutContainer;
             if (linearLayoutCompat30 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewAbout");
                 throw null;
             }
             linearLayoutCompat30.setVisibility(8);
-            SettingsAdapter jVar7 = this.P0;
+            SettingsAdapter jVar7 = this.settingsAdapter;
             if (jVar7 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar7.b(this.U0);
-            SettingsAdapter jVar8 = this.P0;
+            jVar7.b(this.deviceSettings);
+            SettingsAdapter jVar8 = this.settingsAdapter;
             if (jVar8 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar8.c = this.Y0;
-            LinearLayoutCompat linearLayoutCompat31 = this.I0;
+            jVar8.c = this.zoneCallback;
+            LinearLayoutCompat linearLayoutCompat31 = this.commonTabButton;
             if (linearLayoutCompat31 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
                 throw null;
             }
             linearLayoutCompat31.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat32 = this.J0;
+            LinearLayoutCompat linearLayoutCompat32 = this.playTabButton;
             if (linearLayoutCompat32 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryPlayer");
                 throw null;
             }
             linearLayoutCompat32.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat33 = this.K0;
+            LinearLayoutCompat linearLayoutCompat33 = this.danmakuTabButton;
             if (linearLayoutCompat33 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDm");
                 throw null;
             }
             linearLayoutCompat33.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat34 = this.L0;
+            LinearLayoutCompat linearLayoutCompat34 = this.aboutTabButton;
             if (linearLayoutCompat34 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryAbout");
                 throw null;
             }
             linearLayoutCompat34.setSelected(false);
-            LinearLayoutCompat linearLayoutCompat35 = this.M0;
+            LinearLayoutCompat linearLayoutCompat35 = this.deviceTabButton;
             if (linearLayoutCompat35 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryDeviceInfo");
                 throw null;
             }
             linearLayoutCompat35.setSelected(true);
-            ((NetworkManager) this.H0.getValue()).getZoneInfo(new e(this, 0));
+            ((NetworkManager) this.networkManager.getValue()).getZoneInfo(new SettingsItemClickHandler(this, 0));
         }
     }
 }

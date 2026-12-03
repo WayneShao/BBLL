@@ -36,7 +36,7 @@ public final class G implements NetResultCallback {
             case 0:
                 break;
             default:
-                this.b.e0(false);
+                this.b.setLoading(false);
                 break;
         }
     }
@@ -71,8 +71,8 @@ public final class G implements NetResultCallback {
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 J j8 = this.b;
-                j8.e0(false);
-                SearchHistory.recordRecentSearch(j8.S(), j8.T0, j8.V0, j8.U0);
+                j8.setLoading(false);
+                SearchHistory.recordRecentSearch(j8.getIoScope(), j8.T0, j8.V0, j8.U0);
                 if (baseResponse != null) {
                     SearchAllResponseData data = (SearchAllResponseData) baseResponse.getData();
                     if (data != null) {

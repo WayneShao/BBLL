@@ -9,7 +9,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.ListDataModel
 import com.xx.blbl.ui.BaseListAdapter
-import com.xx.blbl.ui.fragment.b as BaseListFragment
+import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
@@ -58,13 +58,13 @@ class d : BaseListFragment<VideoModel>() {
     }
 
     /** Per-category disk-cache key. */
-    override fun T(): String {
-        val category = Q0 ?: return super.T()
+    override fun cacheKey(): String {
+        val category = Q0 ?: return super.cacheKey()
         return "categoryCacheList" + category.id
     }
 
     /** Replaces the adapter with the cached page read back by the base. */
-    override fun X(obj: Any) {
+    override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
                 O0?.replaceItems(obj)
@@ -74,32 +74,32 @@ class d : BaseListFragment<VideoModel>() {
         }
     }
 
-    override fun i0(view: View) {
-        super.i0(view)
+    override fun bindContentView(view: View) {
+        super.bindContentView(view)
         // The ranking endpoint has no page parameter; the shipped page hides
         // the load-more row instead of paging.
-        p0(false)
+        setHasMorePages(false)
     }
 
-    override fun j0(): BaseListAdapter {
+    override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
         O0 = adapter
         return adapter
     }
 
-    override fun n0(page: Int) {
+    override fun loadPage(page: Int) {
         val category = Q0 ?: return
-        N0 = true
-        e0(true)
-        S().launch { fetch(category, page) }
+        isLoadingMore = true
+        setLoading(true)
+        getIoScope().launch { fetch(category, page) }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onMessageEvent(str: String) {
         if (str == "clickTab1" && !isHidden) {
-            m0()
+            reloadFirstPage()
         } else if (str == "backPressed" && !isHidden) {
-            o0()
+            scrollToTop()
         }
     }
 
@@ -123,13 +123,13 @@ class d : BaseListFragment<VideoModel>() {
                 override fun onResponse(
                     response: BaseResponse<ListDataModel<VideoModel>>?,
                 ) {
-                    N0 = false
-                    D0.launch { handleResponse(response) }
+                    isLoadingMore = false
+                    mainScope.launch { handleResponse(response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    D0.launch { handleFailure(page) }
-                    N0 = false
+                    mainScope.launch { handleFailure(page) }
+                    isLoadingMore = false
                 }
             },
         )
@@ -138,9 +138,9 @@ class d : BaseListFragment<VideoModel>() {
     /** Failure path: page one shows the network error panel. */
     private fun handleFailure(page: Int) {
         if (page == 1) {
-            c0()
+            showNetworkError()
         }
-        e0(false)
+        setLoading(false)
     }
 
     /**
@@ -152,10 +152,10 @@ class d : BaseListFragment<VideoModel>() {
     ) {
         val list = response?.data?.list
         if (list != null && list.isNotEmpty()) {
-            W()
+            showContent()
             O0?.replaceItems(list)
-            o0()
+            scrollToTop()
         }
-        e0(false)
+        setLoading(false)
     }
 }

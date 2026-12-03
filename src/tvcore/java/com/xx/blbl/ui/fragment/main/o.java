@@ -14,7 +14,7 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class o extends com.xx.blbl.ui.fragment.l {
+public final class o extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     private final Lazy<NetworkManager> network = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
@@ -26,12 +26,12 @@ public final class o extends com.xx.blbl.ui.fragment.l {
     public com.xx.blbl.ui.adapter.MainTabPagerAdapter J0;
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return com.xx.blbl.R.layout.fragment_category;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         this.H0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
         this.I0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
@@ -54,10 +54,10 @@ public final class o extends com.xx.blbl.ui.fragment.l {
         LiveAreaCategoryParent recommended = new LiveAreaCategoryParent();
         recommended.setName(getString(com.xx.blbl.R.string.recommend));
         categories.add(recommended);
-        e0(true);
+        setLoading(true);
         network.getValue().getLiveArea(new NetResultCallback<BaseResponse<List<LiveAreaCategoryParent>>>() {
             @Override public void onResponse(BaseResponse<List<LiveAreaCategoryParent>> response) {
-                e0(false);
+                setLoading(false);
                 if (response != null && response.getData() != null) {
                     categories.addAll(response.getData());
                 }
@@ -70,8 +70,8 @@ public final class o extends com.xx.blbl.ui.fragment.l {
             }
 
             @Override public void onFailure(Throwable failure) {
-                e0(false);
-                d0(failure == null ? null : failure.getMessage());
+                setLoading(false);
+                showError(failure == null ? null : failure.getMessage());
             }
         });
         TabLayout tabLayout2 = this.H0;

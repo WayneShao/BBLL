@@ -24,10 +24,10 @@ public final class DiskCacheWriteContinuation extends SuspendLambda implements F
     final String $key;
     final Serializable $obj;
     int label;
-    final j this$0;
+    final BaseFragment this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public DiskCacheWriteContinuation(j jVar, String str, Serializable serializable, Continuation eVar) {
+    public DiskCacheWriteContinuation(BaseFragment jVar, String str, Serializable serializable, Continuation eVar) {
         super(2, eVar);
         this.this$0 = jVar;
         this.$key = str;
@@ -53,7 +53,7 @@ public final class DiskCacheWriteContinuation extends SuspendLambda implements F
             throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
         }
         ResultKt.throwOnFailure(obj);
-        this.this$0.V().diskCache.put(this.$key, this.$obj);
+        this.this$0.getSession().diskCache.put(this.$key, this.$obj);
         return Unit.INSTANCE;
     }
 }

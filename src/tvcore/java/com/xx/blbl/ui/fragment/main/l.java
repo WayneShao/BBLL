@@ -37,7 +37,7 @@ import org.koin.java.KoinJavaComponent;
  * {@code S()} is the IO scope, {@code D0} the main scope, {@code V()} the
  * session holder and {@code e0}/{@code W}/{@code f0} the chrome helpers.</p>
  */
-public final class l extends com.xx.blbl.ui.fragment.l {
+public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
     public RecyclerView G0;
@@ -99,15 +99,15 @@ public final class l extends com.xx.blbl.ui.fragment.l {
         if (dVar != null && dVar.selectedPosition == 0) {
             lVar.T0 = true;
             if (lVar.O0 == 1) {
-                lVar.e0(true);
+                lVar.setLoading(true);
                 lVar.P0 = 0L;
             }
-            BuildersKt.launch(lVar.S(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicRequest(lVar, null));
+            BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicRequest(lVar, null));
             return;
         }
         lVar.T0 = true;
         if (lVar.O0 == 1) {
-            lVar.e0(true);
+            lVar.setLoading(true);
         }
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = lVar.I0;
         if (dVar2 == null || TextUtils.isEmpty(dVar2.getSelectedUid())) {
@@ -141,17 +141,17 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final String T() {
+    public final String cacheKey() {
         return "dynamicAllCacheList";
     }
 
     @Override // com.xx.blbl.ui.j
-    public final int U() {
+    public final int contentLayoutRes() {
         return R.layout.fragment_dynamic;
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void X(Object obj) {
+    public final void onCacheRestored(Object obj) {
         Intrinsics.checkNotNullParameter(obj, "obj");
         if (obj instanceof List) {
             try {
@@ -166,19 +166,19 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void Y() {
+    public final void onRetryLoad() {
         if (this.N0.isSignedIn) {
             k0();
             return;
         }
-        MainActivity mainActivity = this.r0;
+        MainActivity mainActivity = this.hostActivity;
         if (mainActivity != null) {
             mainActivity.openSignIn();
         }
     }
 
     @Override // com.xx.blbl.ui.j
-    public final void i0(View view) {
+    public final void bindContentView(View view) {
         this.G0 = (RecyclerView) view.findViewById(R.id.recyclerViewLeft);
         this.H0 = (RecyclerView) view.findViewById(R.id.recyclerViewRight);
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = new com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter(0);
@@ -224,13 +224,13 @@ public final class l extends com.xx.blbl.ui.fragment.l {
         if (!this.N0.isSignedIn) {
             String strN = getString(R.string.need_sign_in);
             Intrinsics.checkNotNullExpressionValue(strN, "getString(...)");
-            f0(R.mipmap.empty, strN);
+            showErrorPanel(R.mipmap.empty, strN);
         } else {
-            W();
+            showContent();
             this.O0 = 1;
             this.P0 = 0L;
-            e0(true);
-            BuildersKt.launch(S(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new DynamicTabFirstLoad(this, null));
+            setLoading(true);
+            BuildersKt.launch(getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new DynamicTabFirstLoad(this, null));
         }
     }
 

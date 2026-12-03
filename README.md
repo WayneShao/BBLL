@@ -4,10 +4,12 @@ BBLL 第三方电视客户端的源码维护版。`main` 直接编译应用代�
 
 ## 下载
 
-- **Android 电视**：[BBLL-tv-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.2/BBLL-tv-release.apk)（`com.xx.blbl`）。单屏显示，跟随电视窗口尺寸和系统密度。
-- **RayNeo X3 Pro**：[BBLL-rayneo-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.2/BBLL-rayneo-release.apk)（`com.wayneshao.bbll`）。单播放器解码，视频、弹幕和控件在左右眼同时显示。
+- **Android 电视**：[BBLL-tv-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.3/BBLL-tv-release.apk)（`com.xx.blbl`）。单屏显示，跟随电视窗口尺寸和系统密度。
+- **RayNeo X3 Pro**：[BBLL-rayneo-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.3/BBLL-rayneo-release.apk)（`com.wayneshao.bbll`）。单播放器解码，视频、弹幕和控件在左右眼同时显示。
 
-[首版实测与文件校验值](docs/releases/v1.5.2.md) · [所有 Release](https://github.com/WayneShao/BBLL-RayNeo/releases)
+[v1.5.3 实测与文件校验值](docs/releases/v1.5.3.md) · [v1.5.2](docs/releases/v1.5.2.md) · [所有 Release](https://github.com/WayneShao/BBLL-RayNeo/releases)
+
+本次 `v1.5.3` 的播放改进与长播诊断操作见[功能验收清单与长播诊断操作](docs/playback-ports.md)。
 
 覆盖安装需包名和签名均相同。安装器若提示签名不兼容，不要为了更新而卸载并丢失本机数据。
 
@@ -18,7 +20,7 @@ BBLL 第三方电视客户端的源码维护版。`main` 直接编译应用代�
 ```sh
 gradle :app:assembleTvRelease :app:assembleRayneoRelease
 gradle :app:testTvDebugUnitTest :app:testRayneoDebugUnitTest
-gradle :tv-models:verifyModels :tv-playback:verifyPlayback :tv-api:check :tv-proto:check
+gradle :tv-models:verifyModels :tv-playback:verifyPlayback :tv-api:check :tv-proto:check :tv-media3:testDebugUnitTest
 ```
 
 未签名的发行 APK 位于 `app/build/outputs/apk/{tv,rayneo}/release/`。仓库不提供发行签名私钥。

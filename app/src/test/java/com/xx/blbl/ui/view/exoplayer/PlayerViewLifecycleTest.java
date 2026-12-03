@@ -33,6 +33,8 @@ import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.Size;
 
 import com.xx.blbl.R;
+import com.xx.blbl.model.player.VideoCodecEnum;
+import com.xx.blbl.model.video.quality.VideoQuality;
 import com.xx.blbl.ui.view.youtubeTapView.youtube.YouTubeOverlay;
 
 import org.junit.After;
@@ -157,6 +159,160 @@ public class PlayerViewLifecycleTest {
                 BeanDefinitionKt.indexKey(primaryType, null, scopeQualifier),
                 factory,
                 false);
+    }
+
+    @Test
+    public void playbackSettingsRouteActionsFromBothMenuLevels() {
+        MyPlayerSettingView settings = playerView.findViewById(R.id.setting_view);
+        androidx.recyclerview.widget.RecyclerView rows = settings.findViewById(R.id.recyclerView);
+        e5.g menu = (e5.g) rows.getAdapter();
+        int[] announcedCount = {menu.getItemCount()};
+        menu.registerAdapterDataObserver(new androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
+            @Override public void onItemRangeRemoved(int start, int count) { announcedCount[0] -= count; }
+            @Override public void onItemRangeInserted(int start, int count) { announcedCount[0] += count; }
+            @Override public void onChanged() { announcedCount[0] = menu.getItemCount(); }
+        });
+        List<String> actions = new ArrayList<>();
+        settings.setOnPlayerSettingChange(new OnPlayerSettingChange() {
+            public void onAudioChange(int index) {}
+            public void onSubtitleChange(int index) {}
+            public void onVideoCodecChange(int index) {}
+            public void onVideoQualityChange(int index) {}
+            public void onReloadPlayback() { actions.add("reload"); }
+            public void onPlaybackDiagnostics() { actions.add("diagnostics"); }
+            public void onSubtitleAppearance() { actions.add("subtitles"); }
+            public void onDanmakuDisplayOptions() { actions.add("danmaku"); }
+        });
+        clickSetting(menu, rows, R.string.reload_current_quality);
+        clickSetting(menu, rows, R.string.playback_diagnostics);
+        clickSetting(menu, rows, R.string.subtitle_appearance_menu);
+        clickSetting(menu, rows, R.string.dm_setting);
+        assertEquals("RecyclerView must be told about every submenu row", menu.getItemCount(), announcedCount[0]);
+        clickSetting(menu, rows, R.string.danmaku_display_options_menu);
+        assertEquals(java.util.Arrays.asList("reload", "diagnostics", "subtitles", "danmaku"), actions);
+    }
+
+    private static void clickSetting(e5.g menu, androidx.recyclerview.widget.RecyclerView rows, int label) {
+        String title = rows.getResources().getString(label);
+        for (int i = 0; i < menu.a.size(); i++) {
+            com.xx.blbl.model.common.PlayerSettingModel row =
+                    (com.xx.blbl.model.common.PlayerSettingModel) menu.a.get(i);
+            if (row.getType() != 1 && title.equals(row.getTitle())) {
+                rows.scrollToPosition(i);
+                rows.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+                rows.layout(0, 0, 600, 1080);
+                androidx.recyclerview.widget.RecyclerView.ViewHolder holder = rows.findViewHolderForAdapterPosition(i);
+                assertNotNull(title, holder);
+                assertEquals(title, ((android.widget.TextView) holder.itemView.findViewById(R.id.text_view_primary)).getText().toString());
+                assertTrue(holder.itemView.findViewById(R.id.click_view).performClick());
+                return;
+            }
+        }
+        throw new AssertionError("Missing settings action: " + title);
+    }
+
+    /**
+     * The tier and codec rows describe the track that was installed, not a shipped default.
+     *
+     * <p>Before the first play-info response both rows are neutral and neither menu pre-checks
+     * an entry (the shipped view seeded AVC/1080P and checked AVC). A known track writes both
+     * rows and checks its entry. A response that names neither (DURL, or an unknown track)
+     * clears both rows and the previous check again.</p>
+     */
+    @Test
+    public void videoRowsStartUnknownAndClearWithTheInstalledTrack() {
+        MyPlayerSettingView settings = playerView.findViewById(R.id.setting_view);
+        androidx.recyclerview.widget.RecyclerView rows = settings.findViewById(R.id.recyclerView);
+        String unknown = rows.getResources().getString(R.string.exo_track_unknown);
+        settings.setVideoQualities(java.util.Arrays.asList(VideoQuality.Q1080P, VideoQuality.Q720P));
+        settings.setVideoCodecs(java.util.Arrays.asList(VideoCodecEnum.AVC, VideoCodecEnum.HEVC));
+
+        assertEquals(unknown, rowValue(rows, 1));
+        assertEquals(unknown, rowValue(rows, 4));
+        assertEquals("no tier may look installed before a play-info response",
+                "", checkedLabels(settings, rows, 1));
+        assertEquals("no codec may look installed before a play-info response",
+                "", checkedLabels(settings, rows, 4));
+
+        settings.setCurrentVideoQuality(VideoQuality.Q1080P);
+        settings.setCurrentVideoCodec(VideoCodecEnum.HEVC);
+        assertEquals("1080P", rowValue(rows, 1));
+        assertEquals("HEVC", rowValue(rows, 4));
+        assertEquals("1080P", checkedLabels(settings, rows, 1));
+        assertEquals("HEVC", checkedLabels(settings, rows, 4));
+
+        settings.setCurrentVideoQuality(null);
+        settings.setCurrentVideoCodec(null);
+        assertEquals(unknown, rowValue(rows, 1));
+        assertEquals(unknown, rowValue(rows, 4));
+        assertEquals("the previous tier check must be gone", "", checkedLabels(settings, rows, 1));
+        assertEquals("the previous codec check must be gone", "", checkedLabels(settings, rows, 4));
+    }
+
+    /** Binds one main-menu row and returns the value label it shows ({@code text_view_sub}). */
+    private static String rowValue(androidx.recyclerview.widget.RecyclerView rows, int position) {
+        bind(rows, position);
+        androidx.recyclerview.widget.RecyclerView.ViewHolder holder =
+                rows.findViewHolderForAdapterPosition(position);
+        assertNotNull("row " + position + " must be bound", holder);
+        android.widget.TextView value = holder.itemView.findViewById(R.id.text_view_sub);
+        assertEquals("row " + position + " must show its value",
+                View.VISIBLE, value.getVisibility());
+        return value.getText().toString();
+    }
+
+    /**
+     * Opens the sub-menu of main row {@code position} and returns the labels of the option rows
+     * that carry the check mark, comma separated (empty when nothing looks selected). The panel
+     * is left on the main level again, so the caller can change the applied track.
+     */
+    private static String checkedLabels(MyPlayerSettingView settings,
+            androidx.recyclerview.widget.RecyclerView rows, int position) {
+        bind(rows, position);
+        androidx.recyclerview.widget.RecyclerView.ViewHolder main =
+                rows.findViewHolderForAdapterPosition(position);
+        assertNotNull("row " + position + " must be bound", main);
+        // The sub-menu swaps the adapter's click listener; remember the main-level one so the
+        // next row opens its own menu. The panel restores it from a posted lambda, which a
+        // paused Robolectric looper never reaches, so the test restores the same reference.
+        e5.g adapter = (e5.g) rows.getAdapter();
+        a5.c mainListener = adapter.b;
+        assertTrue("row " + position + " must open its menu",
+                main.itemView.findViewById(R.id.click_view).performClick());
+        try {
+            StringBuilder checked = new StringBuilder();
+            for (int i = 0; i < adapter.getItemCount(); i++) {
+                com.xx.blbl.model.common.PlayerSettingModel model =
+                        (com.xx.blbl.model.common.PlayerSettingModel) adapter.a.get(i);
+                if (model.getType() != 2) {
+                    continue; // section header, not a selectable entry
+                }
+                bind(rows, i);
+                androidx.recyclerview.widget.RecyclerView.ViewHolder option =
+                        rows.findViewHolderForAdapterPosition(i);
+                assertNotNull("option " + i + " must be bound", option);
+                if (option.itemView.findViewById(R.id.icon_check).getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                if (checked.length() > 0) {
+                    checked.append(',');
+                }
+                checked.append(((android.widget.TextView)
+                        option.itemView.findViewById(R.id.text_view_primary)).getText());
+            }
+            return checked.toString();
+        } finally {
+            settings.onBack(); // level 2 -> 1, main list rebound; no animation involved
+            ((e5.g) rows.getAdapter()).b = mainListener;
+        }
+    }
+
+    private static void bind(androidx.recyclerview.widget.RecyclerView rows, int position) {
+        rows.scrollToPosition(position);
+        rows.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+        rows.layout(0, 0, 600, 1080);
     }
 
     @Test

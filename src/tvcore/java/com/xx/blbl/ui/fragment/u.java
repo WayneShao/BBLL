@@ -20,6 +20,8 @@ import androidx.appcompat.widget.AppCompatTextView;
 import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.fragment.app.Fragment;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -37,7 +39,6 @@ import com.xx.blbl.model.player.PlayInfoModel;
 import com.xx.blbl.model.player.VideoCodecEnum;
 import com.xx.blbl.model.player.VideoSegmentModel;
 import com.xx.blbl.model.series.UgcEpisodeModel;
-import com.xx.blbl.model.series.UgcSectionModel;
 import com.xx.blbl.model.series.UgcSeriesModel;
 import com.xx.blbl.model.subtitle.SubtitleInfoModel;
 import com.xx.blbl.model.subtitle.SubtitleModel;
@@ -50,10 +51,18 @@ import com.xx.blbl.model.video.quality.VideoQuality;
 import com.xx.blbl.network.NetResultCallback;
 import com.xx.blbl.network.chat.WebSocketEcho;
 import com.xx.blbl.network.response.BaseResponse;
+import com.xx.blbl.playback.DashAudioSelector;
 import com.xx.blbl.playback.DashPlaybackFlow;
 import com.xx.blbl.playback.DashVideoSelector;
 import com.xx.blbl.playback.PlaybackHeaders;
+import com.xx.blbl.playback.PlaybackVideoState;
+import com.xx.blbl.playback.QualitySelection;
+import com.xx.blbl.playback.UgcEpisodes;
 import com.xx.blbl.playback.media3.BbllMediaSources;
+import com.xx.blbl.playback.reload.PlaybackReloadPolicy;
+import com.xx.blbl.playback.reload.PlaybackReloadSession;
+import com.xx.blbl.playback.reload.PlaybackReloadSnapshot;
+import com.xx.blbl.diagnostics.DiagnosticsSession;
 import com.xx.blbl.ui.MainActivity;
 import com.xx.blbl.ui.adapter.video.VideoTextFormat;
 import com.xx.blbl.ui.adapter.video.VideoThumbnail;
@@ -62,6 +71,8 @@ import com.xx.blbl.ui.dialog.UploaderVideosDialog;
 import com.xx.blbl.ui.view.exoplayer.DebugTextViewHelper;
 import com.xx.blbl.ui.view.exoplayer.MyPlayerView;
 import com.xx.blbl.ui.view.interaction.InteractionVideoHandleView;
+import com.xx.blbl.ui.view.seekpreview.SeekPreviewIdentity;
+import com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken;
 import java.io.Serializable;
 import java.lang.ref.WeakReference;
 import java.text.SimpleDateFormat;
@@ -105,6 +116,24 @@ public final class u extends Fragment {
     /* JADX INFO: renamed from: r0, reason: collision with root package name */
     public MyPlayerView r0;
 
+    /**
+     * Identity of the part the control view currently has bound. Only a
+     * successful install of a normal UGC part updates it; a request that fails
+     * or never installs must not move it.
+     */
+    private SeekPreviewIdentity seekPreviewBound;
+
+    /**
+     * Immutable snapshot of the part the newest play-info request was made for.
+     * {@code o5.e} rewrites its mutable {@code VideoModel} before asking, so the
+     * request boundary and the eventual install both read this snapshot.
+     *
+     * <p>The token is a fresh object per request. Callbacks carry the token of
+     * the request they belong to, so an older request that answers late can
+     * neither bind its part nor cancel the newer request's preview.</p>
+     */
+    private SeekPreviewRequestToken seekPreviewRequested;
+
     /* JADX INFO: renamed from: s0, reason: collision with root package name */
     public ExoPlayer s0;
 
@@ -141,17 +170,181 @@ public final class u extends Fragment {
     /* JADX INFO: renamed from: M0, reason: collision with root package name */
     public final Runnable M0 = this::updatePlaybackProgress;
 
+    public void markPlaybackReload(boolean completed) {
+        if (completed) DiagnosticsSession.markReloadEnd();
+        else DiagnosticsSession.markReloadStart();
+    }
+
+    /**
+     * Reloads the play url of the title that is already playing.
+     *
+     * <p>This is a manual refresh of one stream, not a new play: the fragment
+     * keeps its player, episode, danmaku cursor, subtitles and progress timer.
+     * The captured snapshot records the tracks the player is actually presenting
+     * rather than the user's configured request ({@code k0}/{@code b0}), so
+     * {@link #Y(PlayInfoModel)} can restore them when the refreshed stream still
+     * carries them and fall back to the normal ladder when it does not.
+     */
+    public final void reloadCurrentPlayback() {
+        o5.e controller = this.G0;
+        VideoModel videoModel = controller.b;
+        ExoPlayer player = this.s0;
+        if (videoModel == null || player == null || videoModel.getCid() <= 0L) {
+            return;
+        }
+        if (controller.V == 2) {
+            return; // live playback has no play-url to reload
+        }
+        // The snapshot must describe what is on screen, not what was requested:
+        // the resolved tier can be lower than k0/K and the codec can differ from
+        // b0. PlaybackVideoState is the record Y writes after each response; it
+        // may be null before the first source, in which case only position, speed
+        // and play intent are captured and the normal ladder chooses the track.
+        PlaybackVideoState.State video = controller.playbackVideo.current();
+        int kind = controller.V == 1 || videoModel.getEpid() != 0 || videoModel.getSid() != 0
+                ? PlaybackReloadSnapshot.KIND_PGC
+                : PlaybackReloadSnapshot.KIND_UGC;
+        // DURL playback is a concatenated multi-window list, so the position alone
+        // is not enough: keep the playing window too. DASH has one item (index 0).
+        int windowIndex = player.getCurrentMediaItemIndex();
+        long positionMs = Math.max(0L, player.getContentPosition());
+        // The window/offset pair is only valid for the layout that is playing. A
+        // reload may re-split the same title (durl 60s+10s -> one DASH window), so
+        // also record where that window starts in the whole title. It is computed
+        // from the timeline that is actually installed, never from the answer that
+        // is about to arrive.
+        long absolutePositionMs = PlaybackReloadPolicy.absolutePosition(
+                windowDurations(player.getCurrentTimeline()), windowIndex, positionMs);
+        PlaybackReloadSnapshot snapshot = new PlaybackReloadSnapshot(kind,
+                videoModel.getAid(), videoModel.getCid(), videoModel.getEpid(), videoModel.getSid(),
+                windowIndex, positionMs, absolutePositionMs,
+                video != null ? video.quality() : null,
+                video != null ? video.codec() : null,
+                controller.c0,
+                player.getPlaybackParameters().speed,
+                player.getPlayWhenReady(),
+                video != null && video.dash());
+        PlaybackReloadSession session = controller.reloadSlot.begin(snapshot);
+        if (session == null) {
+            return;
+        }
+        markPlaybackReload(false);
+        controller.reloadCurrent(session);
+    }
+
+    /**
+     * Puts the captured playback intent back onto the freshly installed source.
+     *
+     * <p>Called after {@code setMediaSource}/{@code prepare} and before the
+     * reload session is completed. DURL playback is a concatenated multi-window
+     * source, so a plain position seek would land in the first segment. The
+     * snapshot's whole-title position is mapped onto the layout this answer
+     * installed, which also survives a different segmentation and a durl/DASH
+     * switch. A reload that was paused must not start playing even for one frame,
+     * so the flag is assigned instead of calling {@code play()} and then pausing
+     * again.
+     *
+     * @param installedDurationsMs duration per window of the source just installed,
+     *        or {@link PlaybackReloadPolicy#UNKNOWN_DURATION} for a single item
+     *        whose duration the player has not resolved yet
+     */
+    private void applyReloadedPlayback(PlaybackReloadSnapshot snapshot, long[] installedDurationsMs) {
+        ExoPlayer player = this.s0;
+        if (player == null) {
+            return;
+        }
+        PlaybackReloadPolicy.Position target = PlaybackReloadPolicy.position(
+                snapshot.absolutePositionMs(), installedDurationsMs);
+        if (target != null) {
+            player.seekTo(target.window(), target.positionMs());
+        } else {
+            // The captured timeline did not reveal where the playing window starts.
+            // Keep the raw window/offset, clamped to the items actually installed.
+            int window = Math.min(PlaybackReloadPolicy.resumeWindow(snapshot),
+                    Math.max(0, player.getMediaItemCount() - 1));
+            player.seekTo(window, PlaybackReloadPolicy.resumePosition(snapshot));
+        }
+        float pitch = player.getPlaybackParameters().pitch;
+        player.setPlaybackParameters(new PlaybackParameters(
+                PlaybackReloadPolicy.speed(snapshot), pitch));
+        if (PlaybackReloadPolicy.playWhenReady(snapshot)) {
+            player.play();
+        } else {
+            player.setPlayWhenReady(false);
+        }
+    }
+
+    /**
+     * Durations (ms) of every window in {@code timeline}, in order.
+     *
+     * <p>{@code ExoPlayer} returns {@code C.TIME_UNSET} for a window it has not
+     * resolved. It is converted to {@link PlaybackReloadPolicy#UNKNOWN_DURATION}
+     * so the position mapper does not treat it as a real (negative) duration.
+     */
+    private static long[] windowDurations(Timeline timeline) {
+        if (timeline == null || timeline.isEmpty()) {
+            return new long[0];
+        }
+        long[] durations = new long[timeline.getWindowCount()];
+        Timeline.Window window = new Timeline.Window();
+        for (int i = 0; i < durations.length; i++) {
+            long duration = timeline.getWindow(i, window).getDurationMs();
+            durations[i] = duration >= 0L ? duration : PlaybackReloadPolicy.UNKNOWN_DURATION;
+        }
+        return durations;
+    }
+
+    /**
+     * The window layout the source just installed has, for position mapping.
+     *
+     * <p>The durl branch clips every segment to its declared length, so those
+     * lengths are the new window durations. A DASH source is one window whose
+     * duration may still be unresolved right after {@code prepare}; the mapper
+     * keeps the whole-title offset in that window instead of folding it back into
+     * a segment.
+     */
+    private static long[] installedLayout(DashPlaybackFlow.Source source, List<?> segments) {
+        if (source == DashPlaybackFlow.Source.SEGMENTS && segments != null) {
+            long[] durations = new long[segments.size()];
+            for (int i = 0; i < durations.length; i++) {
+                Object item = segments.get(i);
+                durations[i] = item instanceof VideoSegmentModel
+                        ? ((VideoSegmentModel) item).getLength()
+                        : PlaybackReloadPolicy.UNKNOWN_DURATION;
+            }
+            return durations;
+        }
+        return new long[] {PlaybackReloadPolicy.UNKNOWN_DURATION};
+    }
+
+    private void detachPlaybackDiagnostics(ExoPlayer player) {
+        if (I0 != null) {
+            I0.stop();
+            I0 = null;
+        }
+        DiagnosticsSession.detach(player);
+    }
+
     public static final void S(u uVar, int i4) {
         o5.e eVar = uVar.G0;
         if (eVar.w == null || eVar.I.isEmpty() || i4 < 0 || i4 >= eVar.I.size()) {
             return;
         }
         Object obj = eVar.I.get(i4);
+        // A manual track choice wins over a reload that is still in flight: the
+        // pending answer was captured with the previous track and would restore it.
+        eVar.reloadSlot.cancel();
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(obj, "get(...)");
+        String videoUrl = eVar.i();
+        if (videoUrl.isEmpty()) {
+            // No playable DASH video track: keep the current source rather than installing an
+            // empty one that would stall playback.
+            return;
+        }
         eVar.c0 = (AudioQuality) obj;
         ExoPlayer f7 = uVar.s0;
         long jH = f7 != null ? f7.getCurrentPosition() : 0L;
-        MediaSource abstractC0942aB = BbllMediaSources.source(uVar.X(), eVar.i());
+        MediaSource abstractC0942aB = BbllMediaSources.source(uVar.X(), videoUrl);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
         String strE = eVar.e();
         if (strE != null) {
@@ -183,7 +376,9 @@ public final class u extends Fragment {
             return;
         }
         o5.e eVar = uVar.G0;
-        if (i4 >= eVar.H.size() || eVar.v == null) {
+        // accept_quality is requestable even for DURL: switching quality re-fetches the stream
+        // through g(), so a missing DASH video list must not block the request.
+        if (i4 >= eVar.H.size()) {
             return;
         }
         eVar.z = i4;
@@ -212,12 +407,27 @@ public final class u extends Fragment {
             }
             Object obj = eVar.J.get(i4);
             kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(obj, "get(...)");
+            // Same as the audio menu: a manual codec switch supersedes a pending reload.
+            eVar.reloadSlot.cancel();
             eVar.b0 = (VideoCodecEnum) obj;
             if (eVar.v != null) {
+                String videoUrl = eVar.i();
+                if (videoUrl.isEmpty()) {
+                    // No playable DASH video track for this codec: keep the current source.
+                    return;
+                }
+                // The track about to be installed can fall back to another codec at this tier,
+                // so the row follows the actual one (or unknown), not the clicked preference.
+                PlaybackVideoState.State installedState = eVar.playbackVideo.current();
+                VideoCodecEnum installedCodec = installedState != null ? installedState.codec() : null;
+                MyPlayerView codecRowView = uVar.r0;
+                if (codecRowView != null) {
+                    codecRowView.selectVideoCodec(installedCodec);
+                }
                 ExoPlayer f7 = uVar.s0;
                 kotlin.jvm.internal.Intrinsics.checkNotNull(f7);
                 long jH = f7.getCurrentPosition();
-                MediaSource abstractC0942aB = BbllMediaSources.source(uVar.X(), eVar.i());
+                MediaSource abstractC0942aB = BbllMediaSources.source(uVar.X(), videoUrl);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 String strE = eVar.e();
                 if (strE == null) {
@@ -277,40 +487,23 @@ public final class u extends Fragment {
                     f7.pause();
                 }
                 Context contextJ = uVar.getContext();
-                if (contextJ == null || ugcSeriesModel.getSections() == null) {
+                if (contextJ == null) {
                     return;
                 }
-                List<UgcSectionModel> sections = ugcSeriesModel.getSections();
-                kotlin.jvm.internal.Intrinsics.checkNotNull(sections);
-                if (sections.isEmpty()) {
+                List<UgcEpisodeModel> episodes = UgcEpisodes.flatten(ugcSeriesModel);
+                if (episodes.isEmpty()) {
                     return;
                 }
-                List<UgcSectionModel> sections2 = ugcSeriesModel.getSections();
-                kotlin.jvm.internal.Intrinsics.checkNotNull(sections2);
-                if (sections2.get(0).getEpisodes() != null) {
-                    List<UgcSectionModel> sections3 = ugcSeriesModel.getSections();
-                    kotlin.jvm.internal.Intrinsics.checkNotNull(sections3);
-                    List<UgcEpisodeModel> episodes = sections3.get(0).getEpisodes();
-                    kotlin.jvm.internal.Intrinsics.checkNotNull(episodes);
-                    if (episodes.isEmpty()) {
-                        return;
-                    }
-                    List<UgcSectionModel> sections4 = ugcSeriesModel.getSections();
-                    kotlin.jvm.internal.Intrinsics.checkNotNull(sections4);
-                    List<UgcEpisodeModel> episodes2 = sections4.get(0).getEpisodes();
-                    kotlin.jvm.internal.Intrinsics.checkNotNull(episodes2);
-                    if (!(contextJ instanceof MainActivity) || ((MainActivity) contextJ).isFinishing()) {
-                        return;
-                    }
-                    String seriesTitle = ugcSeriesModel.getTitle();
-                    kotlin.jvm.internal.Intrinsics.checkNotNullParameter(seriesTitle, "title");
-                    EpisodeChooserDialog.show(contextJ,
-                            EpisodeChooserDialog.MODE_UGC,
-                            episodes2, seriesTitle, eVar.b,
-                            new p(uVar, episodes2, 1),
-                            new n(uVar, 4));
+                if (!(contextJ instanceof MainActivity) || ((MainActivity) contextJ).isFinishing()) {
                     return;
                 }
+                String seriesTitle = ugcSeriesModel.getTitle();
+                kotlin.jvm.internal.Intrinsics.checkNotNullParameter(seriesTitle, "title");
+                EpisodeChooserDialog.show(contextJ,
+                        EpisodeChooserDialog.MODE_UGC,
+                        episodes, seriesTitle, eVar.b,
+                        new p(uVar, episodes, 1),
+                        new n(uVar, 4));
                 return;
             }
             List list = eVar.e;
@@ -362,6 +555,8 @@ public final class u extends Fragment {
                                 if (current != null) {
                                     current.setCid(((VideoPvModel) list2.get(position)).getCid());
                                 }
+                                // g() snapshots the new part at the request boundary
+                                // and only then drops the previous part's preview.
                                 uVar.G0.g();
                                 uVar.p0();
                             }
@@ -393,6 +588,8 @@ public final class u extends Fragment {
                         selected.setOwner(uVar.G0.b.getOwner());
                     }
                     uVar.G0.b = selected;
+                    // k() compares the new uploader video with the bound identity at
+                    // the request boundary; the previous sprites are dropped there.
                     uVar.G0.k();
                 },
                 new n(uVar, 1));
@@ -409,9 +606,21 @@ public final class u extends Fragment {
             MyPlayerView myPlayerView = this.r0;
             if (myPlayerView != null) {
                 myPlayerView.onPause();
+                // The control view may stay attached while the player is gone:
+                // hide the bubble and invalidate any preview answer in flight.
+                myPlayerView.suspendSeekPreview();
             }
+            // No request is current while the page is paused: an answer that
+            // lands now must not bind, while the already installed part stays
+            // bound for the next resume.
+            // A request that is still open survives this stop as a stage marker:
+            // the token below is dropped, so the foreground has to know it must
+            // ask again for the selected part.
+            this.G0.markOrdinaryRequestInterrupted();
+            this.seekPreviewRequested = null;
             ExoPlayer f8 = this.s0;
             if (f8 != null) {
+                detachPlaybackDiagnostics(f8);
                 f8.release();
             }
             this.s0 = null;
@@ -426,9 +635,16 @@ public final class u extends Fragment {
             if (eVar.y != null) {
                 Z();
             }
-            PlayInfoModel playInfoModel = eVar.x0;
-            if (playInfoModel != null) {
-                Y(playInfoModel);
+            // A stop may have interrupted a request for the part selected now:
+            // reissue it once instead of installing the previous part's answer.
+            // Only an installed answer for this same part may be resumed; a failed
+            // request for a different part must not play that part instead.
+            boolean reissued = eVar.resumeInterruptedOrdinaryRequest();
+            if (!reissued && eVar.canRestoreInstalledPlayback()) {
+                PlayInfoModel playInfoModel = eVar.x0;
+                if (playInfoModel != null) {
+                    Y(playInfoModel);
+                }
             }
             MyPlayerView myPlayerView = this.r0;
             if (myPlayerView != null) {
@@ -445,9 +661,16 @@ public final class u extends Fragment {
             if (eVar.y != null) {
                 Z();
             }
-            PlayInfoModel playInfoModel = eVar.x0;
-            if (playInfoModel != null) {
-                Y(playInfoModel);
+            // A stop may have interrupted a request for the part selected now:
+            // reissue it once instead of installing the previous part's answer.
+            // Only an installed answer for this same part may be resumed; a failed
+            // request for a different part must not play that part instead.
+            boolean reissued = eVar.resumeInterruptedOrdinaryRequest();
+            if (!reissued && eVar.canRestoreInstalledPlayback()) {
+                PlayInfoModel playInfoModel = eVar.x0;
+                if (playInfoModel != null) {
+                    Y(playInfoModel);
+                }
             }
             MyPlayerView myPlayerView = this.r0;
             if (myPlayerView != null) {
@@ -459,6 +682,9 @@ public final class u extends Fragment {
     @Override // androidx.fragment.app.Fragment
     public final void onStop() {
         super.onStop();
+        // The player is released below; a reload answer that arrives while the page
+        // is stopped must not recreate a player and start playback in the background.
+        this.G0.reloadSlot.cancel();
         if (Build.VERSION.SDK_INT > 23) {
             ExoPlayer f7 = this.s0;
             if (f7 != null) {
@@ -467,9 +693,19 @@ public final class u extends Fragment {
             MyPlayerView myPlayerView = this.r0;
             if (myPlayerView != null) {
                 myPlayerView.onPause();
+                // A late preview answer must not repaint the bubble over a
+                // stopped parent; the bound part is kept for the next resume.
+                myPlayerView.suspendSeekPreview();
             }
+            // A stop ends this page's request generation: answers that land while
+            // it is stopped must not install a part for it.
+            // Remember an open request before its token is dropped, so the next
+            // start reissues exactly that stage once for the selected part.
+            this.G0.markOrdinaryRequestInterrupted();
+            this.seekPreviewRequested = null;
             ExoPlayer f8 = this.s0;
             if (f8 != null) {
+                detachPlaybackDiagnostics(f8);
                 f8.release();
             }
             this.s0 = null;
@@ -509,6 +745,7 @@ public final class u extends Fragment {
         this.C0 = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.view_debug);
         this.D0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_debug);
         this.E0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_subtitle);
+        if (E0 != null) com.xx.blbl.ui.view.subtitles.SubtitleAppearance.apply(E0);
         this.t0 = (TextClock) view.findViewById(com.xx.blbl.R.id.text_clock);
         this.u0 = (ProgressBar) view.findViewById(com.xx.blbl.R.id.bottom_progress_bar);
         AppCompatImageView appCompatImageView = (AppCompatImageView) view.findViewById(com.xx.blbl.R.id.button_close_related);
@@ -619,6 +856,40 @@ public final class u extends Fragment {
     /* JADX WARN: Code duplicated, block: B:377:? A[RETURN, SYNTHETIC] */
     /* JADX WARN: Instruction removed from duplicated block: B:103:0x01bf, please report this as an issue */
     public final void Y(PlayInfoModel info) {
+        // Restoring an already applied response (resume) has no request token:
+        // it re-binds the part that was installed, never a part still in flight.
+        Y(info, null, null);
+    }
+
+    /**
+     * Applies a normal (non-reload) response, tagged with the request it answers.
+     *
+     * <p>Named rather than overloaded on {@code Y(PlayInfoModel, ...)} so that an
+     * untyped {@code Y(info, null)} keeps meaning the reload entry point and stays
+     * unambiguous.</p>
+     */
+    public final boolean installOrdinaryPlayback(PlayInfoModel info,
+            SeekPreviewRequestToken seekPreviewRequest) {
+        return Y(info, null, seekPreviewRequest);
+    }
+
+    public final void Y(PlayInfoModel info, PlaybackReloadSession reloadSession) {
+        Y(info, reloadSession, null);
+    }
+
+    /**
+     * Applies one play-info response.
+     *
+     * @param reloadSession the manual reload this exact response was fetched for,
+     *        or {@code null} for a normal play/episode/quality load. Only this
+     *        explicit association can complete a pending reload: a normal answer
+     *        that arrives while a reload is open must not be mistaken for it.
+     * @param seekPreviewRequest the preview request this exact response was
+     *        fetched for, or {@code null} for a reload/resume rebuild. A response
+     *        whose token is no longer current cannot move the preview.
+     */
+    public final boolean Y(PlayInfoModel info, PlaybackReloadSession reloadSession,
+            SeekPreviewRequestToken seekPreviewRequest) {
         boolean z7;
         ArrayList arrayList;
         DashInfoModel dash;
@@ -627,28 +898,11 @@ public final class u extends Fragment {
         MyPlayerView myPlayerView;
         DashInfoModel dash4;
         List<DashMediaModel> video;
+        ArrayList<VideoQuality> videoMenu;
+        VideoQuality videoRequested;
+        int videoRequestCode;
         ArrayList arrayList2;
-        boolean z8;
-        boolean z9;
-        boolean z10;
-        boolean z11;
-        boolean z12;
         MyPlayerView myPlayerView2;
-        MyPlayerView myPlayerView3;
-        String codecs;
-        VideoCodecEnum videoCodecEnum;
-        String codecs2;
-        VideoCodecEnum videoCodecEnum2;
-        String codecs3;
-        VideoCodecEnum videoCodecEnum3;
-        String codecs4;
-        VideoCodecEnum videoCodecEnum4;
-        String codecs5;
-        VideoCodecEnum videoCodecEnum5;
-        String codecs6;
-        VideoCodecEnum videoCodecEnum6;
-        FlacInfoModel flac;
-        DolbyModel dolby;
         List<DashMediaModel> audio;
         boolean z13;
         DashMediaModel dashMediaModel;
@@ -664,6 +918,7 @@ public final class u extends Fragment {
             if (this.s0 == null) {
                 ExoPlayer f12 = BbllMediaSources.createPlayer(AppController.a.a(), X());
                 this.s0 = f12;
+                DiagnosticsSession.attach(f12);
                 MyPlayerView myPlayerView11 = this.r0;
                 if (myPlayerView11 != null) {
                     myPlayerView11.setPlayer(f12);
@@ -674,6 +929,18 @@ public final class u extends Fragment {
                 f11.addListener(oVar);
             }
             o5.e eVar = this.G0;
+            PlaybackReloadSnapshot reload = null;
+            if (reloadSession != null) {
+                VideoModel reloadModel = eVar.b;
+                if (eVar.reloadSlot.isCurrent(reloadSession) && reloadModel != null
+                        && reloadSession.snapshot().matches(reloadModel.getAid(),
+                                reloadModel.getCid(), reloadModel.getEpid())) {
+                    reload = reloadSession.snapshot();
+                } else {
+                    eVar.reloadSlot.fail(reloadSession);
+                    reloadSession = null;
+                }
+            }
             VideoModel videoModel2 = eVar.b;
             if ((videoModel2 != null ? videoModel2.getOwner() : null) == null) {
                 z7 = false;
@@ -689,263 +956,124 @@ public final class u extends Fragment {
                 myPlayerView9.setShowHideOwnerInfo(z7);
             }
             ArrayList<Integer> accept_quality = info.getAccept_quality();
-            if (accept_quality == null) {
-                arrayList = new ArrayList();
-                dash = info.getDash();
-                if (dash != null && (audio = dash.getAudio()) != null) {
-                    z13 = false;
-                    for (DashMediaModel dashMediaModel2 : audio) {
-                        for (AudioQuality audioQuality : AudioQuality.values()) {
-                            if (audioQuality.getCode() == dashMediaModel2.getId()) {
-                                arrayList.add(audioQuality);
-                            }
-                            if (audioQuality.getCode() == eVar.L.getCode() && !z13) {
-                                eVar.c0 = audioQuality;
-                                z13 = true;
-                            }
+            // Rebuild the audio and codec menus from this response only, for every accept_quality
+            // shape: an empty list or a DURL response must replace the previous episode's entries
+            // instead of leaving tracks on screen that this stream does not carry.
+            arrayList = new ArrayList();
+            dash = info.getDash();
+            audio = dash != null ? dash.getAudio() : null;
+            if (audio != null) {
+                z13 = false;
+                for (DashMediaModel audioTrack : audio) {
+                    // A null entry or a track without a base/backup URL is not a
+                    // selectable audio quality: offering it would later install an
+                    // empty source (or crash in the selector).
+                    if (QualitySelection.firstPlayableUrl(audioTrack) == null) {
+                        continue;
+                    }
+                    for (AudioQuality audioQuality : AudioQuality.values()) {
+                        if (audioQuality.getCode() == audioTrack.getId()) {
+                            arrayList.add(audioQuality);
+                        }
+                        if (audioQuality.getCode() == eVar.L.getCode() && !z13) {
+                            eVar.c0 = audioQuality;
+                            z13 = true;
                         }
                     }
                 }
-                dash2 = info.getDash();
-                if (dash2 != null && (dolby = dash2.getDolby()) != null && dolby.getAudio() != null) {
-                    arrayList.add(AudioQuality.DolbyAtoms);
-                }
-                dash3 = info.getDash();
-                if (dash3 != null && (flac = dash3.getFlac()) != null && flac.getAudio() != null) {
-                    arrayList.add(AudioQuality.Lossless);
-                }
-                eVar.I = arrayList;
-                myPlayerView = this.r0;
-                if (myPlayerView != null) {
-                    myPlayerView.setAudiosSelect(arrayList);
-                }
-                dash4 = info.getDash();
-                if (dash4 != null && (video = dash4.getVideo()) != null) {
-                    arrayList2 = new ArrayList();
-                    z8 = false;
-                    z9 = false;
-                    z10 = false;
-                    z11 = false;
-                    z12 = false;
-                    boolean z14 = false;
-                    for (DashMediaModel dashMediaModel3 : video) {
-                        codecs = dashMediaModel3.getCodecs();
-                        videoCodecEnum = VideoCodecEnum.AVC;
-                        if (kotlin.text.StringsKt.equals(codecs, videoCodecEnum.getValue(), false) && !z8) {
-                            arrayList2.add(videoCodecEnum);
-                            z8 = true;
-                        }
-                        codecs2 = dashMediaModel3.getCodecs();
-                        videoCodecEnum2 = VideoCodecEnum.HEVC;
-                        if (kotlin.text.StringsKt.equals(codecs2, videoCodecEnum2.getValue(), false) && !z9) {
-                            arrayList2.add(videoCodecEnum2);
-                            z9 = true;
-                        }
-                        codecs3 = dashMediaModel3.getCodecs();
-                        videoCodecEnum3 = VideoCodecEnum.HVC1;
-                        if (kotlin.text.StringsKt.equals(codecs3, videoCodecEnum3.getValue(), false) && !z10) {
-                            arrayList2.add(videoCodecEnum3);
-                            z10 = true;
-                        }
-                        codecs4 = dashMediaModel3.getCodecs();
-                        videoCodecEnum4 = VideoCodecEnum.AV1;
-                        if (kotlin.text.StringsKt.equals(codecs4, videoCodecEnum4.getValue(), false) && !z11) {
-                            arrayList2.add(videoCodecEnum4);
-                            z11 = true;
-                        }
-                        codecs5 = dashMediaModel3.getCodecs();
-                        videoCodecEnum5 = VideoCodecEnum.HEVCDolbyVision;
-                        if (kotlin.text.StringsKt.equals(codecs5, videoCodecEnum5.getValue(), false) && !z12) {
-                            arrayList2.add(videoCodecEnum5);
-                            z12 = true;
-                        }
-                        codecs6 = dashMediaModel3.getCodecs();
-                        videoCodecEnum6 = VideoCodecEnum.VP9;
-                        if (kotlin.text.StringsKt.equals(codecs6, videoCodecEnum6.getValue(), false) && !z14) {
-                            arrayList2.add(videoCodecEnum6);
-                            z14 = true;
-                        }
-                    }
-                    myPlayerView2 = this.r0;
-                    if (myPlayerView2 != null) {
-                        myPlayerView2.setVideoCodec(arrayList2);
-                    }
-                    myPlayerView3 = this.r0;
-                    if (myPlayerView3 != null) {
-                        myPlayerView3.selectVideoCodec(eVar.b0);
-                    }
-                    eVar.J = arrayList2;
-                }
-            } else if (!accept_quality.isEmpty()) {
-                ArrayList arrayList3 = new ArrayList();
-                for (Integer num : accept_quality) {
-                    for (VideoQuality videoQuality : VideoQuality.values()) {
-                        int code = videoQuality.getCode();
-                        if (num != null && code == num.intValue() && videoQuality.getCode() > -1) {
-                            arrayList3.add(videoQuality);
-                        }
-                    }
-                }
-                if (!arrayList3.isEmpty()) {
-                    int size = eVar.H.size();
-                    int size2 = arrayList3.size();
-                    ArrayList arrayList4 = eVar.H;
-                    if (size < size2) {
-                        arrayList4.clear();
-                        arrayList4.addAll(arrayList3);
-                    }
+            }
+            dash2 = info.getDash();
+            if (dash2 != null && dash2.getDolby() != null
+                    && DashAudioSelector.hasPlayableTrack(dash2.getDolby().getAudio())) {
+                arrayList.add(AudioQuality.DolbyAtoms);
+            }
+            dash3 = info.getDash();
+            if (dash3 != null && dash3.getFlac() != null
+                    && QualitySelection.firstPlayableUrl(dash3.getFlac().getAudio()) != null) {
+                arrayList.add(AudioQuality.Lossless);
+            }
+            eVar.I = arrayList;
+            myPlayerView = this.r0;
+            if (myPlayerView != null) {
+                myPlayerView.setAudiosSelect(arrayList);
+            }
+            dash4 = info.getDash();
+            video = dash4 != null ? dash4.getVideo() : null;
+            arrayList2 = video != null ? QualitySelection.availableCodecs(video)
+                    : new ArrayList<VideoCodecEnum>();
+            eVar.J = arrayList2;
+            myPlayerView2 = this.r0;
+            if (myPlayerView2 != null) {
+                myPlayerView2.setVideoCodec(arrayList2);
+            }
+            // Rebuild the quality menu from this response only. accept_quality is what the server
+            // allows requesting, so it stays visible even when this response carried only a
+            // lower DASH track; without any tier information the menu is cleared so the previous
+            // episode's options cannot linger.
+            videoMenu = QualitySelection.menu(accept_quality, video);
+            eVar.H.clear();
+            eVar.H.addAll(videoMenu);
+            // The selector below must target the tier this response was fetched for, not the
+            // closest entry the accept menu happens to offer. The two can differ: a response
+            // fetched for 1080P can carry the 1080P DASH track while accept_quality only lists
+            // 720P, and rewriting the request to the menu tier would install the lower track
+            // that is also present. A normal response was requested with k0; a manual reload
+            // asks for the tier recorded in its snapshot, falling back to k0 only when the
+            // snapshot has none.
+            VideoQuality requestQuality = reload != null
+                    ? PlaybackReloadPolicy.requestQuality(reload, eVar.k0)
+                    : eVar.k0;
+            if (requestQuality == null) {
+                requestQuality = eVar.K;
+            }
+            if (requestQuality != null) {
+                eVar.K = requestQuality;
+            }
+            if (!videoMenu.isEmpty()) {
+                // Menu position only: the nearest offered tier to the request, never a new
+                // request. Keeping the two apart is what lets the request stay 1080P while the
+                // menu still offers (and highlights) 720P.
+                videoRequestCode = requestQuality != null ? requestQuality.getCode() : -1;
+                videoRequested = QualitySelection.select(videoMenu, videoRequestCode);
+                eVar.z = videoRequested != null ? videoMenu.indexOf(videoRequested) : 0;
+                if (eVar.z < 0) {
                     eVar.z = 0;
-                    Iterator it3 = arrayList4.iterator();
-                    while (true) {
-                        if (it3.hasNext()) {
-                            Object next = it3.next();
-                            if (((VideoQuality) next).getCode() == 32) {
-                                eVar.K = (VideoQuality) next;
-                                break;
-                            }
-                        } else {
-                            Iterator it4 = arrayList4.iterator();
-                            while (true) {
-                                if (!it4.hasNext()) {
-                                    VideoQuality videoQuality2 = (VideoQuality) arrayList4.get(0);
-                                    int code2 = videoQuality2.getCode();
-                                    for (Object obj : arrayList4) {
-                                        int code3 = ((VideoQuality) obj).getCode();
-                                        if (code3 < code2) {
-                                            videoQuality2 = (VideoQuality) obj;
-                                            code2 = code3;
-                                        }
-                                    }
-                                    eVar.K = videoQuality2;
-                                    break;
-                                }
-                                Object next2 = it4.next();
-                                if (((VideoQuality) next2).getCode() == 64) {
-                                    eVar.K = (VideoQuality) next2;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    Iterator it5 = arrayList4.iterator();
-                    int i8 = 0;
-                    while (it5.hasNext()) {
-                        int i9 = i8 + 1;
-                        if (((VideoQuality) it5.next()).getCode() == eVar.K.getCode()) {
-                            eVar.z = i8;
-                        }
-                        i8 = i9;
-                    }
-                    Object obj2 = arrayList4.get(eVar.z);
-                    kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(obj2, "get(...)");
-                    eVar.K = (VideoQuality) obj2;
-                    MyPlayerView myPlayerView12 = this.r0;
-                    if (myPlayerView12 != null) {
-                        myPlayerView12.setQualities(arrayList4);
-                    }
-                    arrayList = new ArrayList();
-                    dash = info.getDash();
-                    if (dash != null && dash.getAudio() != null) {
-                        z13 = false;
-                        for (DashMediaModel dashMediaModel8 : dash.getAudio()) {
-                            for (AudioQuality audioQuality3 : AudioQuality.values()) {
-                                if (audioQuality3.getCode() == dashMediaModel8.getId()) {
-                                    arrayList.add(audioQuality3);
-                                }
-                                if (audioQuality3.getCode() == eVar.L.getCode() && !z13) {
-                                    eVar.c0 = audioQuality3;
-                                    z13 = true;
-                                }
-                            }
-                        }
-                    }
-                    dash2 = info.getDash();
-                    if (dash2 != null && dash2.getDolby() != null && dash2.getDolby().getAudio() != null) {
-                        arrayList.add(AudioQuality.DolbyAtoms);
-                    }
-                    dash3 = info.getDash();
-                    if (dash3 != null && dash3.getFlac() != null && dash3.getFlac().getAudio() != null) {
-                        arrayList.add(AudioQuality.Lossless);
-                    }
-                    eVar.I = arrayList;
-                    myPlayerView = this.r0;
-                    if (myPlayerView != null) {
-                        myPlayerView.setAudiosSelect(arrayList);
-                    }
-                    dash4 = info.getDash();
-                    if (dash4 != null && dash4.getVideo() != null) {
-                        arrayList2 = new ArrayList();
-                        z8 = false;
-                        z9 = false;
-                        z10 = false;
-                        z11 = false;
-                        z12 = false;
-                        boolean z15 = false;
-                        for (DashMediaModel dashMediaModel9 : dash4.getVideo()) {
-                            codecs = dashMediaModel9.getCodecs();
-                            videoCodecEnum = VideoCodecEnum.AVC;
-                            if (kotlin.text.StringsKt.equals(codecs, videoCodecEnum.getValue(), false) && !z8) {
-                                arrayList2.add(videoCodecEnum);
-                                z8 = true;
-                            }
-                            codecs2 = dashMediaModel9.getCodecs();
-                            videoCodecEnum2 = VideoCodecEnum.HEVC;
-                            if (kotlin.text.StringsKt.equals(codecs2, videoCodecEnum2.getValue(), false) && !z9) {
-                                arrayList2.add(videoCodecEnum2);
-                                z9 = true;
-                            }
-                            codecs3 = dashMediaModel9.getCodecs();
-                            videoCodecEnum3 = VideoCodecEnum.HVC1;
-                            if (kotlin.text.StringsKt.equals(codecs3, videoCodecEnum3.getValue(), false) && !z10) {
-                                arrayList2.add(videoCodecEnum3);
-                                z10 = true;
-                            }
-                            codecs4 = dashMediaModel9.getCodecs();
-                            videoCodecEnum4 = VideoCodecEnum.AV1;
-                            if (kotlin.text.StringsKt.equals(codecs4, videoCodecEnum4.getValue(), false) && !z11) {
-                                arrayList2.add(videoCodecEnum4);
-                                z11 = true;
-                            }
-                            codecs5 = dashMediaModel9.getCodecs();
-                            videoCodecEnum5 = VideoCodecEnum.HEVCDolbyVision;
-                            if (kotlin.text.StringsKt.equals(codecs5, videoCodecEnum5.getValue(), false) && !z12) {
-                                arrayList2.add(videoCodecEnum5);
-                                z12 = true;
-                            }
-                            codecs6 = dashMediaModel9.getCodecs();
-                            videoCodecEnum6 = VideoCodecEnum.VP9;
-                            if (kotlin.text.StringsKt.equals(codecs6, videoCodecEnum6.getValue(), false) && !z15) {
-                                arrayList2.add(videoCodecEnum6);
-                                z15 = true;
-                            }
-                        }
-                        myPlayerView2 = this.r0;
-                        if (myPlayerView2 != null) {
-                            myPlayerView2.setVideoCodec(arrayList2);
-                        }
-                        myPlayerView3 = this.r0;
-                        if (myPlayerView3 != null) {
-                            myPlayerView3.selectVideoCodec(eVar.b0);
-                        }
-                        eVar.J = arrayList2;
-                    }
+                }
+            } else {
+                eVar.z = 0;
+            }
+            myPlayerView = this.r0;
+            if (myPlayerView != null) {
+                myPlayerView.setQualities(videoMenu);
+            }
+            if (reload != null) {
+                VideoCodecEnum keepCodec = PlaybackReloadPolicy.codec(eVar.J, reload);
+                if (keepCodec != null) {
+                    eVar.b0 = keepCodec;
+                }
+                AudioQuality keepAudio = PlaybackReloadPolicy.audio(eVar.I, reload);
+                if (keepAudio != null) {
+                    eVar.c0 = keepAudio;
+                    eVar.L = keepAudio;
                 }
             }
             List list = eVar.v;
-            if (list == null || list.isEmpty()) {
-                dashMediaModel = null;
-            } else {
-                DashVideoSelector.Selection selection = DashVideoSelector.select(list, eVar.K == VideoQuality.Dolby, eVar.b0, eVar.M);
-                if (selection.codec != null) {
-                    eVar.b0 = selection.codec;
-                }
-                dashMediaModel = selection.media;
+            int targetQn = eVar.K != null ? eVar.K.getCode() : -1;
+            DashVideoSelector.Selection selection = DashVideoSelector.select(list, targetQn,
+                    eVar.b0, eVar.M);
+            if (selection.codec != null) {
+                eVar.b0 = selection.codec;
             }
+            VideoCodecEnum actualVideoCodec = selection.actualCodec;
+            dashMediaModel = selection.media;
+            String selectedVideoUrl = selection.url;
             String str = "";
             String strE = null;
             MediaSource abstractC0942aB = null;
             if (dashMediaModel != null) {
-                str = dashMediaModel.playableURLs().get(0);
+                str = selectedVideoUrl != null
+                        ? selectedVideoUrl
+                        : QualitySelection.firstPlayableUrl(dashMediaModel);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(str, "get(...)");
                 abstractC0942aB = BbllMediaSources.source(X(), str);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
@@ -995,7 +1123,22 @@ public final class u extends Fragment {
                     myPlayerView13.setShowMultiWindowTimeBar(true);
                 }
             }
-            if (plan.resume) {
+            // The tier shown must describe the installed source, not the request: a DURL answer can
+            // serve a lower tier than the one asked for (or than a stale menu item offered), and a
+            // response without a usable tier names none. Reporting the request would claim a tier
+            // that is not on screen, so nothing is shown until the response names one.
+            boolean installed = plan.source != DashPlaybackFlow.Source.NONE && this.s0 != null;
+            VideoQuality servedQuality = QualitySelection.qualityFor(info.getQuality());
+            VideoQuality installedQuality = installed ? QualitySelection.displayedQuality(
+                    plan.source, selection.quality, servedQuality) : null;
+            if (installed) {
+                eVar.playbackVideo.record(selection, servedQuality,
+                        plan.source != DashPlaybackFlow.Source.SEGMENTS);
+            }
+            // A manual reload must not seek the old saved position first: its own
+            // window+position is applied after the new source is installed, and d0
+            // is left for the normal resume path instead of being rewritten here.
+            if (reload == null && plan.resume) {
                 ExoPlayer resumePlayer = this.s0;
                 if (resumePlayer != null) {
                     resumePlayer.seekTo(eVar.d0);
@@ -1003,12 +1146,24 @@ public final class u extends Fragment {
                 eVar.d0 = 1L;
             }
             if (plan.earlyReturn) {
-                return;
+                if (reload != null) {
+                    eVar.reloadSlot.fail(reloadSession);
+                }
+                return false;
             }
             if (plan.source != DashPlaybackFlow.Source.NONE) {
                 ExoPlayer startedPlayer = this.s0;
                 if (startedPlayer != null) {
-                    startedPlayer.play();
+                    if (reload != null) {
+                        // Seek, speed and play/pause are restored in one step: calling
+                        // play() first would briefly play a title the user left paused.
+                        // The layout is the one this answer installs, so a different
+                        // segmentation (or durl <-> DASH) still reaches the same title
+                        // position.
+                        applyReloadedPlayback(reload, installedLayout(plan.source, eVar.p));
+                    } else {
+                        startedPlayer.play();
+                    }
                 }
             }
             MyPlayerView myPlayerView4 = this.r0;
@@ -1023,29 +1178,45 @@ public final class u extends Fragment {
             if (myPlayerView6 != null) {
                 myPlayerView6.setPlaySpeed(eVar.O);
             }
-            VideoQuality quality = eVar.K;
-            kotlin.jvm.internal.Intrinsics.checkNotNullParameter(quality, "quality");
-            MyPlayerView myPlayerView7 = this.r0;
-            if (isAdded() && myPlayerView7 != null) {
-                myPlayerView7.selectQuality(quality);
+            // The rows describe the installed source even when it names no tier or codec: null
+            // clears the previous episode's value (shown as unknown) instead of presenting the
+            // request or the codec preference as applied. A failed install keeps the old rows.
+            if (installed) {
+                MyPlayerView installedView = this.r0;
+                if (isAdded() && installedView != null) {
+                    installedView.selectQuality(installedQuality);
+                    installedView.selectVideoCodec(actualVideoCodec);
+                    // Preview thumbnails may only follow a part this response really
+                    // installed. The identity is the request-time snapshot: o5.e has
+                    // already rewritten the mutable VideoModel by the time an answer
+                    // arrives, and a failed or superseded answer must never bind it.
+                    bindSeekPreview(installedView, seekPreviewRequest);
+                }
             }
             d0(eVar.L);
-            VideoCodecEnum videoCodec = eVar.b0;
-            kotlin.jvm.internal.Intrinsics.checkNotNullParameter(videoCodec, "videoCodec");
-            MyPlayerView myPlayerView8 = this.r0;
-            if (isAdded() && myPlayerView8 != null) {
-                myPlayerView8.selectVideoCodec(videoCodec);
+            if (reload != null) {
+                if (plan.source != DashPlaybackFlow.Source.NONE) {
+                    if (eVar.reloadSlot.complete(reloadSession)) {
+                        markPlaybackReload(true);
+                    }
+                } else {
+                    eVar.reloadSlot.fail(reloadSession);
+                }
+            } else {
+                // A fresh play starts the danmaku cursor and progress timer again; a
+                // same-episode reload keeps both so it neither refetches segment one
+                // at the current position nor drops the already loaded subtitles.
+                eVar.U = 1;
+                eVar.y0 = false;
+                VideoModel videoModel = eVar.b;
+                if (videoModel != null) {
+                    eVar.f().getVideoCommentWbi(videoModel.getCid(), videoModel.getAid(), eVar.U, new o5.d(eVar, videoModel));
+                }
+                Handler handler = this.L0;
+                Runnable cVar = this.M0;
+                handler.removeCallbacks(cVar);
+                handler.postDelayed(cVar, 100L);
             }
-            eVar.U = 1;
-            eVar.y0 = false;
-            VideoModel videoModel = eVar.b;
-            if (videoModel != null) {
-                eVar.f().getVideoCommentWbi(videoModel.getCid(), videoModel.getAid(), eVar.U, new o5.d(eVar, videoModel));
-            }
-            Handler handler = this.L0;
-            Runnable cVar = this.M0;
-            handler.removeCallbacks(cVar);
-            handler.postDelayed(cVar, 100L);
             if (eVar.n0) {
                 DebugTextViewHelper debugTextViewHelper = this.I0;
                 if (debugTextViewHelper != null) {
@@ -1064,7 +1235,9 @@ public final class u extends Fragment {
                 }
                 debugTextViewHelper2.start();
             }
+            return installed;
         }
+        return false;
     }
 
     public final void Z() {
@@ -1080,6 +1253,10 @@ public final class u extends Fragment {
         MyPlayerView myPlayerView9;
         MyPlayerView myPlayerView10;
         boolean z7 = false;
+        MyPlayerView livePreviewView = this.r0;
+        if (livePreviewView != null) {
+            livePreviewView.clearSeekPreview();
+        }
         if (isAdded()) {
             m0(false);
             if (isAdded() && (myPlayerView10 = this.r0) != null) {
@@ -1122,6 +1299,7 @@ public final class u extends Fragment {
                 Map<String, String> map = PlaybackHeaders.live(eVar.b);
                 ExoPlayer f7 = BbllMediaSources.createPlayer(AppController.a.a(), map);
                 this.s0 = f7;
+                DiagnosticsSession.attach(f7);
                 MyPlayerView myPlayerView11 = this.r0;
                 if (myPlayerView11 != null) {
                     myPlayerView11.setPlayer(f7);
@@ -1514,24 +1692,19 @@ public final class u extends Fragment {
         boolean z7;
         boolean z8;
         VideoModel videoModel;
-        List<UgcSectionModel> sections;
-        List<UgcEpisodeModel> episodes;
         o5.e eVar = this.G0;
         VideoModel videoModel2 = eVar.b;
         h0(String.valueOf(videoModel2 != null ? videoModel2.getTitle() : null));
         q0();
-        UgcSeriesModel ugcSeriesModel = eVar.d;
-        if (ugcSeriesModel == null || (sections = ugcSeriesModel.getSections()) == null || sections.isEmpty() || (episodes = sections.get(0).getEpisodes()) == null) {
-            z7 = true;
-        } else {
-            int size = episodes.size();
-            z7 = true;
-            for (int i4 = 0; i4 < size; i4++) {
-                VideoModel videoModel3 = eVar.b;
-                if (videoModel3 != null && episodes.get(i4).getCid() == videoModel3.getCid()) {
-                    eVar.X = i4;
-                    z7 = false;
-                }
+        // Every non-empty section is part of the season, so the UGC index is
+        // resolved against the flattened list, by the playing CID first.
+        List<UgcEpisodeModel> episodes = UgcEpisodes.flatten(eVar.d);
+        z7 = true;
+        if (!episodes.isEmpty()) {
+            int current = UgcEpisodes.currentIndex(episodes, -1, eVar.b);
+            if (current >= 0) {
+                eVar.X = current;
+                z7 = false;
             }
         }
         List list = eVar.c;
@@ -1566,6 +1739,117 @@ public final class u extends Fragment {
             videoModel.setCid(((VideoPvModel) list.get(0)).getCid());
         }
     }
+
+    /**
+     * Called at the play-info request boundary ({@code o5.e.g()/k()}) with an
+     * immutable snapshot of the part being requested.
+     *
+     * <p>Switching part or video hides the old frame and aborts its download
+     * synchronously, before the request leaves. The same part (quality switch,
+     * pause/resume) keeps both. PGC and live playback pass {@code normalUgc ==
+     * false} (or an unusable identity) and disable previews instead of showing
+     * the previous video's frames.</p>
+     */
+    /**
+     * Called at the play-info request boundary ({@code o5.e.g()/k()}) with an
+     * immutable snapshot of the part being requested.
+     *
+     * <p>Switching part or video hides the old frame and aborts its download
+     * synchronously, before the request leaves. The same part (quality switch,
+     * pause/resume) keeps both. PGC and live playback pass {@code normalUgc ==
+     * false} (or an unusable identity) and disable previews instead of showing
+     * the previous video's frames.</p>
+     *
+     * @return a fresh token for this request; the caller must hand it to the
+     *         callbacks of exactly this request (and its ordinary fallback) so a
+     *         superseded answer is recognisable when it lands late
+     */
+    public final SeekPreviewRequestToken beginSeekPreviewRequest(long aid, String bvid, long cid, boolean normalUgc) {
+        SeekPreviewIdentity identity = SeekPreviewIdentity.ordinaryUgc(aid, bvid, cid, normalUgc);
+        SeekPreviewRequestToken request = new SeekPreviewRequestToken(identity);
+        this.seekPreviewRequested = request;
+        if (identity == null) {
+            if (this.seekPreviewBound != null) {
+                this.seekPreviewBound = null;
+                clearSeekPreviewNow();
+            }
+            return request;
+        }
+        if (!identity.equals(this.seekPreviewBound)) {
+            this.seekPreviewBound = null;
+            clearSeekPreviewNow();
+        }
+        return request;
+    }
+
+    /**
+     * True while {@code request} is the one this page issued last.
+     *
+     * <p>Callback entries that can change playback state ask this before doing
+     * anything, so a superseded answer neither swaps the stream nor reports its
+     * error. A {@code null} request belongs to a manual reload/resume path and is
+     * handled by that path's own session checks.</p>
+     */
+    public final boolean isSeekPreviewRequestCurrent(SeekPreviewRequestToken request) {
+        return request != null && request == this.seekPreviewRequested;
+    }
+
+    /**
+     * Records that one exact request failed before installing anything.
+     *
+     * <p>Only the request that is still current may be aborted: an older A that
+     * fails after B was issued must not clear B's preview or let the persisted
+     * A image stand in for B.</p>
+     */
+    public final void abortSeekPreviewRequest(SeekPreviewRequestToken request) {
+        if (request == null || request != this.seekPreviewRequested) {
+            return;
+        }
+        this.seekPreviewRequested = null;
+    }
+
+    /**
+     * Called only after a play-info answer installed its source. Binds the
+     * request-time snapshot, so an answer that arrives after the model moved on
+     * cannot attach a newer part's frames to the old stream.
+     */
+    private void bindSeekPreview(MyPlayerView view, SeekPreviewRequestToken request) {
+        if (request != null) {
+            if (request != this.seekPreviewRequested) {
+                // This answer belongs to a request that is no longer current:
+                // its part's frames must not be attached to whatever stream the
+                // player has now, and it must not disturb the current request.
+                return;
+            }
+            SeekPreviewIdentity requested = request.identity();
+            if (requested == null) {
+                if (this.seekPreviewBound != null) {
+                    this.seekPreviewBound = null;
+                    view.clearSeekPreview();
+                }
+                return;
+            }
+            this.seekPreviewBound = requested;
+            view.setSeekPreviewMedia(requested.aid(), requested.bvid(), requested.cid());
+            return;
+        }
+        // A reload or resume rebuild has no request token of its own: it keeps
+        // the part that was last installed and never revives an aborted request.
+        SeekPreviewIdentity bound = this.seekPreviewBound;
+        if (bound == null) {
+            view.clearSeekPreview();
+            return;
+        }
+        view.setSeekPreviewMedia(bound.aid(), bound.bvid(), bound.cid());
+    }
+
+    private void clearSeekPreviewNow() {
+        MyPlayerView view = this.r0;
+        if (view != null) {
+            view.clearSeekPreview();
+        }
+    }
+
 
     /*
      * Port of the shipped A4.c case 19 runnable: progress bar, comment-segment
@@ -1608,35 +1892,43 @@ public final class u extends Fragment {
             int continuationMode = eVar.V;
             WeakReference weakReference = eVar.T;
             if (continuationMode == 0) {
-                UgcSeriesModel ugcSeriesModel = eVar.d;
-                if (ugcSeriesModel != null && ugcSeriesModel.getSections() != null
-                        && !ugcSeriesModel.getSections().isEmpty()
-                        && ugcSeriesModel.getSections().get(0).getEpisodes() != null
-                        && !ugcSeriesModel.getSections().get(0).getEpisodes().isEmpty()) {
-                    List<UgcEpisodeModel> episodes = ugcSeriesModel.getSections().get(0).getEpisodes();
-                    kotlin.jvm.internal.Intrinsics.checkNotNull(episodes);
-                    int next = eVar.X + 1;
-                    if (next < episodes.size()) {
-                        UgcEpisodeModel episode = episodes.get(next);
-                        VideoModel arc = episode.getArc();
-                        boolean shown = false;
-                        if (arc != null) {
-                            u target = (u) weakReference.get();
-                            if (target != null) {
-                                target.f0(arc.getTitle(), arc.getPic());
-                                shown = true;
-                            }
+                // The preview shares its decision with the next-episode action:
+                // a multipart page previews the next page instead of borrowing
+                // the season index, and the last page does not jump through the
+                // season either.
+                List<UgcEpisodeModel> episodes = UgcEpisodes.flatten(eVar.d);
+                UgcEpisodes.Next nextItem = UgcEpisodes.next(episodes, eVar.c, eVar.b, eVar.X);
+                if (nextItem.kind == UgcEpisodes.Next.EPISODE) {
+                    UgcEpisodeModel episode = episodes.get(nextItem.index);
+                    VideoModel arc = episode.getArc();
+                    boolean shown = false;
+                    if (arc != null) {
+                        u target = (u) weakReference.get();
+                        if (target != null) {
+                            target.f0(arc.getTitle(), arc.getPic());
+                            shown = true;
                         }
-                        if (!shown) {
-                            u target = (u) weakReference.get();
-                            if (target != null) {
-                                target.f0(episode.getTitle(), null);
-                            }
-                        }
-                        k0(true);
-                    } else {
-                        continuePlaybackFallback(weakReference);
                     }
+                    if (!shown) {
+                        u target = (u) weakReference.get();
+                        if (target != null) {
+                            target.f0(episode.getTitle(), null);
+                        }
+                    }
+                    k0(true);
+                } else if (nextItem.kind == UgcEpisodes.Next.PAGE) {
+                    VideoPvModel page = (VideoPvModel) eVar.c.get(nextItem.index);
+                    String part = page.getPart();
+                    if (TextUtils.isEmpty(part)) {
+                        part = String.valueOf(nextItem.index + 1);
+                    }
+                    u target = (u) weakReference.get();
+                    if (target != null) {
+                        target.f0(part, null);
+                    }
+                    k0(true);
+                } else if (nextItem.kind == UgcEpisodes.Next.PAGE_END) {
+                    continuePlaybackRecommendation(weakReference);
                 } else {
                     continuePlaybackFallback(weakReference);
                 }
@@ -1706,10 +1998,13 @@ public final class u extends Fragment {
     private void continuePlaybackFallback(WeakReference weakReference) {
         o5.e eVar = this.G0;
         List list = eVar.c;
-        if (list != null && !list.isEmpty() && eVar.X + 1 < list.size()) {
-            String part = ((VideoPvModel) list.get(eVar.X + 1)).getPart();
+        // A season index is not a page index: when the playing CID is also a
+        // page, the preview advances from that page's position.
+        int page = UgcEpisodes.pageCursor(list, eVar.b, eVar.X);
+        if (list != null && !list.isEmpty() && page >= 0 && page + 1 < list.size()) {
+            String part = ((VideoPvModel) list.get(page + 1)).getPart();
             if (TextUtils.isEmpty(part)) {
-                part = String.valueOf(eVar.X + 1);
+                part = String.valueOf(page + 1);
             }
             u target = (u) weakReference.get();
             if (target != null) {
@@ -1718,6 +2013,12 @@ public final class u extends Fragment {
             k0(true);
             return;
         }
+        continuePlaybackRecommendation(weakReference);
+    }
+
+    /** Playlist/recommended preview only, without the multipart page fallback. */
+    private void continuePlaybackRecommendation(WeakReference weakReference) {
+        o5.e eVar = this.G0;
         List list2 = eVar.Q;
         if (list2 != null && !list2.isEmpty() && eVar.Z) {
             VideoModel videoModel = (VideoModel) list2.get(0);
@@ -1841,6 +2142,14 @@ public final class u extends Fragment {
         ExoPlayer f7;
         super.onDestroyView();
         o5.e eVar = this.G0;
+        // A late play-url answer must not touch a destroyed view/player.
+        eVar.reloadSlot.cancel();
+        // The view is going away: answers for requests issued before this point
+        // are no longer current and must not install a stream or a preview.
+        this.seekPreviewRequested = null;
+        // Nothing this view asked for is still owed: a later view creation starts
+        // its own request instead of replaying an interrupted one.
+        eVar.cancelInterruptedOrdinaryRequest();
         WebSocketEcho webSocketEcho = eVar.w0;
         if (webSocketEcho != null) {
             webSocketEcho.release();
@@ -1866,10 +2175,12 @@ public final class u extends Fragment {
         }
         MyPlayerView myPlayerView = this.r0;
         if (myPlayerView != null) {
+            myPlayerView.clearSeekPreview();
             myPlayerView.destroy();
         }
         ExoPlayer f8 = this.s0;
         if (f8 != null) {
+            detachPlaybackDiagnostics(f8);
             f8.release();
         }
         this.w0 = null;

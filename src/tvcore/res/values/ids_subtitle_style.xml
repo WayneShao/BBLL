@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keyed view tags used by SubtitleAppearance (application resource ids). -->
+    <item name="subtitle_style_base_margin" type="id"/>
+    <item name="subtitle_style_bottom_offset" type="id"/>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rolling danmaku switch and density cap. -->
+    <string name="danmaku_display_title">滚动弹幕与密度</string>
+    <string name="danmaku_display_hint">调整会立即生效并保存</string>
+    <string name="danmaku_display_scroll">滚动弹幕</string>
+    <string name="danmaku_display_density">弹幕密度</string>
+    <string name="danmaku_display_on">开启</string>
+    <string name="danmaku_display_off">关闭</string>
+    <string name="danmaku_display_density_unlimited">不限</string>
+    <string name="danmaku_display_density_loose">稀疏</string>
+    <string name="danmaku_display_density_standard">标准</string>
+    <string name="danmaku_display_density_dense">密集</string>
+    <string name="danmaku_display_reset">恢复默认</string>
+    <string name="danmaku_display_done">完成</string>
+</resources>

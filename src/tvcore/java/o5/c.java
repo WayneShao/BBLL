@@ -6,6 +6,7 @@ import com.xx.blbl.model.dm.DmModel;
 import com.xx.blbl.model.live.LiveDUrlModel;
 import com.xx.blbl.model.live.LivePlayUrlDataModel;
 import com.xx.blbl.model.player.PlayInfoModel;
+import com.xx.blbl.playback.reload.PlaybackReloadSession;
 import com.xx.blbl.model.subtitle.SubtitleModel;
 import com.xx.blbl.model.video.VideoModel;
 import com.xx.blbl.network.NetResultCallback;
@@ -15,6 +16,7 @@ import com.xx.blbl.network.response.SubtitleResponse;
 import com.xx.blbl.ui.MainActivity;
 import com.xx.blbl.ui.fragment.u;
 import com.xx.blbl.ui.view.exoplayer.MyPlayerView;
+import com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
@@ -26,9 +28,47 @@ public final class c implements NetResultCallback {
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final /* synthetic */ e b;
 
+    private final PlaybackReloadSession reloadSession;
+
+    /**
+     * The preview request this fallback answers. It is the same token as the WBI
+     * attempt it continues, so an ordinary answer that lands after a newer
+     * request was issued can be recognised and dropped.
+     */
+    private final SeekPreviewRequestToken seekPreviewRequest;
+
     public /* synthetic */ c(e eVar, int i4) {
+        this(eVar, i4, (PlaybackReloadSession) null, null);
+    }
+
+    public c(e eVar, int i4, PlaybackReloadSession reloadSession) {
+        this(eVar, i4, reloadSession, null);
+    }
+
+    public c(e eVar, int i4, SeekPreviewRequestToken seekPreviewRequest) {
+        this(eVar, i4, null, seekPreviewRequest);
+    }
+
+    private c(e eVar, int i4, PlaybackReloadSession reloadSession,
+            SeekPreviewRequestToken seekPreviewRequest) {
         this.a = i4;
         this.b = eVar;
+        this.reloadSession = reloadSession;
+        this.seekPreviewRequest = seekPreviewRequest;
+    }
+
+    /**
+     * Drops an answer whose request is no longer current before it can write a
+     * page list, report an error or rebuild the player. Manual reloads carry no
+     * preview token and keep their own reload-session checks.
+     */
+    private boolean isSeekPreviewRequestCurrent() {
+        SeekPreviewRequestToken request = this.seekPreviewRequest;
+        if (request == null) {
+            return true;
+        }
+        u owner = (u) this.b.T.get();
+        return owner != null && owner.isSeekPreviewRequestCurrent(request);
     }
 
     public void c(DmModel dmModel) {
@@ -56,11 +96,18 @@ public final class c implements NetResultCallback {
                 }
                 break;
             case 1:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 e eVar = this.b;
                 u uVar2 = (u) eVar.T.get();
                 if (uVar2 != null) {
                     uVar2.j0(String.valueOf(th != null ? th.getMessage() : null));
+                    // The ordinary fallback never installed: only this exact
+                    // request may be aborted, a newer one must keep its preview.
+                    uVar2.abortSeekPreviewRequest(this.seekPreviewRequest);
                 }
+                eVar.settleOrdinaryRequest();
                 Context context = eVar.a;
                 if (context != null) {
                     com.xx.blbl.ui.view.InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
@@ -69,7 +116,13 @@ public final class c implements NetResultCallback {
             case 2:
             case 3:
                 break;
+            case 8:
+                this.b.reloadSlot.fail(this.reloadSession);
+                break;
             default:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 e eVar2 = this.b;
                 Context context2 = eVar2.a;
                 if (context2 != null) {
@@ -117,13 +170,21 @@ public final class c implements NetResultCallback {
                 }
                 break;
             case 1:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 BaseResponse baseResponse2 = (BaseResponse) obj;
                 e eVar2 = this.b;
-                if (baseResponse2 != null && (playInfoModel = (PlayInfoModel) baseResponse2.getData()) != null) {
-                    eVar2.x0 = playInfoModel;
-                    eVar2.c(playInfoModel);
+                boolean playInfoSucceeded = baseResponse2 != null && baseResponse2.getCode() == 0;
+                playInfoModel = playInfoSucceeded
+                        ? (PlayInfoModel) baseResponse2.getData() : null;
+                if (playInfoModel != null) {
+                    eVar2.c(playInfoModel, this.seekPreviewRequest);
+                } else {
+                    // A failed or empty answer is terminal: no stream, no x0.
+                    eVar2.settleOrdinaryRequest();
                 }
-                if (baseResponse2 == null || baseResponse2.getCode() != 0) {
+                if (!playInfoSucceeded) {
                     if (!eVar2.S.b && (context2 = eVar2.a) != null) {
                         com.xx.blbl.ui.view.InAppToast.show(context2, context2.getString(com.xx.blbl.R.string.play_fail_vip), 0);
                     }
@@ -144,7 +205,19 @@ public final class c implements NetResultCallback {
                     break;
                 }
                 break;
+            case 8:
+                BaseResponse reloadOrdinary = (BaseResponse) obj;
+                PlayInfoModel reloadOrdinaryInfo = reloadOrdinary == null ? null : (PlayInfoModel) reloadOrdinary.getData();
+                if (reloadOrdinary != null && reloadOrdinary.getCode() == 0 && reloadOrdinaryInfo != null) {
+                    this.b.applyReloadResponse(this.reloadSession, reloadOrdinaryInfo);
+                } else {
+                    this.b.reloadSlot.fail(this.reloadSession);
+                }
+                break;
             default:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 BaseResponse baseResponse4 = (BaseResponse) obj;
                 e eVar4 = this.b;
                 if (baseResponse4 == null || baseResponse4.getCode() != 0) {

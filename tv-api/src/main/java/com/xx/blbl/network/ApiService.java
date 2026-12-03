@@ -23,6 +23,7 @@ import com.xx.blbl.model.user.SignInResultModel;
 import com.xx.blbl.model.user.SignOutModel;
 import com.xx.blbl.model.user.UserDetailInfoModel;
 import com.xx.blbl.model.user.UserInfoModel;
+import com.xx.blbl.network.response.VideoShotResponse;
 import com.xx.blbl.model.user.UserSpaceInfo;
 import com.xx.blbl.model.user.UserStatModel;
 import com.xx.blbl.model.video.VideoModel;
@@ -275,4 +276,7 @@ public interface ApiService {
 
     @GET("x/player/online/total")
     Call<BaseResponse<WatchingTotalNumberModel>> watchingTotalNumber(@Query("avid") Long l7, @Query("bvid") String str, @Query("cid") long j7);
+
+    @GET("x/player/videoshot")
+    Call<BaseResponse<VideoShotResponse>> getVideoShot(@Query("aid") Long l7, @Query("bvid") String str, @Query("cid") Long l7b, @Query("index") int i4);
 }

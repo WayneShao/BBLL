@@ -46,7 +46,7 @@ public final class g extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             notifyItemRangeRemoved(0, size);
         }
         this.a.addAll(list);
-        notifyItemRangeChanged(0, this.a.size());
+        notifyItemRangeInserted(0, this.a.size());
     }
 
     /** Update the value text of one row without rebuilding the list. */

@@ -9,4 +9,9 @@ public interface OnPlayerSettingChange {
     void onVideoCodecChange(int i4);
 
     void onVideoQualityChange(int i4);
+
+    void onReloadPlayback();
+    void onPlaybackDiagnostics();
+    void onSubtitleAppearance();
+    void onDanmakuDisplayOptions();
 }

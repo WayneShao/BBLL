@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Subtitle appearance settings (background opacity and bottom distance). -->
+    <string name="subtitle_style_title">字幕样式</string>
+    <string name="subtitle_style_hint">调整会立即预览并保存</string>
+    <string name="subtitle_style_background">字幕底色</string>
+    <string name="subtitle_style_bottom">底部距离</string>
+    <string name="subtitle_style_percent">%1$d%%</string>
+    <string name="subtitle_style_plus_dp">+%1$d dp</string>
+    <string name="subtitle_style_default">默认</string>
+    <string name="subtitle_style_reset">恢复默认</string>
+    <string name="subtitle_style_done">完成</string>
+</resources>

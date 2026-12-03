@@ -154,7 +154,7 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
         SettingModel settingModel2 = new SettingModel(strN3, "不限制");
         String strN4 = getString(com.xx.blbl.R.string.check_version);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN4, "getString(...)");
-        SettingModel settingModel3 = new SettingModel(strN4, "1.5.2");
+        SettingModel settingModel3 = new SettingModel(strN4, "1.5.3");
         String strN5 = getString(com.xx.blbl.R.string.default_start_page);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN5, "getString(...)");
         SettingModel settingModel4 = new SettingModel(strN5, "热门");

@@ -26,7 +26,7 @@ import java.util.Objects;
  *
  * <p>Every assertion below is taken from the production precedence, not invented:
  * Dolby only for DVH/HVC1, then the preferred track, then the largest id; within a
- * track the first entry of {@code playableURLs()} wins.
+ * track the first usable base/backup URL wins, and a track without one is skipped.
  */
 public final class DashAudioCheck {
 
@@ -49,7 +49,10 @@ public final class DashAudioCheck {
     private static DashMediaModel track(int id, String base, String... backups) {
         DashMediaModel media = new DashMediaModel();
         media.setId(id);
-        media.setBase_url(base);
+        if (base != null) {
+            // Gson can leave base_url null when the field is absent.
+            media.setBase_url(base);
+        }
         if (backups.length > 0) {
             media.setBackup_url(new ArrayList<>(Arrays.asList(backups)));
         }
@@ -123,6 +126,37 @@ public final class DashAudioCheck {
         eq("dolby without audio is skipped",
                 Arrays.asList(30216),
                 ids(DashAudioSelector.collectTracks(info(dolbyWithoutAudio))));
+
+        DashInfoModel nullEntries = new DashInfoModel();
+        nullEntries.setAudio(Arrays.asList(track(30216, "https://a/64"), null));
+        DolbyModel nullDolby = new DolbyModel();
+        nullDolby.setAudio(Arrays.asList(null, track(30250, "https://a/dolby")));
+        nullEntries.setDolby(nullDolby);
+        FlacInfoModel nullFlac = new FlacInfoModel();
+        nullFlac.setAudio(null);
+        nullEntries.setFlac(nullFlac);
+        eq("null section entries are skipped",
+                Arrays.asList(30216, 30250),
+                ids(DashAudioSelector.collectTracks(info(nullEntries))));
+
+        DashInfoModel deadAddresses = new DashInfoModel();
+        deadAddresses.setAudio(Arrays.asList(
+                track(30216, " "), track(30280, null), track(30232, "https://a/132")));
+        DolbyModel deadDolby = new DolbyModel();
+        deadDolby.setAudio(Collections.singletonList(track(30250, "")));
+        deadAddresses.setDolby(deadDolby);
+        FlacInfoModel deadFlac = new FlacInfoModel();
+        deadFlac.setAudio(track(30251, " "));
+        deadAddresses.setFlac(deadFlac);
+        eq("tracks without a usable address are not collected",
+                Collections.singletonList(30232),
+                ids(DashAudioSelector.collectTracks(info(deadAddresses))));
+
+        DashInfoModel backupOnly = new DashInfoModel();
+        backupOnly.setAudio(Collections.singletonList(track(30280, null, "https://a/b.m4s")));
+        eq("a backup-only track is still collected",
+                Collections.singletonList(30280),
+                ids(DashAudioSelector.collectTracks(info(backupOnly))));
     }
 
     private static void preferredSelection() {
@@ -163,7 +197,72 @@ public final class DashAudioCheck {
         DashMediaModel emptyBase = track(30280, "");
         Selection empty = DashAudioSelector.select(
                 Collections.singletonList(emptyBase), VideoCodecEnum.AVC, AudioQuality.Q192K);
-        eq("an empty base string is still a playable entry", "", empty.getUrl());
+        eq("a track with no usable address is not selectable", null, empty);
+
+        DashMediaModel blankBaseWithBackup = track(30280, " \t ", "https://a/backup.m4s");
+        Selection fromBackup = DashAudioSelector.select(
+                Collections.singletonList(blankBaseWithBackup), VideoCodecEnum.AVC, AudioQuality.Q192K);
+        eq("a blank base does not shadow a working backup",
+                "https://a/backup.m4s", fromBackup.getUrl());
+    }
+
+    /** Null entries and tracks without a base/backup URL are never candidates. */
+    private static void missingAddresses() {
+        DashMediaModel live = track(30280, "https://a/192.m4s");
+        DashMediaModel deadHighest = track(30251, "");
+        List<DashMediaModel> tracks = Arrays.asList(null, deadHighest, live);
+
+        Selection selection = DashAudioSelector.select(tracks, VideoCodecEnum.AVC, AudioQuality.Q192K);
+        eq("a null entry is skipped", Source.PREFERRED, selection.getSource());
+        eq("the playable preferred track wins", "https://a/192.m4s", selection.getUrl());
+
+        Selection fallback = DashAudioSelector.select(tracks, VideoCodecEnum.AVC, AudioQuality.Q64K);
+        eq("a dead higher id is not the fallback", AudioQuality.Q192K, fallback.getQuality());
+        eq("the fallback uses the playable track", "https://a/192.m4s", fallback.getUrl());
+
+        eq("a list of only null entries yields null", null,
+                DashAudioSelector.select(Arrays.asList((DashMediaModel) null), VideoCodecEnum.AVC,
+                        AudioQuality.Q192K));
+        eq("a list of only dead tracks yields null", null,
+                DashAudioSelector.select(Collections.singletonList(track(30280, " ")),
+                        VideoCodecEnum.AVC, AudioQuality.Q192K));
+    }
+
+    /** Dolby and FLAC follow the same address rule and still use backup URLs. */
+    private static void dolbyAndFlacAddresses() {
+        DashMediaModel deadDolby = track(30250, "");
+        DashMediaModel normal = track(30280, "https://a/192.m4s");
+        Selection skippedDolby = DashAudioSelector.select(
+                Arrays.asList(deadDolby, normal), VideoCodecEnum.HVC1, AudioQuality.Q192K);
+        eq("a dead Dolby track does not win", Source.PREFERRED, skippedDolby.getSource());
+        eq("the playable normal track is used", "https://a/192.m4s", skippedDolby.getUrl());
+
+        DashMediaModel backupDolby = track(30250, null, "https://a/dolby-backup.m4s");
+        Selection dolby = DashAudioSelector.select(
+                Arrays.asList(backupDolby, normal), VideoCodecEnum.HVC1, AudioQuality.Q192K);
+        eq("Dolby can be reached through its backup", Source.DOLBY, dolby.getSource());
+        eq("Dolby backup url", "https://a/dolby-backup.m4s", dolby.getUrl());
+
+        DashMediaModel deadFlac = track(30251, " ");
+        Selection skippedFlac = DashAudioSelector.select(
+                Arrays.asList(deadFlac, normal), VideoCodecEnum.AVC, AudioQuality.Q192K);
+        eq("a dead FLAC track is not the highest id", AudioQuality.Q192K, skippedFlac.getQuality());
+        eq("fallback stays on the playable track", Source.PREFERRED, skippedFlac.getSource());
+
+        DashMediaModel backupFlac = track(30251, null, "https://a/flac-backup.m4s");
+        DashMediaModel low = track(30216, "https://a/64.m4s");
+        Selection flac = DashAudioSelector.select(
+                Arrays.asList(low, backupFlac), VideoCodecEnum.AVC, AudioQuality.Q132K);
+        eq("FLAC backup wins the id fallback", Source.HIGHEST_ID, flac.getSource());
+        eq("FLAC backup quality", AudioQuality.Lossless, flac.getQuality());
+        eq("FLAC backup url", "https://a/flac-backup.m4s", flac.getUrl());
+
+        isTrue("a null list has no playable track",
+                !DashAudioSelector.hasPlayableTrack(null));
+        isTrue("a list of dead tracks has no playable track",
+                !DashAudioSelector.hasPlayableTrack(Arrays.asList(null, track(30280, " "))));
+        isTrue("a backup-only track counts as playable",
+                DashAudioSelector.hasPlayableTrack(Collections.singletonList(backupDolby)));
     }
 
     private static void dolbySelection() {
@@ -248,6 +347,8 @@ public final class DashAudioCheck {
         playableUrlOrder();
         dolbySelection();
         fallbackSelection();
+        missingAddresses();
+        dolbyAndFlacAddresses();
         emptyInput();
         System.out.println("DashAudioCheck OK: " + checks + " assertions");
     }

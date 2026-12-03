@@ -29,6 +29,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.model.live.LiveQuality;
 import com.xx.blbl.platform.Presentation;
+import com.xx.blbl.ui.view.seekpreview.SeekPreviewController;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Formatter;
@@ -105,6 +106,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     private final RecyclerView settingsView;
     private final PopupWindow settingsWindow;
     private final int settingsWindowMargin;
+    private final SeekPreviewController seekPreviewController;
     private boolean showMultiWindowTimeBar;
     private int showTimeoutMs;
     private final View subtitleButton;
@@ -112,6 +114,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     private final TextView textSubTitle;
     private final TextView textTitle;
     private DefaultTimeBar timeBar;
+    private long timeBarDurationMs;
     private int timeBarMinUpdateIntervalMs;
     private final Runnable updateProgressAction;
     private final CopyOnWriteArrayList<VisibilityListener> visibilityListeners;
@@ -306,6 +309,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             if (MyPlayerControlView.this.positionView != null) {
                 MyPlayerControlView.this.positionView.setText(Util.getStringForTime(MyPlayerControlView.this.formatBuilder, MyPlayerControlView.this.formatter, j7));
             }
+            MyPlayerControlView.this.seekPreviewController.onScrubMove(MyPlayerControlView.this.timeBar, j7, MyPlayerControlView.this.timeBarDurationMs);
         }
 
         @Override // androidx.media3.ui.TimeBar.OnScrubListener
@@ -317,6 +321,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             }
             MyPlayerControlView.this.controlViewLayoutManager.removeHideCallbacks();
             MyPlayerControlView.this.controlViewLayoutManager.hideInfoOnlyLeftTimeBar();
+            MyPlayerControlView.this.seekPreviewController.onScrubStart(MyPlayerControlView.this.timeBar, j7, MyPlayerControlView.this.timeBarDurationMs);
         }
 
         @Override // androidx.media3.ui.TimeBar.OnScrubListener
@@ -331,6 +336,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             }
             MyPlayerControlView.this.controlViewLayoutManager.resetHideCallbacks();
             MyPlayerControlView.this.controlViewLayoutManager.showInfoAfterEndFF();
+            MyPlayerControlView.this.seekPreviewController.onScrubStop();
         }
 
     }
@@ -452,6 +458,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         this.formatBuilder = sb;
         this.formatter = new Formatter(sb, Locale.getDefault());
         this.updateProgressAction = this::updateProgress;
+        this.seekPreviewController = new SeekPreviewController(this);
         this.durationView = (TextView) findViewById(com.xx.blbl.R.id.exo_duration);
         this.positionView = (TextView) findViewById(com.xx.blbl.R.id.exo_position);
         View viewFindViewById = findViewById(com.xx.blbl.R.id.exo_settings);
@@ -859,6 +866,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         if (defaultTimeBar != null) {
             defaultTimeBar.setDuration(durationMs);
         }
+        this.timeBarDurationMs = durationMs;
         updateProgress();
     }
 
@@ -1048,6 +1056,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         this.attachedToWindow = false;
         removeCallbacks(this.updateProgressAction);
         this.controlViewLayoutManager.removeHideCallbacks();
+        this.seekPreviewController.release();
     }
 
     @Override // android.widget.FrameLayout, android.view.ViewGroup, android.view.View
@@ -1134,6 +1143,29 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
 
     public final void setTimeBarMinUpdateInterval(int i4) {
         this.timeBarMinUpdateIntervalMs = Util.constrainValue(i4, 16, MAX_UPDATE_INTERVAL_MS);
+    }
+
+    /**
+     * Enables seek-bar thumbnails for one video part. Must be called with the
+     * identifiers of the currently playing normal UGC video; live streams and
+     * PGC episodes leave it unset.
+     */
+    public final void setSeekPreviewMedia(long aid, String bvid, long cid) {
+        this.seekPreviewController.setMedia(aid, bvid, cid);
+    }
+
+    /** Disables seek-bar thumbnails and drops cached tiles. */
+    public final void clearSeekPreview() {
+        this.seekPreviewController.clearMedia();
+    }
+
+    /**
+     * Drops the preview bubble and the work queued for it when playback is
+     * suspended for the fragment lifecycle, keeping the bound part so a
+     * resumed scrub can preview without refetching the description.
+     */
+    public final void suspendSeekPreview() {
+        this.seekPreviewController.onPlayerSuspended();
     }
 
     public final void setTitle(String str) {

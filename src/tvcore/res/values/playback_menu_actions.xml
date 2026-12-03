@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reload_current_quality">按当前清晰度重新加载</string>
+    <string name="playback_diagnostics">长时间播放诊断</string>
+    <string name="diagnostics_explanation">%1$s，已记录 %2$d 个样本。记录播放进度、缓冲、掉帧、音频欠载及内存，不含视频地址和账号，不会上传。开始新记录会替换上一次；停止后仍可保存。</string>
+    <string name="diagnostics_on">正在记录</string>
+    <string name="diagnostics_latest">最近一次采样：前向缓冲 %1$s 秒，掉帧：%2$s，渲染帧：%3$s，音频欠载：%4$s。? 表示尚无读数。</string>
+    <string name="diagnostics_off">未在记录</string>
+    <string name="diagnostics_start">开始新记录</string>
+    <string name="diagnostics_stop">停止记录</string>
+    <string name="diagnostics_save">保存到本机</string>
+    <string name="diagnostics_saved">记录已保存至 %1$s</string>
+    <string name="diagnostics_save_failed">保存失败，上一次的文件未被替换</string>
+    <string name="subtitle_appearance_menu">字幕外观</string>
+    <string name="danmaku_display_options_menu">滚动弹幕与密度</string>
+</resources>

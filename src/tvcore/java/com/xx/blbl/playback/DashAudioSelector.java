@@ -7,6 +7,7 @@ import com.xx.blbl.model.player.FlacInfoModel;
 import com.xx.blbl.model.player.PlayInfoModel;
 import com.xx.blbl.model.player.VideoCodecEnum;
 import com.xx.blbl.model.video.quality.AudioQuality;
+import com.xx.blbl.playback.QualitySelection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,10 +26,10 @@ import java.util.List;
  *       {@link AudioQuality} when one exists.</li>
  * </ol>
  *
- * <p>Within a track the first entry of {@link DashMediaModel#playableURLs()} wins;
- * that list already puts the base URL first except when it points at a throttled
- * {@code szbdyd.com} / {@code mcdn.bilivideo.} host, in which case the sort moves
- * the normal backups ahead of it.
+ * <p>A track is only a candidate when it resolves to a real URL: null list
+ * entries, a blank base and blank backups are skipped. Within a track
+ * {@link QualitySelection#firstPlayableUrl} wins, which keeps the direct CDN
+ * preference while tolerating a missing base or backup entry.
  */
 public final class DashAudioSelector {
 
@@ -85,25 +86,51 @@ public final class DashAudioSelector {
         if (dash == null) {
             return tracks;
         }
-        List<DashMediaModel> audio = dash.getAudio();
-        if (audio != null) {
-            tracks.addAll(audio);
-        }
+        addTracks(tracks, dash.getAudio());
         DolbyModel dolby = dash.getDolby();
         if (dolby != null) {
-            List<DashMediaModel> dolbyAudio = dolby.getAudio();
-            if (dolbyAudio != null) {
-                tracks.addAll(dolbyAudio);
-            }
+            addTracks(tracks, dolby.getAudio());
         }
         FlacInfoModel flac = dash.getFlac();
         if (flac != null) {
             DashMediaModel flacAudio = flac.getAudio();
-            if (flacAudio != null) {
+            if (QualitySelection.firstPlayableUrl(flacAudio) != null) {
                 tracks.add(flacAudio);
             }
         }
         return tracks;
+    }
+
+    /**
+     * Appends the entries of one response section that resolve to a real URL,
+     * keeping order and duplicates.
+     *
+     * <p>A null entry or one whose base and backups are all missing/blank cannot
+     * produce a source; letting it into the merged list would only make later
+     * selection decide again what is already known here.
+     */
+    private static void addTracks(List<DashMediaModel> target, List<DashMediaModel> source) {
+        if (source == null) {
+            return;
+        }
+        for (DashMediaModel track : source) {
+            if (QualitySelection.firstPlayableUrl(track) != null) {
+                target.add(track);
+            }
+        }
+    }
+
+    /** Whether any entry of {@code tracks} resolves to a usable URL. */
+    public static boolean hasPlayableTrack(List<DashMediaModel> tracks) {
+        if (tracks == null) {
+            return false;
+        }
+        for (DashMediaModel track : tracks) {
+            if (QualitySelection.firstPlayableUrl(track) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether the pinned controller offers the Dolby Atmos track for this codec. */
@@ -118,7 +145,7 @@ public final class DashAudioSelector {
      * @param codec     the currently selected video codec ({@code b0})
      * @param preferred the user's preferred audio quality ({@code c0}); {@code null}
      *                  means no preference and is treated as "not found"
-     * @return the selection, or {@code null} when {@code tracks} is null/empty
+     * @return the selection, or {@code null} when no track resolves to a usable URL
      */
     public static Selection select(List<DashMediaModel> tracks, VideoCodecEnum codec, AudioQuality preferred) {
         if (tracks == null || tracks.isEmpty()) {
@@ -126,31 +153,45 @@ public final class DashAudioSelector {
         }
         if (supportsDolby(codec)) {
             for (DashMediaModel track : tracks) {
-                if (track.getId() == AudioQuality.DolbyAtoms.getCode()) {
-                    ArrayList<String> urls = track.playableURLs();
-                    if (!urls.isEmpty()) {
-                        return new Selection(urls.get(0), AudioQuality.DolbyAtoms, Source.DOLBY);
-                    }
+                if (track == null || track.getId() != AudioQuality.DolbyAtoms.getCode()) {
+                    continue;
+                }
+                String url = QualitySelection.firstPlayableUrl(track);
+                if (url != null) {
+                    return new Selection(url, AudioQuality.DolbyAtoms, Source.DOLBY);
                 }
             }
         }
         if (preferred != null) {
             for (DashMediaModel track : tracks) {
-                if (track.getId() == preferred.getCode()) {
-                    ArrayList<String> urls = track.playableURLs();
-                    if (!urls.isEmpty()) {
-                        return new Selection(urls.get(0), preferred, Source.PREFERRED);
-                    }
+                if (track == null || track.getId() != preferred.getCode()) {
+                    continue;
+                }
+                String url = QualitySelection.firstPlayableUrl(track);
+                if (url != null) {
+                    return new Selection(url, preferred, Source.PREFERRED);
                 }
             }
         }
         DashMediaModel highest = null;
+        String highestUrl = null;
         for (DashMediaModel track : tracks) {
+            if (track == null) {
+                continue;
+            }
+            String url = QualitySelection.firstPlayableUrl(track);
+            if (url == null) {
+                continue;
+            }
             if (highest == null || highest.getId() < track.getId()) {
                 highest = track;
+                highestUrl = url;
             }
         }
-        return new Selection(highest.playableURLs().get(0), qualityFor(highest.getId()), Source.HIGHEST_ID);
+        if (highest == null) {
+            return null;
+        }
+        return new Selection(highestUrl, qualityFor(highest.getId()), Source.HIGHEST_ID);
     }
 
     /** Maps a DASH audio id to its enum, or {@code null} for an unknown id. */

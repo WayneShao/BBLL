@@ -9,7 +9,8 @@ sourceSets.test.java.setSrcDirs([rootProject.file('tests/tvplayback')])
 def checks = ['PlaybackCdnCheck', 'DashAudioCheck', 'com.xx.blbl.playback.DashVideoCheck',
               'com.xx.blbl.playback.DashPlaybackFlowCheck', 'com.xx.blbl.playback.PlaybackHeadersCheck',
                'com.xx.blbl.playback.PlaybackTimeCheck', 'com.xx.blbl.playback.VideoIdCheck',
-               'com.xx.blbl.playback.WbiPlayInfoCheck', 'com.xx.blbl.playback.PreviousEpisodeCheck'].collect { entry ->
+               'com.xx.blbl.playback.WbiPlayInfoCheck', 'com.xx.blbl.playback.PreviousEpisodeCheck',
+               'com.xx.blbl.playback.reload.PlaybackReloadCheck'].collect { entry ->
     tasks.register('verify' + entry.tokenize('.').last(), JavaExec) {
         dependsOn tasks.named('testClasses')
         classpath = sourceSets.test.runtimeClasspath

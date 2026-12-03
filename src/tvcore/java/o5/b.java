@@ -2,7 +2,8 @@ package o5;
 
 import android.content.Context;
 import android.text.TextUtils;
-import com.xx.blbl.playback.WbiPlayInfo;
+import com.xx.blbl.playback.reload.PlaybackReloadSession;
+import com.xx.blbl.model.player.DashInfoModel;
 import com.xx.blbl.model.player.PlayInfoModel;
 import com.xx.blbl.model.player.WatchingTotalNumberModel;
 import com.xx.blbl.model.series.UgcSectionModel;
@@ -16,6 +17,7 @@ import com.xx.blbl.network.response.BaseResponse;
 import com.xx.blbl.network.response.PlayerInfoDataWrapper;
 import com.xx.blbl.ui.fragment.u;
 import com.xx.blbl.ui.view.exoplayer.MyPlayerView;
+import com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,31 +32,80 @@ public final class b implements NetResultCallback {
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final /* synthetic */ e b;
 
+    private final PlaybackReloadSession reloadSession;
+
+    /**
+     * The preview request this callback answers, carried from the fetch so a
+     * superseded answer cannot bind or abort the newer request's preview.
+     */
+    private final SeekPreviewRequestToken seekPreviewRequest;
+
     public /* synthetic */ b(e eVar, int i4) {
+        this(eVar, i4, (PlaybackReloadSession) null);
+    }
+
+    public b(e eVar, int i4, PlaybackReloadSession reloadSession) {
         this.a = i4;
         this.b = eVar;
+        this.reloadSession = reloadSession;
+        this.seekPreviewRequest = null;
+    }
+
+    public b(e eVar, int i4, SeekPreviewRequestToken seekPreviewRequest) {
+        this.a = i4;
+        this.b = eVar;
+        this.reloadSession = null;
+        this.seekPreviewRequest = seekPreviewRequest;
+    }
+
+    /**
+     * Drops an answer whose request is no longer current before it can touch any
+     * field, report an error or start a fallback. Manual reloads carry no
+     * preview token and keep their own reload-session checks.
+     */
+    private boolean isSeekPreviewRequestCurrent() {
+        SeekPreviewRequestToken request = this.seekPreviewRequest;
+        if (request == null) {
+            return true;
+        }
+        u owner = (u) this.b.T.get();
+        return owner != null && owner.isSeekPreviewRequestCurrent(request);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
         switch (this.a) {
             case 1:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 e eVar = this.b;
                 u uVar = (u) eVar.T.get();
                 if (uVar != null) {
                     uVar.j0(String.valueOf(th != null ? th.getMessage() : null));
+                    // A failed play-info answer must not let a later response bind
+                    // the part this request was made for. Only this request's own
+                    // token can do that: a newer request stays untouched.
+                    uVar.abortSeekPreviewRequest(this.seekPreviewRequest);
                 }
+                eVar.settleOrdinaryRequest();
                 Context context = eVar.a;
                 if (context != null) {
                     com.xx.blbl.ui.view.InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
                 }
                 break;
             case 2:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 e eVar2 = this.b;
                 u uVar2 = (u) eVar2.T.get();
                 if (uVar2 != null) {
                     uVar2.j0(String.valueOf(th != null ? th.getMessage() : null));
+                    // Same as case 1: a request that never installed cannot bind.
+                    uVar2.abortSeekPreviewRequest(this.seekPreviewRequest);
                 }
+                eVar2.settleOrdinaryRequest();
                 Context context2 = eVar2.a;
                 if (context2 != null) {
                     com.xx.blbl.ui.view.InAppToast.show(context2, th != null ? th.getMessage() : null, 0);
@@ -65,6 +116,10 @@ public final class b implements NetResultCallback {
                 if (uVar3 != null) {
                     uVar3.m0(false);
                 }
+                break;
+            case 6:
+            case 7:
+                this.b.reloadSlot.fail(this.reloadSession);
                 break;
         }
     }
@@ -103,13 +158,21 @@ public final class b implements NetResultCallback {
                 }
                 break;
             case 1:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 Base2Response base2Response = (Base2Response) obj;
                 e eVar2 = this.b;
-                if (base2Response != null && (playInfoModel = (PlayInfoModel) base2Response.getResult()) != null) {
-                    eVar2.x0 = playInfoModel;
-                    eVar2.c(playInfoModel);
+                boolean playInfoSucceeded = base2Response != null && base2Response.getCode() == 0;
+                playInfoModel = playInfoSucceeded
+                        ? (PlayInfoModel) base2Response.getResult() : null;
+                if (playInfoModel != null) {
+                    eVar2.c(playInfoModel, this.seekPreviewRequest);
+                } else {
+                    // A failed or empty answer is terminal: no stream, no x0.
+                    eVar2.settleOrdinaryRequest();
                 }
-                if (base2Response == null || base2Response.getCode() != 0) {
+                if (!playInfoSucceeded) {
                     if (!eVar2.S.b && (context = eVar2.a) != null) {
                         com.xx.blbl.ui.view.InAppToast.show(context, context.getString(com.xx.blbl.R.string.play_fail_vip), 0);
                     }
@@ -120,7 +183,10 @@ public final class b implements NetResultCallback {
                 }
                 break;
             case 2:
-                onWbiPlayInfo((BaseResponse<PlayInfoModel>) obj);
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
+                onWbiPlayInfo((BaseResponse<PlayInfoModel>) obj, this.seekPreviewRequest);
                 break;
             case 3:
                 BaseResponse<PlayerInfoDataWrapper> baseResponse2 = (BaseResponse<PlayerInfoDataWrapper>) obj;
@@ -219,6 +285,18 @@ public final class b implements NetResultCallback {
                     }
                 }
                 break;
+            case 6:
+                onReloadWbi((BaseResponse<PlayInfoModel>) obj);
+                break;
+            case 7:
+                Base2Response reloadResponse = (Base2Response) obj;
+                PlayInfoModel reloadInfo = reloadResponse == null ? null : (PlayInfoModel) reloadResponse.getResult();
+                if (reloadResponse != null && reloadResponse.getCode() == 0 && reloadInfo != null) {
+                    this.b.applyReloadResponse(this.reloadSession, reloadInfo);
+                } else {
+                    this.b.reloadSlot.fail(this.reloadSession);
+                }
+                break;
             default:
                 BaseResponse baseResponse4 = (BaseResponse) obj;
                 if (baseResponse4 != null && (watchingTotalNumberModel = (WatchingTotalNumberModel) baseResponse4.getData()) != null && (total = watchingTotalNumberModel.getTotal()) != null) {
@@ -235,25 +313,54 @@ public final class b implements NetResultCallback {
         }
     }
 
-    private void onWbiPlayInfo(BaseResponse<PlayInfoModel> response) {
+    /**
+     * Takes exactly one outcome from an ordinary WBI answer.
+     *
+     * <p>{@code WbiPlayInfo.dispatch} reports the API error after selecting a
+     * result, which makes a failed answer both install and fall back (and fall
+     * back twice when it also has no DASH). Playback chooses here instead: a
+     * successful answer with a usable DASH track installs; every other answer
+     * reports its API error at most once and falls back at most once. The manual
+     * reload path keeps its own {@code WbiPlayInfo}-based decision.</p>
+     */
+    private void onWbiPlayInfo(BaseResponse<PlayInfoModel> response,
+            SeekPreviewRequestToken seekPreviewRequest) {
         e controller = this.b;
-        WbiPlayInfo.dispatch(response == null ? null : response.getData(),
-                response != null && response.getCode() == 0, new WbiPlayInfo.Actions() {
-            @Override public void play(PlayInfoModel info) {
-                controller.x0 = info;
-                controller.c(info);
-            }
+        PlayInfoModel info = response == null ? null : response.getData();
+        boolean apiSucceeded = response != null && response.getCode() == 0;
+        DashInfoModel dash = info == null ? null : info.getDash();
+        boolean hasDashVideo = dash != null && dash.getVideo() != null && !dash.getVideo().isEmpty();
+        if (apiSucceeded && hasDashVideo) {
+            controller.c(info, seekPreviewRequest);
+            return;
+        }
+        if (!apiSucceeded && !controller.S.b && controller.a != null) {
+            com.xx.blbl.ui.view.InAppToast.show(controller.a,
+                    String.valueOf(response == null ? null : response.getMessage()), 0);
+        }
+        e.b(controller, seekPreviewRequest);
+    }
 
-            @Override public void requestOrdinaryStream() {
-                e.b(controller);
-            }
-
-            @Override public void reportApiError() {
-                if (!controller.S.b && controller.a != null) {
-                    String message = String.valueOf(response == null ? null : response.getMessage());
-                    com.xx.blbl.ui.view.InAppToast.show(controller.a, message, 0);
-                }
-            }
-        });
+    /**
+     * Applies a reload answer while staying silent on failure.
+     *
+     * <p>The WBI endpoint may answer without DASH video; that is the case its
+     * non-WBI fallback exists for, so the reload asks the plain endpoint instead
+     * of reporting an error. A response that failed the API is never applied with
+     * this request's result: the reload has to keep playing the old stream.
+     */
+    private void onReloadWbi(BaseResponse<PlayInfoModel> response) {
+        PlayInfoModel info = response == null ? null : response.getData();
+        boolean succeeded = response != null && response.getCode() == 0;
+        boolean hasDashVideo = false;
+        if (info != null) {
+            com.xx.blbl.model.player.DashInfoModel dash = info.getDash();
+            hasDashVideo = dash != null && dash.getVideo() != null && !dash.getVideo().isEmpty();
+        }
+        if (succeeded && hasDashVideo) {
+            this.b.applyReloadResponse(this.reloadSession, info);
+        } else {
+            this.b.reloadOrdinary(this.reloadSession);
+        }
     }
 }

@@ -5,12 +5,12 @@ import android.view.ViewGroup;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
 import com.xx.blbl.model.series.UgcEpisodeModel;
-import com.xx.blbl.model.series.UgcSectionModel;
 import com.xx.blbl.model.series.UgcSeriesModel;
 import com.xx.blbl.model.video.VideoModel;
 import com.xx.blbl.model.video.VideoPvModel;
 import com.xx.blbl.model.video.detail.VideoDetailModel;
 import com.xx.blbl.platform.Presentation;
+import com.xx.blbl.playback.UgcEpisodes;
 import com.xx.blbl.ui.adapter.video.ItemFocus;
 import java.util.ArrayList;
 import java.util.List;
@@ -207,11 +207,7 @@ public final class VideoDetailAdapter extends RecyclerView.Adapter<RecyclerView.
 
     private static boolean hasUgc(VideoModel view) {
         UgcSeriesModel season = view.getUgc_season();
-        if (season == null) {
-            return false;
-        }
-        List<UgcSectionModel> sections = season.getSections();
-        return sections != null && !sections.isEmpty();
+        return season != null && !UgcEpisodes.flatten(season).isEmpty();
     }
 
     /** Shipped pages-rail branch: the rail receives the adapter's current video and playlist. */
@@ -223,7 +219,7 @@ public final class VideoDetailAdapter extends RecyclerView.Adapter<RecyclerView.
         holder.bind(this.video, this.playlist, view.getPages());
     }
 
-    /** Shipped UGC-rail branch: only the first section's episodes are shown. */
+    /** UGC-rail branch: every non-empty section contributes to one collection rail. */
     private void bindUgc(VideoDetailUgcHolder holder, VideoDetailModel model) {
         VideoModel view = model.getView();
         if (view == null) {
@@ -233,12 +229,8 @@ public final class VideoDetailAdapter extends RecyclerView.Adapter<RecyclerView.
         if (season == null) {
             return;
         }
-        List<UgcSectionModel> sections = season.getSections();
-        if (sections == null || sections.isEmpty()) {
-            return;
-        }
-        List<UgcEpisodeModel> episodes = sections.get(0).getEpisodes();
-        if (episodes == null) {
+        List<UgcEpisodeModel> episodes = UgcEpisodes.flatten(season);
+        if (episodes.isEmpty()) {
             return;
         }
         holder.bind(this.video, season.getTitle(), episodes);

@@ -2,9 +2,11 @@ package com.xx.blbl.ui.fragment;
 
 import com.xx.blbl.model.interaction.InteractionEdgeQuestionChoiceModel;
 import com.xx.blbl.model.video.VideoModel;
+import com.xx.blbl.ui.dialog.DiagnosticsDialog;
 import com.xx.blbl.ui.view.exoplayer.MyPlayerView;
 import com.xx.blbl.ui.view.exoplayer.OnPlayerSettingChange;
 import com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback;
+import com.xx.blbl.ui.view.subtitles.SubtitleStyleDialog;
 import o5.e;
 
 /* JADX INFO: loaded from: classes.dex */
@@ -15,6 +17,35 @@ public final class q implements OnPlayerSettingChange, InteractionVideoHandleCal
 
     public /* synthetic */ q(u uVar) {
         this.a = uVar;
+    }
+
+    @Override
+    public void onReloadPlayback() {
+        if (a.r0 != null) {
+            a.r0.showHideSettingView(false);
+        }
+        a.reloadCurrentPlayback();
+    }
+
+    @Override
+    public void onPlaybackDiagnostics() {
+        if (a.getView() != null) {
+            DiagnosticsDialog.show(a.requireContext());
+        }
+    }
+
+    @Override
+    public void onSubtitleAppearance() {
+        if (a.E0 != null) {
+            SubtitleStyleDialog.show(a.E0.getContext(), a.E0);
+        }
+    }
+
+    @Override
+    public void onDanmakuDisplayOptions() {
+        if (a.r0 != null) {
+            a.r0.showDanmakuDisplayOptions();
+        }
     }
 
     @Override // com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback

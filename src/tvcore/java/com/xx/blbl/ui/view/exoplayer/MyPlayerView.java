@@ -11,6 +11,7 @@ import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
+import android.util.DisplayMetrics;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -36,6 +37,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import com.kuaishou.akdanmaku.DanmakuConfig;
 import com.kuaishou.akdanmaku.data.DanmakuItemData;
 import com.kuaishou.akdanmaku.data.DataSource;
+import com.kuaishou.akdanmaku.ecs.component.filter.DanmakuDataFilter;
 import com.kuaishou.akdanmaku.ecs.component.filter.DanmakuFilter;
 import com.kuaishou.akdanmaku.ecs.component.filter.TypeFilter;
 import com.kuaishou.akdanmaku.render.DanmakuRenderer;
@@ -43,6 +45,11 @@ import com.kuaishou.akdanmaku.render.SimpleRenderer;
 import com.kuaishou.akdanmaku.render.TypedDanmakuRenderer;
 import com.kuaishou.akdanmaku.ui.DanmakuPlayer;
 import com.kuaishou.akdanmaku.ui.DanmakuView;
+import com.xx.blbl.danmaku.DanmakuDensityBudget;
+import com.xx.blbl.danmaku.DanmakuDensityFilter;
+import com.xx.blbl.danmaku.DanmakuDisplayOptions;
+import com.xx.blbl.danmaku.DanmakuDisplayOptionsDialog;
+import com.xx.blbl.danmaku.DanmakuFilterPolicy;
 import com.xx.blbl.danmaku.DanmakuSettings;
 import com.xx.blbl.model.player.VideoCodecEnum;
 import com.xx.blbl.model.subtitle.SubtitleInfoModel;
@@ -50,6 +57,7 @@ import com.xx.blbl.model.video.quality.AudioQuality;
 import com.xx.blbl.model.video.quality.VideoQuality;
 import com.xx.blbl.ui.view.youtubeTapView.youtube.YouTubeOverlay;
 import com.xx.blbl.ui.view.youtubeTapView.youtube.views.SecondsView;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,6 +89,18 @@ public class MyPlayerView extends FrameLayout {
     private Map<Integer, ? extends DanmakuFilter> dataFilterMap;
     private DanmakuConfig dmConfig;
     private DanmakuPlayer dmPlayer;
+    private final DanmakuDensityFilter dmDensityFilter = new DanmakuDensityFilter(this::dmDensityCapacity);
+    private volatile DanmakuDisplayOptions dmDisplayOptions;
+    private final TypeFilter dmTypeFilter = new TypeFilter();
+    /** Laid-out danmaku area, refreshed on the UI thread for the filter thread. */
+    private volatile int dmViewWidthPx;
+    private volatile int dmViewHeightPx;
+    /** Window fallback and density, cached so the filter thread never touches a View. */
+    private volatile int dmWindowWidthPx;
+    private volatile int dmWindowHeightPx;
+    private volatile float dmDisplayDensity = 1f;
+    /** Budget/window the engine was last told about; only touched on the UI thread. */
+    private final DanmakuDensityBudget dmDensityBudget = new DanmakuDensityBudget();
     private DanmakuView dmkView;
     private long doubleTapDelay;
     private ErrorMessageProvider<? super PlaybackException> errorMessageProvider;
@@ -422,6 +442,14 @@ public class MyPlayerView extends FrameLayout {
         Intrinsics.checkNotNullParameter(context, "context");
         this.dmConfig = new DanmakuConfig();
         this.dataFilterMap = Collections.emptyMap();
+        this.dmDisplayOptions = DanmakuDisplayOptions.load(context);
+        DisplayMetrics dmMetrics = context.getResources().getDisplayMetrics();
+        this.dmViewWidthPx = dmMetrics.widthPixels;
+        this.dmViewHeightPx = dmMetrics.heightPixels;
+        this.dmWindowWidthPx = dmMetrics.widthPixels;
+        this.dmWindowHeightPx = dmMetrics.heightPixels;
+        this.dmDisplayDensity = dmMetrics.density > 0 ? dmMetrics.density : 1f;
+        rememberDmDensityBudget(this.dmConfig);
         this.simpleRenderer = new SimpleRenderer();
         View rootView = getRootView();
         Intrinsics.checkNotNullExpressionValue(rootView, "getRootView(...)");
@@ -513,6 +541,16 @@ public class MyPlayerView extends FrameLayout {
         setClickable(true);
         updateContentDescription();
         this.dmkView = (DanmakuView) findViewById(com.xx.blbl.R.id.dmk_view);
+        if (this.dmkView != null) {
+            // Keep the density budget in step with the real danmaku area.  Only
+            // the ints are published; the filter thread never touches the view.
+            this.dmkView.addOnLayoutChangeListener((v, left, top, right, bottom,
+                    oldLeft, oldTop, oldRight, oldBottom) -> {
+                MyPlayerView.this.dmViewWidthPx = Math.max(0, right - left);
+                MyPlayerView.this.dmViewHeightPx = Math.max(0, bottom - top);
+                MyPlayerView.this.refreshDmDensityBudget();
+            });
+        }
         this.gestureDetector = new GestureDetector(context, doubleTapGestureListener);
         YouTubeOverlay youTubeOverlay = (YouTubeOverlay) findViewById(com.xx.blbl.R.id.view_youtube_overlay);
         this.tapOverlayView = youTubeOverlay;
@@ -583,40 +621,12 @@ public class MyPlayerView extends FrameLayout {
 
                 @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingInnerChange
                 public void onDmAllowBottom(boolean z7) {
-                    Object obj = MyPlayerView.this.dataFilterMap.get(1);
-                    TypeFilter typeFilter = obj instanceof TypeFilter ? (TypeFilter) obj : null;
-                    if (typeFilter != null) {
-                        MyPlayerView myPlayerView = MyPlayerView.this;
-                        if (z7) {
-                            typeFilter.removeFilterItem(4);
-                        } else {
-                            typeFilter.addFilterItem(4);
-                        }
-                        myPlayerView.dmConfig.updateFilter();
-                        DanmakuPlayer danmakuPlayer = myPlayerView.dmPlayer;
-                        if (danmakuPlayer != null) {
-                            danmakuPlayer.updateConfig(myPlayerView.dmConfig);
-                        }
-                    }
+                    MyPlayerView.this.applyDmFilters();
                 }
 
                 @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingInnerChange
                 public void onDmAllowTop(boolean z7) {
-                    Object obj = MyPlayerView.this.dataFilterMap.get(1);
-                    TypeFilter typeFilter = obj instanceof TypeFilter ? (TypeFilter) obj : null;
-                    if (typeFilter != null) {
-                        MyPlayerView myPlayerView = MyPlayerView.this;
-                        if (z7) {
-                            typeFilter.removeFilterItem(5);
-                        } else {
-                            typeFilter.addFilterItem(5);
-                        }
-                        myPlayerView.dmConfig.updateFilter();
-                        DanmakuPlayer danmakuPlayer = myPlayerView.dmPlayer;
-                        if (danmakuPlayer != null) {
-                            danmakuPlayer.updateConfig(myPlayerView.dmConfig);
-                        }
-                    }
+                    MyPlayerView.this.applyDmFilters();
                 }
 
                 @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingInnerChange
@@ -660,6 +670,7 @@ public class MyPlayerView extends FrameLayout {
                         f7 = 0.5f;
                     }
                     myPlayerView.dmConfig = DanmakuSettings.withScreenPart(danmakuConfig, f7);
+                    myPlayerView.refreshDmDensityBudget();
                     DanmakuPlayer danmakuPlayer = MyPlayerView.this.dmPlayer;
                     if (danmakuPlayer != null) {
                         danmakuPlayer.updateConfig(MyPlayerView.this.dmConfig);
@@ -701,6 +712,7 @@ public class MyPlayerView extends FrameLayout {
                     }
                     MyPlayerView myPlayerView = MyPlayerView.this;
                     myPlayerView.dmConfig = DanmakuSettings.withDuration(myPlayerView.dmConfig, j7);
+                    myPlayerView.refreshDmDensityBudget();
                     DanmakuPlayer danmakuPlayer = MyPlayerView.this.dmPlayer;
                     if (danmakuPlayer != null) {
                         danmakuPlayer.updateConfig(MyPlayerView.this.dmConfig);
@@ -794,6 +806,7 @@ public class MyPlayerView extends FrameLayout {
                             break;
                     }
                     myPlayerView.dmConfig = DanmakuSettings.withTextSize(danmakuConfig, f7);
+                    myPlayerView.refreshDmDensityBudget();
                     DanmakuPlayer danmakuPlayer = MyPlayerView.this.dmPlayer;
                     if (danmakuPlayer != null) {
                         danmakuPlayer.updateConfig(MyPlayerView.this.dmConfig);
@@ -879,30 +892,13 @@ public class MyPlayerView extends FrameLayout {
     }
 
     private final void setupDmConfig() {
+        // A new player/source starts with a fresh visible window.
+        this.dmDensityFilter.reset();
         long j7;
         float f7;
         MyPlayerSettingView myPlayerSettingView = this.settingView;
         if (myPlayerSettingView != null) {
-            List<TypeFilter> listY = Collections.singletonList(new TypeFilter());
-            LinkedHashMap<Integer, DanmakuFilter> linkedHashMap = new LinkedHashMap<>(Math.max(16, listY.size()));
-            for (TypeFilter typeFilterItem : listY) {
-                linkedHashMap.put(Integer.valueOf(typeFilterItem.getFilterParams()), typeFilterItem);
-            }
-            this.dataFilterMap = linkedHashMap;
-            Object obj2 = linkedHashMap.get(1);
-            TypeFilter typeFilter = obj2 instanceof TypeFilter ? (TypeFilter) obj2 : null;
-            if (typeFilter != null) {
-                if (myPlayerSettingView.getDmAllowTop()) {
-                    typeFilter.removeFilterItem(5);
-                } else {
-                    typeFilter.addFilterItem(5);
-                }
-                if (myPlayerSettingView.getDmAllowBottom()) {
-                    typeFilter.removeFilterItem(4);
-                } else {
-                    typeFilter.addFilterItem(4);
-                }
-            }
+            List<DanmakuDataFilter> listY = installDmFilters();
             switch (myPlayerSettingView.getDmSpeedParam()) {
                 case 1:
                     j7 = 7000;
@@ -1036,7 +1032,130 @@ public class MyPlayerView extends FrameLayout {
             danmakuConfig.setRollingDurationMs(j7);
             danmakuConfig.setDataFilter(listY);
             this.dmConfig = danmakuConfig;
+            rememberDmDensityBudget(this.dmConfig);
         }
+    }
+
+    /**
+     * Rebuilds the data-filter list and the lookup map from the current type
+     * switches and display options.  Everything that changes a filter uses this
+     * one path, so VOD (protobuf/XML) and live danmaku behave the same.
+     */
+    private final List<DanmakuDataFilter> installDmFilters() {
+        List<DanmakuDataFilter> filters = buildDmFilters();
+        LinkedHashMap<Integer, DanmakuFilter> map = new LinkedHashMap<>(Math.max(16, filters.size()));
+        for (DanmakuDataFilter filter : filters) {
+            map.put(Integer.valueOf(filter.getFilterParams()), filter);
+        }
+        this.dataFilterMap = map;
+        return filters;
+    }
+
+    private final List<DanmakuDataFilter> buildDmFilters() {
+        MyPlayerSettingView view = this.settingView;
+        DanmakuDisplayOptions options = this.dmDisplayOptions != null
+                ? this.dmDisplayOptions : DanmakuDisplayOptions.defaults();
+        DanmakuFilterPolicy.configureTypeFilter(this.dmTypeFilter,
+                options.isAllowScroll(),
+                view != null && view.getDmAllowTop(),
+                view != null && view.getDmAllowBottom());
+        List<DanmakuDataFilter> filters = new ArrayList<>(2);
+        filters.add(this.dmTypeFilter);
+        if (options.getDensityLevel() > DanmakuDisplayOptions.DENSITY_UNLIMITED) {
+            // The filter invalidates its own window when the budget or rolling
+            // time changes, so an unrelated rebuild (e.g. a top/bottom switch)
+            // must not reset it.
+            filters.add(this.dmDensityFilter);
+        }
+        return filters;
+    }
+
+    private final void applyDmFilters() {
+        List<DanmakuDataFilter> filters = installDmFilters();
+        DanmakuConfig config = this.dmConfig;
+        if (config == null) {
+            return;
+        }
+        this.dmConfig = DanmakuSettings.withDataFilters(config, filters);
+        this.dmConfig.updateFilter();
+        rememberDmDensityBudget(this.dmConfig);
+        DanmakuPlayer player = this.dmPlayer;
+        if (player != null) {
+            player.updateConfig(this.dmConfig);
+        }
+    }
+
+    private final void applyDmDisplayOptions(DanmakuDisplayOptions options) {
+        if (options == null) {
+            return;
+        }
+        DanmakuDisplayOptions previous = this.dmDisplayOptions;
+        this.dmDisplayOptions = options;
+        if (previous == null
+                || previous.getDensityLevel() != options.getDensityLevel()) {
+            // A level change starts a new budget; the filter must not keep the
+            // ids it admitted for the old level (especially unlimited -> capped).
+            this.dmDensityFilter.reset();
+        }
+        applyDmFilters();
+    }
+
+    /**
+     * Re-evaluates the engine only when the limited-density budget actually
+     * changed.  Layout passes, unchanged settings and unlimited density leave
+     * both the engine's per-entity verdicts and the filter's accepted window
+     * untouched.
+     */
+    private final void refreshDmDensityBudget() {
+        DanmakuConfig config = this.dmConfig;
+        if (config == null) {
+            return;
+        }
+        int max = dmDensityCapacity(config);
+        long window = max > 0 ? dmDensityWindow(config) : 0L;
+        if (!this.dmDensityBudget.update(max, window)) {
+            return;
+        }
+        applyDmFilters();
+    }
+
+    /** Records the budget without forcing a re-evaluation by itself. */
+    private final void rememberDmDensityBudget(DanmakuConfig config) {
+        if (config == null) {
+            return;
+        }
+        int max = dmDensityCapacity(config);
+        this.dmDensityBudget.update(max, max > 0 ? dmDensityWindow(config) : 0L);
+    }
+
+    private static long dmDensityWindow(DanmakuConfig config) {
+        return config.getRollingDurationMs() > 0
+                ? config.getRollingDurationMs() : config.getDurationMs();
+    }
+
+    /**
+     * Budget the density filter should enforce for the current visible area.
+     * The danmaku view fills the player, so its laid-out size is the real
+     * visible area; before the first layout it falls back to the window.
+     */
+    private final int dmDensityCapacity(DanmakuConfig config) {
+        DanmakuDisplayOptions options = this.dmDisplayOptions;
+        if (options == null
+                || options.getDensityLevel() <= DanmakuDisplayOptions.DENSITY_UNLIMITED) {
+            return 0;
+        }
+        // Published by the constructor and the danmaku view's layout listener;
+        // this callback runs on the engine filter thread and must not read a view.
+        int width = this.dmViewWidthPx;
+        int height = this.dmViewHeightPx;
+        if (width <= 0 || height <= 0) {
+            width = this.dmWindowWidthPx;
+            height = this.dmWindowHeightPx;
+        }
+        float screenPart = config != null ? config.getScreenPart() : 1.0f;
+        float textScale = config != null ? config.getTextSizeScale() : 1.0f;
+        return DanmakuDensityFilter.capacity(options.getDensityLevel(), width, height,
+                screenPart, textScale, this.dmDisplayDensity);
     }
 
     private final boolean shouldShowControllerIndefinitely() {
@@ -1487,7 +1606,6 @@ public class MyPlayerView extends FrameLayout {
     }
 
     public final void selectQuality(VideoQuality quality) {
-        Intrinsics.checkNotNullParameter(quality, "quality");
         MyPlayerSettingView myPlayerSettingView = this.settingView;
         if (myPlayerSettingView == null) {
             return;
@@ -1504,7 +1622,6 @@ public class MyPlayerView extends FrameLayout {
     }
 
     public final void selectVideoCodec(VideoCodecEnum videoCodec) {
-        Intrinsics.checkNotNullParameter(videoCodec, "videoCodec");
         MyPlayerSettingView myPlayerSettingView = this.settingView;
         if (myPlayerSettingView == null) {
             return;
@@ -1652,6 +1769,30 @@ public class MyPlayerView extends FrameLayout {
             return;
         }
         myPlayerSettingView.setVideoQualities(qualities);
+    }
+
+    /** Enables seek-bar thumbnails for the current normal UGC video part. */
+    public final void setSeekPreviewMedia(long aid, String bvid, long cid) {
+        MyPlayerControlView myPlayerControlView = this.controller;
+        if (myPlayerControlView != null) {
+            myPlayerControlView.setSeekPreviewMedia(aid, bvid, cid);
+        }
+    }
+
+    /** Disables seek-bar thumbnails; used when switching to live or teardown. */
+    public final void clearSeekPreview() {
+        MyPlayerControlView myPlayerControlView = this.controller;
+        if (myPlayerControlView != null) {
+            myPlayerControlView.clearSeekPreview();
+        }
+    }
+
+    /** Drops the preview on a lifecycle pause, keeping the bound part. */
+    public final void suspendSeekPreview() {
+        MyPlayerControlView myPlayerControlView = this.controller;
+        if (myPlayerControlView != null) {
+            myPlayerControlView.suspendSeekPreview();
+        }
     }
 
     public final void setResizeMode(int i4) {
@@ -1811,6 +1952,25 @@ public class MyPlayerView extends FrameLayout {
         if (myPlayerControlView != null) {
             myPlayerControlView.showHideRepeatButton(z7);
         }
+    }
+
+    /**
+     * Opens the rolling/density dialog.  Values are saved and applied live, so
+     * the user sees the effect behind the dialog before closing it.
+     */
+    public final void showDanmakuDisplayOptions() {
+        DanmakuDisplayOptions current = DanmakuDisplayOptions.load(getContext());
+        if (!current.equals(this.dmDisplayOptions)) {
+            applyDmDisplayOptions(current);
+        }
+        DanmakuDisplayOptionsDialog.show(getContext(), current,
+                new DanmakuDisplayOptionsDialog.Listener() {
+                    @Override
+                    public void onOptionsChanged(DanmakuDisplayOptions options) {
+                        DanmakuDisplayOptions.save(getContext(), options);
+                        MyPlayerView.this.applyDmDisplayOptions(options);
+                    }
+                });
     }
 
     public final void showHideSettingView(boolean z7) {

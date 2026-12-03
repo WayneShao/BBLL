@@ -2,117 +2,166 @@ package com.xx.blbl.playback;
 
 import com.xx.blbl.model.player.DashMediaModel;
 import com.xx.blbl.model.player.VideoCodecEnum;
+import com.xx.blbl.model.video.quality.VideoQuality;
 import java.util.List;
 
 /**
- * Chooses the DASH video track that {@code ui.fragment.u.Y(PlayInfoModel)} hands to the player.
+ * Chooses the DASH video track that {@code ui.fragment.u.Y} and {@code o5.e.i()} hand to the
+ * player.
  *
- * <p>Restored from the 1.5.2 APK ({@code classes.dex}, {@code u.Y}): the JADX export had the
- * empty-playlist guard inverted and flattened the codec fallback chain, which left playback with
- * no track at all. The order the APK really uses is:
+ * <p>Selection is quality first, then codec:
  *
  * <ol>
- *   <li>when Dolby quality is selected, a track whose codecs start with
- *       {@link VideoCodecEnum#HEVCDolbyVision}, then one starting with {@link VideoCodecEnum#HVC1};
- *       such a match is remembered as the preferred codec ({@code b0});</li>
- *   <li>a track whose codecs start with the preferred codec;</li>
- *   <li>a track whose codecs start with the fallback codec ({@code M});</li>
- *   <li>the first track of the list.</li>
+ *   <li>the requested quality ({@code eVar.K}); within it the user's preferred codec when it is
+ *       playable, otherwise the fallback codec, otherwise any playable track at that quality;</li>
+ *   <li>when the requested quality is missing, the closest playable quality below it;</li>
+ *   <li>when every playable quality is above the request, the lowest playable quality.</li>
  * </ol>
  *
- * <p>Matching is Kotlin's case-sensitive {@code startsWith} ({@code kotlin.text.x.u(codecs, value,
- * false)}), not a substring test. Once a track matches, an empty {@code playableURLs()} ends the
- * search with no track, and that track is never recorded as the preferred codec.
+ * <p>Dolby behaviour is decided by the quality that is actually chosen, not by the caller's
+ * request: only when the chosen quality is {@link VideoQuality#Dolby} does the selector prefer
+ * Dolby Vision and then HVC1 inside that tier. Because the Dolby tier is the only tier that
+ * carries Dolby Vision tracks, a fallback to 4K/1080P keeps the normal user-codec preference
+ * instead of forcing a codec that is not part of the requested quality. A Dolby Vision/HVC1
+ * choice made inside the Dolby tier is reported for {@code b0}; every other choice leaves the
+ * codec preference alone.
+ *
+ * <p>A track is only a candidate when it has a usable URL, so an empty {@code base_url} with no
+ * usable backup is skipped regardless of list position, while a track whose URLs live only in
+ * {@code backup_url} is still playable. A list that contains {@code null} entries is tolerated,
+ * and so is a backup list with {@code null}/empty entries.
  *
  * <p>The application runs on API 21 without library desugaring, so the selection keeps to plain
  * {@code java.util} collections and does not depend on platform functional interfaces.
  */
 public final class DashVideoSelector {
 
-    /** The track to play and the codec preference the decision implies. */
+    /** The track to play plus the state the player menus should display. */
     public static final class Selection {
 
         /** The chosen track, or {@code null} when nothing in the list is playable. */
         public final DashMediaModel media;
 
+        /** The URL of {@link #media} that playback should use, or {@code null}. */
+        public final String url;
+
+        /** The chosen quality, or {@code null} for an id with no {@link VideoQuality}. */
+        public final VideoQuality quality;
+
+        /** The codec of the chosen track, for matching the codec menu to playback. */
+        public final VideoCodecEnum actualCodec;
+
         /** The codec to store in {@code b0}, or {@code null} to keep the current one. */
         public final VideoCodecEnum codec;
 
-        Selection(DashMediaModel media, VideoCodecEnum codec) {
+        Selection(DashMediaModel media, String url, VideoQuality quality,
+                VideoCodecEnum actualCodec, VideoCodecEnum codec) {
             this.media = media;
+            this.url = url;
+            this.quality = quality;
+            this.actualCodec = actualCodec;
             this.codec = codec;
         }
     }
 
-    /**
-     * Playability of one track. Production uses {@link #PLAYABLE}, which asks the model's
-     * {@code playableURLs()}; the check exists because a real {@link DashMediaModel} always
-     * reports at least its {@code base_url}, so the empty-playlist branch cannot be built from a
-     * model alone.
-     */
-    interface Playable {
-        boolean isPlayable(DashMediaModel media);
-    }
-
-    private static final Playable PLAYABLE = new Playable() {
-        @Override
-        public boolean isPlayable(DashMediaModel media) {
-            return !media.playableURLs().isEmpty();
-        }
-    };
+    private static final Selection EMPTY =
+            new Selection(null, null, null, null, null);
 
     private DashVideoSelector() {
     }
 
-    public static Selection select(List<DashMediaModel> medias, boolean dolbyQuality, VideoCodecEnum preferred,
-            VideoCodecEnum fallback) {
-        return select(medias, dolbyQuality, preferred, fallback, PLAYABLE);
-    }
-
     /**
-     * Same selection with playability supplied by the caller. Package-visible for the isolated
-     * behaviour check only.
+     * @param medias   DASH video tracks from {@code dash.video}; {@code null} entries are ignored
+     * @param targetQn quality requested in the play-info call ({@code eVar.K.getCode()})
+     * @param preferred user codec ({@code eVar.b0})
+     * @param fallback  secondary codec ({@code eVar.M})
      */
-    static Selection select(List<DashMediaModel> medias, boolean dolbyQuality, VideoCodecEnum preferred,
-            VideoCodecEnum fallback, Playable playable) {
+    public static Selection select(List<DashMediaModel> medias, int targetQn,
+            VideoCodecEnum preferred, VideoCodecEnum fallback) {
         if (medias == null || medias.isEmpty()) {
-            return new Selection(null, null);
+            return EMPTY;
         }
-        if (dolbyQuality) {
-            Selection dolby = first(medias, VideoCodecEnum.HEVCDolbyVision, playable);
-            if (dolby != null) {
-                return dolby;
+
+        boolean exact = false;
+        boolean playable = false;
+        int closestBelow = Integer.MIN_VALUE;
+        int lowest = Integer.MAX_VALUE;
+        for (DashMediaModel media : medias) {
+            if (media == null || QualitySelection.firstPlayableUrl(media) == null) {
+                continue;
             }
-            Selection hvc1 = first(medias, VideoCodecEnum.HVC1, playable);
-            if (hvc1 != null) {
-                return hvc1;
+            playable = true;
+            int quality = media.getId();
+            if (quality == targetQn) {
+                exact = true;
+            }
+            if (quality < targetQn && quality > closestBelow) {
+                closestBelow = quality;
+            }
+            if (quality < lowest) {
+                lowest = quality;
             }
         }
-        Selection preferredMatch = first(medias, preferred, playable);
-        if (preferredMatch != null) {
-            // The preferred codec is already b0; the APK does not write it back.
-            return new Selection(preferredMatch.media, null);
+        if (!playable) {
+            return EMPTY;
         }
-        Selection fallbackMatch = first(medias, fallback, playable);
-        if (fallbackMatch != null) {
-            // A fallback-codec hit is played but never stored as the preferred codec.
-            return new Selection(fallbackMatch.media, null);
+        int chosenQn = exact ? targetQn : (closestBelow != Integer.MIN_VALUE ? closestBelow : lowest);
+        // Dolby handling follows the tier that is actually chosen, not the request.
+        VideoQuality chosenQuality = QualitySelection.qualityFor(chosenQn);
+        boolean dolbyTier = chosenQuality == VideoQuality.Dolby;
+
+        DashMediaModel chosen = null;
+        if (dolbyTier) {
+            chosen = atQuality(medias, chosenQn, VideoCodecEnum.HEVCDolbyVision);
+            if (chosen == null) {
+                chosen = atQuality(medias, chosenQn, VideoCodecEnum.HVC1);
+            }
         }
-        DashMediaModel head = medias.get(0);
-        return new Selection(playable.isPlayable(head) ? head : null, null);
+        if (chosen == null) {
+            chosen = atQuality(medias, chosenQn, preferred);
+        }
+        if (chosen == null) {
+            chosen = atQuality(medias, chosenQn, fallback);
+        }
+        if (chosen == null) {
+            chosen = firstAtQuality(medias, chosenQn);
+        }
+        if (chosen == null) {
+            return EMPTY;
+        }
+
+        VideoCodecEnum actualCodec = QualitySelection.codecFor(chosen.getCodecs());
+        VideoCodecEnum remembered = null;
+        if (dolbyTier && (actualCodec == VideoCodecEnum.HEVCDolbyVision
+                || actualCodec == VideoCodecEnum.HVC1)) {
+            remembered = actualCodec;
+        }
+        return new Selection(chosen, QualitySelection.firstPlayableUrl(chosen),
+                chosenQuality, actualCodec, remembered);
     }
 
-    /**
-     * First track whose codecs start with {@code codec}, or {@code null} when none does. A match
-     * with no playable URL is terminal: it yields no track and no codec to remember.
-     */
-    private static Selection first(List<DashMediaModel> medias, VideoCodecEnum codec, Playable playable) {
+    /** First playable, non-null track at {@code quality} whose codecs start with {@code codec}. */
+    private static DashMediaModel atQuality(List<DashMediaModel> medias, int quality,
+            VideoCodecEnum codec) {
         if (codec == null) {
             return null;
         }
         for (DashMediaModel media : medias) {
-            if (media.getCodecs().startsWith(codec.getValue())) {
-                return playable.isPlayable(media) ? new Selection(media, codec) : new Selection(null, null);
+            if (media != null && media.getId() == quality
+                    && QualitySelection.matches(codec, media.getCodecs())
+                    && QualitySelection.firstPlayableUrl(media) != null) {
+                return media;
+            }
+        }
+        return null;
+    }
+
+    /** First playable, non-null track at {@code quality}, whatever its codec. */
+    private static DashMediaModel firstAtQuality(List<DashMediaModel> medias, int quality) {
+        for (DashMediaModel media : medias) {
+            if (media != null && media.getId() == quality
+                    && QualitySelection.firstPlayableUrl(media) != null) {
+                return media;
             }
         }
         return null;

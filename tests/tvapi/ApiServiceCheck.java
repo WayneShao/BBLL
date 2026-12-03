@@ -53,7 +53,7 @@ public final class ApiServiceCheck {
         for (Method m : ApiService.class.getDeclaredMethods()) {
             if (!declared.add(m.getName())) throw new AssertionError("duplicate method " + m.getName());
         }
-        eq(69, declared.size(), "declared method count");
+        eq(70, declared.size(), "declared method count");
         Set<String> covered = new HashSet<>();
 
         covered.add("cancelFollowSeries");
@@ -162,6 +162,8 @@ public final class ApiServiceCheck {
         check(api, "getVideoPlayPgcInfo", "GET", "pgc/player/web/playurl", new String[]{"avid=7", "bvid=probe", "ep_id=7", "cid=7", "qn=7", "fnval=7", "fourk=7", "fnver=7", "=probe", "from_client=probe", "drm_tech_type=7"}, false);
         covered.add("getVideoPv");
         check(api, "getVideoPv", "GET", "x/player/pagelist", new String[]{"avid=7", "bvid=probe"}, false);
+        covered.add("getVideoShot");
+        check(api, "getVideoShot", "GET", "x/player/videoshot", new String[]{"aid=7", "bvid=probe", "cid=7", "index=7"}, false);
         covered.add("getZoneInfo");
         check(api, "getZoneInfo", "GET", "x/web-interface/zone", null, false);
         covered.add("giveCoin");

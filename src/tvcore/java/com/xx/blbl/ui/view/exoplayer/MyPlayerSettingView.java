@@ -19,6 +19,7 @@ import com.xx.blbl.model.player.VideoCodecEnum;
 import com.xx.blbl.model.subtitle.SubtitleInfoModel;
 import com.xx.blbl.model.video.quality.AudioQuality;
 import com.xx.blbl.model.video.quality.VideoQuality;
+import com.xx.blbl.playback.PlaybackLabels;
 import java.util.ArrayList;
 import java.util.List;
 import kotlin.jvm.internal.DefaultConstructorMarker;
@@ -38,6 +39,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private static final int DM_SETTING_SCREEN_AREA = 4;
     private static final int DM_SETTING_SPEED = 5;
     private static final int DM_SETTING_TEXT_SIZE = 3;
+    private static final int DM_SETTING_DISPLAY_OPTIONS = 8;
     private static final int SETTINGS_AUDIO_TRACK_SELECTION_POSITION = 5;
     private static final int SETTINGS_DM = 7;
     private static final int SETTINGS_PLAYBACK_SPEED_POSITION = 2;
@@ -45,6 +47,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private static final int SETTINGS_SUBTITLE_SELECTION_POSITION = 3;
     private static final int SETTINGS_VIDEO_CODEC_SELECTION_POSITION = 4;
     private static final int SETTINGS_VIDEO_QUALITY_SELECTION_POSITION = 1;
+    private static final int SETTINGS_RELOAD = 8;
+    private static final int SETTINGS_DIAGNOSTICS = 9;
+    private static final int SETTINGS_SUBTITLE_APPEARANCE = 10;
     private List<? extends AudioQuality> audioQualities;
     private AudioQuality currentAudioQuality;
     private int currentScreenRatio;
@@ -61,7 +66,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private int dmTextScaleParam;
     private AppCompatImageView iconBack;
     private g mainAdapter;
-    private final a5.c mainClickListener;
+    private final a5.c mainClickListener = (view, row) -> onMainSettingClick(row);
     private ArrayList<PlayerSettingModel> mainSettingList;
     private int menuLevel;
     private OnPlayerSettingChange onPlayerSettingChange;
@@ -91,97 +96,13 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     /* JADX WARN: Type inference failed for: r3v10, types: [com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$mainClickListener$1] */
     public MyPlayerSettingView(Context context) {
-        super(context, null);
-        Intrinsics.checkNotNullParameter(context, "context");
-        this.tempManager = getKoin().get(Reflection.getOrCreateKotlinClass(c5.d.class), null, null);
-        this.menuLevel = 1;
-        this.mainSettingList = new ArrayList<>();
-        this.currentSpeed = 1.0f;
-        this.currentVideoCodec = VideoCodecEnum.AVC;
-        this.currentAudioQuality = AudioQuality.Q192K;
-        this.dmEnable = true;
-        this.dmAlpha = 1.0f;
-        this.screenPartParam = 1;
-        this.dmTextScaleParam = 40;
-        this.dmSpeedParam = 4;
-        this.dmSettingList = new ArrayList<>();
-        this.mainClickListener = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$mainClickListener$1
-            @Override // a5.c
-            public void onClick(View view, int i4) {
-                switch (i4) {
-                    case 1:
-                        MyPlayerSettingView.this.showVideoQualityMenu();
-                        break;
-                    case 2:
-                        MyPlayerSettingView.this.showPlaybackSpeed();
-                        break;
-                    case 3:
-                        MyPlayerSettingView.this.showSubtitles();
-                        break;
-                    case 4:
-                        MyPlayerSettingView.this.showVideoCodec();
-                        break;
-                    case 5:
-                        MyPlayerSettingView.this.showAudioQuality();
-                        break;
-                    case 6:
-                        MyPlayerSettingView.this.showScreenRatio();
-                        break;
-                    case 7:
-                        MyPlayerSettingView.this.showDmSetting();
-                        break;
-                }
-            }
-        };
-        init();
+        this(context, null);
     }
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     /* JADX WARN: Type inference failed for: r2v10, types: [com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$mainClickListener$1] */
     public MyPlayerSettingView(Context context, AttributeSet attributeSet) {
-        super(context, attributeSet);
-        Intrinsics.checkNotNullParameter(context, "context");
-        this.tempManager = getKoin().get(Reflection.getOrCreateKotlinClass(c5.d.class), null, null);
-        this.menuLevel = 1;
-        this.mainSettingList = new ArrayList<>();
-        this.currentSpeed = 1.0f;
-        this.currentVideoCodec = VideoCodecEnum.AVC;
-        this.currentAudioQuality = AudioQuality.Q192K;
-        this.dmEnable = true;
-        this.dmAlpha = 1.0f;
-        this.screenPartParam = 1;
-        this.dmTextScaleParam = 40;
-        this.dmSpeedParam = 4;
-        this.dmSettingList = new ArrayList<>();
-        this.mainClickListener = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$mainClickListener$1
-            @Override // a5.c
-            public void onClick(View view, int i4) {
-                switch (i4) {
-                    case 1:
-                        MyPlayerSettingView.this.showVideoQualityMenu();
-                        break;
-                    case 2:
-                        MyPlayerSettingView.this.showPlaybackSpeed();
-                        break;
-                    case 3:
-                        MyPlayerSettingView.this.showSubtitles();
-                        break;
-                    case 4:
-                        MyPlayerSettingView.this.showVideoCodec();
-                        break;
-                    case 5:
-                        MyPlayerSettingView.this.showAudioQuality();
-                        break;
-                    case 6:
-                        MyPlayerSettingView.this.showScreenRatio();
-                        break;
-                    case 7:
-                        MyPlayerSettingView.this.showDmSetting();
-                        break;
-                }
-            }
-        };
-        init();
+        this(context, attributeSet, 0);
     }
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
@@ -193,7 +114,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         this.menuLevel = 1;
         this.mainSettingList = new ArrayList<>();
         this.currentSpeed = 1.0f;
-        this.currentVideoCodec = VideoCodecEnum.AVC;
+        // No track is installed before the first play-info response, so the tier and codec
+        // stay unknown until a successful install writes them. Seeding AVC/1080P here (as the
+        // shipped view did) claimed a track that was never on screen and pre-checked it in the
+        // menus. The persisted request preference (eVar.b0/K) is a separate value.
         this.currentAudioQuality = AudioQuality.Q192K;
         this.dmEnable = true;
         this.dmAlpha = 1.0f;
@@ -201,35 +125,34 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         this.dmTextScaleParam = 40;
         this.dmSpeedParam = 4;
         this.dmSettingList = new ArrayList<>();
-        this.mainClickListener = new a5.c() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$mainClickListener$1
-            @Override // a5.c
-            public void onClick(View view, int i7) {
-                switch (i7) {
-                    case 1:
-                        MyPlayerSettingView.this.showVideoQualityMenu();
-                        break;
-                    case 2:
-                        MyPlayerSettingView.this.showPlaybackSpeed();
-                        break;
-                    case 3:
-                        MyPlayerSettingView.this.showSubtitles();
-                        break;
-                    case 4:
-                        MyPlayerSettingView.this.showVideoCodec();
-                        break;
-                    case 5:
-                        MyPlayerSettingView.this.showAudioQuality();
-                        break;
-                    case 6:
-                        MyPlayerSettingView.this.showScreenRatio();
-                        break;
-                    case 7:
-                        MyPlayerSettingView.this.showDmSetting();
-                        break;
-                }
-            }
-        };
         init();
+    }
+
+    private void onMainSettingClick(int row) {
+        switch (row) {
+            case SETTINGS_VIDEO_QUALITY_SELECTION_POSITION: showVideoQualityMenu(); break;
+            case SETTINGS_PLAYBACK_SPEED_POSITION: showPlaybackSpeed(); break;
+            case SETTINGS_SUBTITLE_SELECTION_POSITION: showSubtitles(); break;
+            case SETTINGS_VIDEO_CODEC_SELECTION_POSITION: showVideoCodec(); break;
+            case SETTINGS_AUDIO_TRACK_SELECTION_POSITION: showAudioQuality(); break;
+            case SETTINGS_SCREEN_RATIO_POSITION: showScreenRatio(); break;
+            case SETTINGS_DM: showDmSetting(); break;
+            case SETTINGS_RELOAD:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onReloadPlayback();
+                break;
+            case SETTINGS_DIAGNOSTICS:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onPlaybackDiagnostics();
+                break;
+            case SETTINGS_SUBTITLE_APPEARANCE:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onSubtitleAppearance();
+                break;
+        }
+    }
+
+    private PlayerSettingModel menuAction(int title) {
+        PlayerSettingModel model = new PlayerSettingModel();
+        model.setTitle(getContext().getString(title));
+        return model;
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -321,6 +244,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         playerSettingModel8.setShowValue("关");
         arrayList8.add(playerSettingModel8);
         setDmAllowBottom(preferences.getBoolean("dmAllowBottom", false));
+        dmSettingList.add(menuAction(com.xx.blbl.R.string.danmaku_display_options_menu));
     }
 
     private final void init() {
@@ -345,6 +269,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
 
     private final void initSettings() {
         this.mainSettingList.clear();
+        // The rows start with the neutral label: nothing is installed yet, and the request
+        // preference must not be shown as if it were the track on screen.
+        String unknown = getContext().getString(com.xx.blbl.R.string.exo_track_unknown);
+        Intrinsics.checkNotNullExpressionValue(unknown, "getString(...)");
         ArrayList<PlayerSettingModel> arrayList = this.mainSettingList;
         PlayerSettingModel playerSettingModel = new PlayerSettingModel();
         String string = getContext().getString(com.xx.blbl.R.string.setting);
@@ -357,7 +285,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         String string2 = getContext().getString(com.xx.blbl.R.string.video_quality);
         Intrinsics.checkNotNullExpressionValue(string2, "getString(...)");
         playerSettingModel2.setTitle(string2);
-        playerSettingModel2.setShowValue("1080P");
+        playerSettingModel2.setShowValue(unknown);
         playerSettingModel2.setIcon(com.xx.blbl.R.drawable.icon_video_play_count);
         arrayList2.add(playerSettingModel2);
         ArrayList<PlayerSettingModel> arrayList3 = this.mainSettingList;
@@ -381,7 +309,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         String string5 = getContext().getString(com.xx.blbl.R.string.video_codec);
         Intrinsics.checkNotNullExpressionValue(string5, "getString(...)");
         playerSettingModel5.setTitle(string5);
-        playerSettingModel5.setShowValue("HEVC");
+        playerSettingModel5.setShowValue(unknown);
         playerSettingModel5.setIcon(com.xx.blbl.R.drawable.icon_setting);
         arrayList5.add(playerSettingModel5);
         ArrayList<PlayerSettingModel> arrayList6 = this.mainSettingList;
@@ -407,6 +335,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         playerSettingModel8.setTitle(string8);
         playerSettingModel8.setIcon(com.xx.blbl.R.drawable.icon_dm_enable);
         arrayList8.add(playerSettingModel8);
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.reload_current_quality));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.playback_diagnostics));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.subtitle_appearance_menu));
         setMenuLevel(1);
         g gVar = this.mainAdapter;
         if (gVar != null) {
@@ -498,6 +429,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             @Override // a5.c
             public void onClick(View view, int i4) {
                 switch (i4) {
+                    case DM_SETTING_DISPLAY_OPTIONS:
+                        if (onPlayerSettingChange != null) onPlayerSettingChange.onDanmakuDisplayOptions();
+                        break;
                     case 1:
                         ArrayList arrayList = new ArrayList();
                         PlayerSettingModel playerSettingModel = new PlayerSettingModel();
@@ -956,7 +890,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 PlayerSettingModel playerSettingModel2 = new PlayerSettingModel();
                 playerSettingModel2.setTitle(videoCodecEnum.getShowName());
                 playerSettingModel2.setType(2);
-                playerSettingModel2.setCheck(videoCodecEnum.getCode() == this.currentVideoCodec.getCode());
+                // No highlight when the installed source names no codec, so a cleared row
+                // cannot keep the previous episode's codec looking selected.
+                playerSettingModel2.setCheck(
+                        PlaybackLabels.highlights(this.currentVideoCodec, videoCodecEnum));
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
@@ -975,7 +912,8 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                     if (onPlayerSettingChange != null) {
                         onPlayerSettingChange.onVideoCodecChange(i4 - 1);
                     }
-                    ((PlayerSettingModel) MyPlayerSettingView.this.mainSettingList.get(4)).setShowValue(arrayList.get(i4).getTitle());
+                    // Same as the quality menu: the click is a request, and the track that is
+                    // actually installed (which can fall back to another codec) writes the row.
                     MyPlayerSettingView.this.onBack();
                 }
             };
@@ -1007,8 +945,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 playerSettingModel2.setTitle(videoQuality.getShowName());
                 playerSettingModel2.setShowValue(String.valueOf(videoQuality.getCode()));
                 playerSettingModel2.setType(2);
-                VideoQuality videoQuality2 = this.currentVideoQuality;
-                playerSettingModel2.setCheck(videoQuality2 != null && videoQuality.getCode() == videoQuality2.getCode());
+                // A null applied tier highlights nothing, matching the cleared row.
+                playerSettingModel2.setCheck(
+                        PlaybackLabels.highlights(this.currentVideoQuality, videoQuality));
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
@@ -1027,7 +966,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                     if (onPlayerSettingChange != null) {
                         onPlayerSettingChange.onVideoQualityChange(i7 - 1);
                     }
-                    ((PlayerSettingModel) MyPlayerSettingView.this.mainSettingList.get(1)).setShowValue(arrayList.get(i7).getTitle());
+                    // Do not write the clicked title here: the tier is a request, and the
+                    // response may serve another one (DURL answers with its own quality).
+                    // The row is updated from the installed source once u.Y succeeds, so a
+                    // stale or unserved menu entry cannot show itself as the active tier.
                     MyPlayerSettingView.this.onBack();
                 }
             };
@@ -1232,28 +1174,36 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
 
     public final void setCurrentVideoCodec(VideoCodecEnum value) {
         g gVar;
-        Intrinsics.checkNotNullParameter(value, "value");
         this.currentVideoCodec = value;
         if (this.mainSettingList.size() > 4) {
-            this.mainSettingList.get(4).setShowValue(value.getShowName());
+            // A null codec means the installed source does not name one (DURL, or an unknown
+            // track codec): show the neutral label and drop the previous episode's value.
+            String text = PlaybackLabels.codec(value,
+                    getContext().getString(com.xx.blbl.R.string.exo_track_unknown));
+            this.mainSettingList.get(4).setShowValue(text);
             if (this.menuLevel != 1 || (gVar = this.mainAdapter) == null) {
                 return;
             }
-            gVar.b(4, value.getShowName());
+            gVar.b(4, text);
         }
     }
 
     public final void setCurrentVideoQuality(VideoQuality videoQuality) {
         g gVar;
         this.currentVideoQuality = videoQuality;
-        if (this.mainSettingList.size() <= 1 || videoQuality == null) {
+        if (this.mainSettingList.size() <= 1) {
             return;
         }
-        this.mainSettingList.get(1).setShowValue(videoQuality.getShowName());
+        // A null tier means the installed source does not name one: show the neutral label
+        // instead of leaving the previous episode's tier in the row. A null current value also
+        // means the quality menu highlights no entry, so a cleared row cannot look selected.
+        String value = PlaybackLabels.quality(videoQuality,
+                getContext().getString(com.xx.blbl.R.string.exo_track_unknown));
+        this.mainSettingList.get(1).setShowValue(value);
         if (this.menuLevel != 1 || (gVar = this.mainAdapter) == null) {
             return;
         }
-        gVar.b(1, videoQuality.getShowName());
+        gVar.b(1, value);
     }
 
     public final void setDmAllowBottom(boolean z7) {

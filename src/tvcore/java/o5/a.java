@@ -13,6 +13,7 @@ import com.xx.blbl.network.response.BaseResponse;
 import com.xx.blbl.network.response.ChatRoomWrapper;
 import com.xx.blbl.ui.MainActivity;
 import com.xx.blbl.ui.fragment.u;
+import com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
@@ -27,10 +28,35 @@ public final class a implements NetResultCallback {
     /* JADX INFO: renamed from: c, reason: collision with root package name */
     public final /* synthetic */ VideoModel c;
 
+    /**
+     * The preview request this pre-request answers; {@code null} for callers
+     * outside the play-info boundary (chat room, legacy episode loads).
+     */
+    private final SeekPreviewRequestToken seekPreviewRequest;
+
     public /* synthetic */ a(e eVar, VideoModel videoModel, int i4) {
+        this(eVar, videoModel, i4, null);
+    }
+
+    public a(e eVar, VideoModel videoModel, int i4,
+            SeekPreviewRequestToken seekPreviewRequest) {
         this.a = i4;
         this.b = eVar;
         this.c = videoModel;
+        this.seekPreviewRequest = seekPreviewRequest;
+    }
+
+    /**
+     * Drops an answer whose request is no longer current before it can rewrite
+     * the episode model or rebuild the player.
+     */
+    private boolean isSeekPreviewRequestCurrent() {
+        SeekPreviewRequestToken request = this.seekPreviewRequest;
+        if (request == null) {
+            return true;
+        }
+        u owner = (u) this.b.T.get();
+        return owner != null && owner.isSeekPreviewRequestCurrent(request);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
@@ -39,6 +65,9 @@ public final class a implements NetResultCallback {
             case 0:
                 break;
             default:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 e eVar = this.b;
                 Context context = eVar.a;
                 if (context instanceof MainActivity) {
@@ -89,6 +118,9 @@ public final class a implements NetResultCallback {
                 }
                 break;
             default:
+                if (!isSeekPreviewRequestCurrent()) {
+                    break;
+                }
                 Base2Response base2Response = (Base2Response) obj;
                 e eVar2 = this.b;
                 if (base2Response == null || base2Response.getCode() != 0) {

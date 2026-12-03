@@ -359,7 +359,7 @@ android {
         minSdk 21
         targetSdk 35
         versionCode 126
-        versionName '1.5.2'
+        versionName '1.5.3'
         // AppController extends MultiDexApplication.
         multiDexEnabled true
     }
@@ -405,7 +405,9 @@ android {
         release {
             // No signing configuration: the release output stays unsigned until
             // an owner supplies a real key.  Never fall back to debug keys.
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

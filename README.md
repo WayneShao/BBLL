@@ -27,8 +27,13 @@ gradle :tv-models:verifyModels :tv-playback:verifyPlayback :tv-api:check :tv-pro
 
 ## 源码入口
 
-- `src/tvcore/{java,kotlin,res}`：共享应用、页面和资源；`o5/e.java` 是播放控制器，`com/xx/blbl/ui/fragment/u.java` 负责组装播放器。
+- `src/tvcore/{java,kotlin,res}`：共享应用、页面和资源；`com/xx/blbl/player/PlaybackController.java` 是播放控制器，`com/xx/blbl/ui/fragment/VideoPlayerFragment.java` 负责组装播放器。
 - `tv-api`、`tv-models`、`tv-proto`、`tv-playback`、`tv-media3`：接口、模型、弹幕协议、选流和 Media3 播放支持。
 - `src/tv/java`、`src/rayneo/java`：两种 `Presentation` 实现；X3 Pro 的双目渲染和输入适配位于 `src/main/java/com/xx/blbl/rayneo`。
+
+## GitHub Actions
+
+- **CI（`.github/workflows/ci.yml`）**：在 `main` 推送、PR 及手动触发时运行全部子模块校验、TV/RayNeo 双变体单元测试、Release 构建（含 `lintVital` 与 R8 裁剪）、Python 边界测试及 `tools/verify_release_apks.py` 产物审计，并上传未签名 Release APK 与 `SHA256SUMS.txt`。
+- **Release（`.github/workflows/release.yml`）**：在推送 `v*` 标签或手动触发时运行同款全量校验。若仓库已配置签名 Secrets（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`），则使用 Android SDK 35.0.1 执行 16 KB `zipalign` 与 `apksigner` 签名、二次校验产物，并在标签构建时创建 **Draft Release**（绝不覆盖已有 Release）；未配置 Secrets 时仅上传未签名产物。
 
 旧补丁路线保留在原有 `rayneo/*` 分支，不参与 `main` 的构建。

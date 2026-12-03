@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BBLL_PYTHON: python3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ensure Android SDK 35
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [ ! -f "$SDK/platforms/android-35/android.jar" ] || [ ! -x "$SDK/build-tools/35.0.1/apksigner" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1"
+          fi
+
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.12.2-sdk28-34
+
+      - name: Setup Gradle 8.14.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Run full verification and assemble release APKs
+        run: |
+          gradle --no-daemon --stacktrace \
+            :tv-models:verifyModels \
+            :tv-playback:verifyPlayback \
+            :tv-api:check \
+            :tv-proto:check \
+            :tv-media3:testDebugUnitTest \
+            :app:testTvDebugUnitTest \
+            :app:testRayneoDebugUnitTest \
+            :app:assembleTvRelease \
+            :app:assembleRayneoRelease
+          python3 -m unittest discover -s tests -v
+
+      - name: Check signing secrets availability
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Align, sign, and audit release APKs
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.1"
+          KS="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KS"
+          chmod 600 "$KS"
+
+          mkdir -p out/release
+          for flavor in tv rayneo; do
+            UNSIGNED=$(ls app/build/outputs/apk/"$flavor"/release/*.apk)
+            ALIGNED="$RUNNER_TEMP/BBLL-${flavor}-aligned.apk"
+            SIGNED="out/release/BBLL-${flavor}-release.apk"
+            "$BT/zipalign" -f -p -P 16 4 "$UNSIGNED" "$ALIGNED"
+            "$BT/apksigner" sign \
+              --ks "$KS" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASS \
+              --key-pass env:KEY_PASS \
+              --out "$SIGNED" \
+              "$ALIGNED"
+            "$BT/zipalign" -c -P 16 4 "$SIGNED"
+            "$BT/apksigner" verify --verbose "$SIGNED"
+          done
+
+          python3 tools/verify_release_apks.py \
+            --repo . \
+            --check-source-tree \
+            --tv-apk out/release/BBLL-tv-release.apk \
+            --rayneo-apk out/release/BBLL-rayneo-release.apk \
+            --write-checksums out/release/SHA256SUMS.txt
+          cat out/release/SHA256SUMS.txt
+
+      - name: Clean temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/BBLL-"*-aligned.apk
+
+      - name: Audit unsigned release APKs (signing secrets not configured)
+        if: steps.signing.outputs.enabled != 'true'
+        run: |
+          mkdir -p out/release
+          cp app/build/outputs/apk/tv/release/*.apk out/release/BBLL-tv-release-unsigned.apk
+          cp app/build/outputs/apk/rayneo/release/*.apk out/release/BBLL-rayneo-release-unsigned.apk
+          python3 tools/verify_release_apks.py \
+            --repo . \
+            --check-source-tree \
+            --tv-apk out/release/BBLL-tv-release-unsigned.apk \
+            --rayneo-apk out/release/BBLL-rayneo-release-unsigned.apk \
+            --write-checksums out/release/SHA256SUMS.txt
+          {
+            echo "## Unsigned release build"
+            echo "Signing secrets are not configured, so unsigned APKs were uploaded as workflow artifacts only (no GitHub Release published)."
+            echo ""
+            echo "Configure these repository secrets to enable automatic signed tag releases:"
+            echo "- \`RELEASE_KEYSTORE_BASE64\`"
+            echo "- \`RELEASE_KEYSTORE_PASSWORD\`"
+            echo "- \`RELEASE_KEY_ALIAS\`"
+            echo "- \`RELEASE_KEY_PASSWORD\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.signing.outputs.enabled == 'true' && 'bbll-release-signed-apks' || 'bbll-release-unsigned-apks' }}
+          path: out/release/*
+          retention-days: 30
+
+      - name: Publish draft GitHub Release for signed tag build
+        if: steps.signing.outputs.enabled == 'true' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            out/release/BBLL-tv-release.apk \
+            out/release/BBLL-rayneo-release.apk \
+            out/release/SHA256SUMS.txt \
+            --draft \
+            --title "$TAG" \
+            --generate-notes

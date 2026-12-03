@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BBLL_PYTHON: python3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Ensure Android SDK 35
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [ ! -f "$SDK/platforms/android-35/android.jar" ] || [ ! -x "$SDK/build-tools/35.0.1/aapt2" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1"
+          fi
+
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.12.2-sdk28-34
+
+      - name: Setup Gradle 8.14.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Verify library and protocol modules
+        run: |
+          gradle --no-daemon --stacktrace \
+            :tv-models:verifyModels \
+            :tv-playback:verifyPlayback \
+            :tv-api:check \
+            :tv-proto:check \
+            :tv-media3:testDebugUnitTest
+
+      - name: Run app unit tests (TV & RayNeo)
+        run: |
+          gradle --no-daemon --stacktrace \
+            :app:testTvDebugUnitTest \
+            :app:testRayneoDebugUnitTest
+
+      - name: Assemble release APKs (TV & RayNeo, with lintVital & R8)
+        run: |
+          gradle --no-daemon --stacktrace \
+            :app:assembleTvRelease \
+            :app:assembleRayneoRelease
+
+      - name: Run Python boundary and resource-staging tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Audit release APKs and source tree hygiene
+        run: |
+          mkdir -p out/ci-apks
+          cp app/build/outputs/apk/tv/release/*.apk out/ci-apks/BBLL-tv-release-unsigned.apk
+          cp app/build/outputs/apk/rayneo/release/*.apk out/ci-apks/BBLL-rayneo-release-unsigned.apk
+          python3 tools/verify_release_apks.py \
+            --repo . \
+            --check-source-tree \
+            --tv-apk out/ci-apks/BBLL-tv-release-unsigned.apk \
+            --rayneo-apk out/ci-apks/BBLL-rayneo-release-unsigned.apk \
+            --write-checksums out/ci-apks/SHA256SUMS.txt
+          cat out/ci-apks/SHA256SUMS.txt
+
+      - name: Upload unsigned release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: bbll-release-unsigned-apks
+          path: out/ci-apks/*
+          retention-days: 14
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/tests/**
+            tv-media3/build/reports/tests/**
+          retention-days: 7

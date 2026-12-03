@@ -12,21 +12,21 @@ import kotlinx.coroutines.launch
  * hands the throwable to [m], a response hands the payload to [n], both on the
  * main scope.
  */
-object o {
+object VideoDetailLoader {
 
     @JvmStatic
-    fun a(fragment: p) {
+    fun load(fragment: VideoDetailFragment) {
         fragment.getIoScope().launch {
-            fragment.G0.value.getVideoDetail(
-                fragment.K0,
-                fragment.J0,
+            fragment.networkManager.value.getVideoDetail(
+                fragment.aid,
+                fragment.bvid,
                 object : NetResultCallback<BaseResponse<VideoDetailModel>> {
                     override fun onFailure(throwable: Throwable?) {
-                        m.a(fragment, throwable)
+                        VideoDetailFailureHandler.handle(fragment, throwable)
                     }
 
                     override fun onResponse(response: BaseResponse<VideoDetailModel>?) {
-                        n.a(fragment, response)
+                        VideoDetailResponseHandler.handle(fragment, response)
                     }
                 },
             )

@@ -22,28 +22,28 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class p extends com.xx.blbl.ui.BaseFragment {
+public final class VideoDetailFragment extends com.xx.blbl.ui.BaseFragment {
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public VideoDetailAdapter H0;
+    public VideoDetailAdapter detailAdapter;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public RecyclerView I0;
+    public RecyclerView recyclerView;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public long K0;
+    public long aid;
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
-    public long L0;
+    public long cid;
 
     /* JADX INFO: renamed from: N0, reason: collision with root package name */
-    public VideoModel N0;
-    public List O0;
+    public VideoModel videoModel;
+    public List playlist;
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public final Lazy<NetworkManager> G0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
-    public String J0 = "";
-    public String M0 = "";
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public String bvid = "";
+    public String videoTitle = "";
 
     @Override // androidx.fragment.app.Fragment
     public final void onStart() {
@@ -74,18 +74,18 @@ public final class p extends com.xx.blbl.ui.BaseFragment {
             });
         }
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
-        this.I0 = recyclerView;
+        this.recyclerView = recyclerView;
         if (recyclerView != null) {
             recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext()));
         }
         VideoDetailAdapter adapter = new VideoDetailAdapter();
-        this.H0 = adapter;
-        RecyclerView recyclerView2 = this.I0;
+        this.detailAdapter = adapter;
+        RecyclerView recyclerView2 = this.recyclerView;
         if (recyclerView2 != null) {
             recyclerView2.setAdapter(adapter);
         }
-        adapter.setVideo(this.N0);
-        adapter.setPlaylist(this.O0);
+        adapter.setVideo(this.videoModel);
+        adapter.setPlaylist(this.playlist);
         adapter.setItemFocus(new ItemFocus() {
             @Override // com.xx.blbl.ui.adapter.video.ItemFocus
             public void onFocus(View focused, int position) {
@@ -94,14 +94,14 @@ public final class p extends com.xx.blbl.ui.BaseFragment {
                         && !"favorite".equals(tag) && !"uploader".equals(tag)) {
                     return;
                 }
-                RecyclerView list = p.this.I0;
+                RecyclerView list = VideoDetailFragment.this.recyclerView;
                 if (list != null) {
                     list.smoothScrollToPosition(0);
                 }
             }
         });
         setLoading(true);
-        o.a(this);
+        VideoDetailLoader.load(this);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -116,26 +116,26 @@ public final class p extends com.xx.blbl.ui.BaseFragment {
                 long j7 = Long.parseLong(listL.get(1));
                 long j8 = Long.parseLong(listL.get(2));
                 long j9 = Long.parseLong(listL.get(3));
-                VideoModel videoModel = this.N0;
+                VideoModel videoModel = this.videoModel;
                 if (videoModel == null || j7 != videoModel.getAid()) {
                     return;
                 }
-                VideoModel videoModel2 = this.N0;
+                VideoModel videoModel2 = this.videoModel;
                 if (videoModel2 != null) {
                     videoModel2.setCid(j8);
                 }
-                VideoModel videoModel3 = this.N0;
+                VideoModel videoModel3 = this.videoModel;
                 if (videoModel3 != null) {
                     videoModel3.setProgress(j9);
                 }
-                VideoDetailAdapter adapter = this.H0;
+                VideoDetailAdapter adapter = this.detailAdapter;
                 if (adapter != null) {
-                    adapter.setVideo(this.N0);
+                    adapter.setVideo(this.videoModel);
                 }
                 if (adapter != null) {
                     adapter.notifyItemChanged(0);
                 }
-                VideoDetailAdapter adapter2 = this.H0;
+                VideoDetailAdapter adapter2 = this.detailAdapter;
                 if (adapter2 != null) {
                     adapter2.notifyItemChanged(1);
                 }
@@ -153,44 +153,44 @@ public final class p extends com.xx.blbl.ui.BaseFragment {
             Serializable serializable = bundle2.getSerializable("model");
             if (serializable instanceof VideoModel) {
                 VideoModel videoModel = (VideoModel) serializable;
-                this.N0 = videoModel;
-                this.J0 = videoModel.getBvid();
-                this.K0 = videoModel.getAid();
-                this.L0 = videoModel.getCid();
-                this.M0 = videoModel.getTitle();
+                this.videoModel = videoModel;
+                this.bvid = videoModel.getBvid();
+                this.aid = videoModel.getAid();
+                this.cid = videoModel.getCid();
+                this.videoTitle = videoModel.getTitle();
             }
             String string = bundle2.getString("bvid");
             if (string != null && !TextUtils.isEmpty(string)) {
-                this.J0 = string;
+                this.bvid = string;
             }
             String string2 = bundle2.getString("title");
             if (string2 != null && !TextUtils.isEmpty(string2)) {
-                this.M0 = string2;
+                this.videoTitle = string2;
             }
             if (bundle2.getLong("avid") != 0) {
-                this.K0 = bundle2.getLong("avid");
+                this.aid = bundle2.getLong("avid");
             }
             if (bundle2.getLong("cid") != 0) {
-                this.L0 = bundle2.getLong("cid");
+                this.cid = bundle2.getLong("cid");
             }
-            if (this.K0 == 0 && !TextUtils.isEmpty(this.J0)) {
-                this.K0 = VideoId.toAid(this.J0);
+            if (this.aid == 0 && !TextUtils.isEmpty(this.bvid)) {
+                this.aid = VideoId.toAid(this.bvid);
             }
-            if (this.K0 != 0 && TextUtils.isEmpty(this.J0)) {
-                this.J0 = VideoId.toBvid(this.K0);
+            if (this.aid != 0 && TextUtils.isEmpty(this.bvid)) {
+                this.bvid = VideoId.toBvid(this.aid);
             }
-            if (this.N0 == null) {
+            if (this.videoModel == null) {
                 VideoModel videoModel2 = new VideoModel();
-                this.N0 = videoModel2;
-                videoModel2.setBvid(this.J0);
-                videoModel2.setAid(this.K0);
-                videoModel2.setCid(this.L0);
-                videoModel2.setTitle(this.M0);
+                this.videoModel = videoModel2;
+                videoModel2.setBvid(this.bvid);
+                videoModel2.setAid(this.aid);
+                videoModel2.setCid(this.cid);
+                videoModel2.setTitle(this.videoTitle);
             }
             Serializable serializable2 = bundle2.getSerializable("list");
             List list = serializable2 instanceof List ? (List) serializable2 : null;
             if (list != null) {
-                this.O0 = list;
+                this.playlist = list;
             }
         }
     }

@@ -8,21 +8,21 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class g extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVideoModel> {
-    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter O0;
+public final class ChannelVideoListFragment extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVideoModel> {
+    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter videoAdapter;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
-    public long S0;
+    public long tagId;
 
     /* JADX INFO: renamed from: P0, reason: collision with root package name */
-    public final Lazy<NetworkManager> P0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: Q0, reason: collision with root package name */
-    public final int Q0 = 30;
+    public final int pageSize = 30;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public String R0 = "";
-    public String T0 = "";
+    public String offset = "";
+    public String channelTitle = "";
 
     @Override // com.xx.blbl.ui.fragment.b, androidx.fragment.app.Fragment
     public final void onHiddenChanged(boolean z7) {
@@ -30,7 +30,7 @@ public final class g extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVid
         if (z7) {
             return;
         }
-        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = this.O0;
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = this.videoAdapter;
         if (aVar != null) {
             aVar.restoreLastFocus();
         }
@@ -44,7 +44,7 @@ public final class g extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVid
      */
     @Override // androidx.fragment.app.Fragment
     public final void onViewCreated(View view, Bundle bundle) {
-        setTitle(this.T0);
+        setTitle(this.channelTitle);
     }
 
     @Override // com.xx.blbl.ui.j
@@ -55,18 +55,18 @@ public final class g extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVid
     @Override // com.xx.blbl.ui.fragment.b
     public final com.xx.blbl.ui.BaseListAdapter createAdapter() {
         com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(1);
-        this.O0 = aVar;
+        this.videoAdapter = aVar;
         return aVar;
     }
 
     @Override // com.xx.blbl.ui.fragment.b
     public final void loadPage(int i4) {
         if (i4 == 1) {
-            this.R0 = "";
+            this.offset = "";
         }
         this.isLoadingMore = true;
         setLoading(true);
-        f.a(this, i4);
+        ChannelVideoLoader.load(this, i4);
     }
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
@@ -75,11 +75,11 @@ public final class g extends com.xx.blbl.ui.fragment.BaseListFragment<ChannelVid
         super.onCreate(bundle);
         Bundle bundle2 = getArguments();
         if (bundle2 != null && (string = bundle2.getString("title")) != null) {
-            this.T0 = string;
+            this.channelTitle = string;
         }
         Bundle bundle3 = getArguments();
         if (bundle3 != null) {
-            this.S0 = bundle3.getLong("tagId");
+            this.tagId = bundle3.getLong("tagId");
         }
     }
 }

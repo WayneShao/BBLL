@@ -21,20 +21,20 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class k extends com.xx.blbl.ui.BaseFragment {
+public final class SeriesDetailFragment extends com.xx.blbl.ui.BaseFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public final Lazy<NetworkManager> G0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public SeriesDetailAdapter H0;
+    public SeriesDetailAdapter detailAdapter;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public RecyclerView I0;
-    public Long J0;
+    public RecyclerView recyclerView;
+    public Long seasonId;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public Long K0;
+    public Long episodeId;
 
     @Override // androidx.fragment.app.Fragment
     public final void onStart() {
@@ -65,17 +65,17 @@ public final class k extends com.xx.blbl.ui.BaseFragment {
             });
         }
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
-        this.I0 = recyclerView;
+        this.recyclerView = recyclerView;
         if (recyclerView != null) {
             recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext()));
         }
         SeriesDetailAdapter adapter = new SeriesDetailAdapter();
-        this.H0 = adapter;
-        RecyclerView recyclerView2 = this.I0;
+        this.detailAdapter = adapter;
+        RecyclerView recyclerView2 = this.recyclerView;
         if (recyclerView2 != null) {
             recyclerView2.setAdapter(adapter);
         }
-        SeriesDetailAdapter adapter2 = this.H0;
+        SeriesDetailAdapter adapter2 = this.detailAdapter;
         if (adapter2 != null) {
             adapter2.setItemFocus(new ItemFocus() {
                 @Override // com.xx.blbl.ui.adapter.video.ItemFocus
@@ -84,7 +84,7 @@ public final class k extends com.xx.blbl.ui.BaseFragment {
                     if (!"continueWatch".equals(tag) && !"followSeries".equals(tag)) {
                         return;
                     }
-                    RecyclerView list = k.this.I0;
+                    RecyclerView list = SeriesDetailFragment.this.recyclerView;
                     if (list != null) {
                         list.smoothScrollToPosition(0);
                     }
@@ -92,7 +92,7 @@ public final class k extends com.xx.blbl.ui.BaseFragment {
             });
         }
         setLoading(true);
-        j.a(this);
+        SeriesDetailLoader.load(this);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -112,7 +112,7 @@ public final class k extends com.xx.blbl.ui.BaseFragment {
                 episodeProgressModel.setLast_ep_id(j7);
                 episodeProgressModel.setLast_ep_index(str2);
                 episodeProgressModel.setLast_time(j8);
-                SeriesDetailAdapter adapter = this.H0;
+                SeriesDetailAdapter adapter = this.detailAdapter;
                 if (adapter != null) {
                     EpisodesDetailModel episodesDetailModel = adapter.getModel();
                     SeriesUserState user_status = episodesDetailModel != null ? episodesDetailModel.getUser_status() : null;
@@ -132,11 +132,11 @@ public final class k extends com.xx.blbl.ui.BaseFragment {
         super.onCreate(bundle);
         Bundle bundle2 = getArguments();
         if (bundle2 != null) {
-            this.J0 = Long.valueOf(bundle2.getLong("seasonId"));
+            this.seasonId = Long.valueOf(bundle2.getLong("seasonId"));
         }
         Bundle bundle3 = getArguments();
         if (bundle3 != null) {
-            this.K0 = Long.valueOf(bundle3.getLong("episodeId"));
+            this.episodeId = Long.valueOf(bundle3.getLong("episodeId"));
         }
         Bundle bundle4 = getArguments();
         if (bundle4 != null) {
@@ -147,13 +147,13 @@ public final class k extends com.xx.blbl.ui.BaseFragment {
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
         super.onDestroyView();
-        SeriesDetailAdapter adapter = this.H0;
+        SeriesDetailAdapter adapter = this.detailAdapter;
         if (adapter != null) {
             adapter.setModel(null);
             adapter.setItemFocus(null);
             adapter.notifyDataSetChanged();
         }
-        this.I0 = null;
-        this.H0 = null;
+        this.recyclerView = null;
+        this.detailAdapter = null;
     }
 }

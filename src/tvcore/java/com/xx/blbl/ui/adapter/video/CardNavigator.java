@@ -3,8 +3,8 @@ package com.xx.blbl.ui.adapter.video;
 import android.content.Context;
 import android.os.Bundle;
 import com.xx.blbl.ui.MainActivity;
-import com.xx.blbl.ui.fragment.detail.k;
-import com.xx.blbl.ui.fragment.detail.l;
+import com.xx.blbl.ui.fragment.detail.SeriesDetailFragment;
+import com.xx.blbl.ui.fragment.detail.UserSpaceFragment;
 
 /**
  * Series and user-space targets of the card grids.
@@ -28,7 +28,7 @@ public final class CardNavigator {
             return;
         }
         MainActivity activity = (MainActivity) context;
-        k fragment = new k();
+        SeriesDetailFragment fragment = new SeriesDetailFragment();
         Bundle bundle = new Bundle();
         bundle.putLong("seasonId", seasonId);
         if (episodeId != null) {
@@ -45,7 +45,7 @@ public final class CardNavigator {
             return;
         }
         MainActivity activity = (MainActivity) context;
-        l fragment = new l();
+        UserSpaceFragment fragment = new UserSpaceFragment();
         Bundle bundle = new Bundle();
         bundle.putString("mid", mid);
         bundle.putString("name", name);

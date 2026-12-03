@@ -11,21 +11,21 @@ import kotlinx.coroutines.launch
  * stores the payload and the page model on the adapter, rebinds everything,
  * then hides the spinner.
  */
-object n {
+object VideoDetailResponseHandler {
 
     @JvmStatic
-    fun a(fragment: p, response: BaseResponse<VideoDetailModel>?) {
+    fun handle(fragment: VideoDetailFragment, response: BaseResponse<VideoDetailModel>?) {
         fragment.mainScope.launch {
             val data = response?.data
             if (data != null) {
                 val owner = data.view?.owner
-                val video = fragment.N0
+                val video = fragment.videoModel
                 if (owner != null && video != null) {
                     video.owner = owner
                 }
-                val adapter = fragment.H0
+                val adapter = fragment.detailAdapter
                 if (adapter != null) {
-                    adapter.setVideo(fragment.N0)
+                    adapter.setVideo(fragment.videoModel)
                     adapter.setDetail(data)
                     adapter.notifyDataSetChanged()
                 }

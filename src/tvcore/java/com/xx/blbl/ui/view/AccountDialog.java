@@ -229,7 +229,7 @@ public final class AccountDialog extends AppCompatDialog {
         if (activity == null) {
             return;
         }
-        com.xx.blbl.ui.fragment.detail.l fragment = new com.xx.blbl.ui.fragment.detail.l();
+        com.xx.blbl.ui.fragment.detail.UserSpaceFragment fragment = new com.xx.blbl.ui.fragment.detail.UserSpaceFragment();
         Bundle bundle = new Bundle();
         bundle.putString("mid", mid);
         bundle.putString("name", name);

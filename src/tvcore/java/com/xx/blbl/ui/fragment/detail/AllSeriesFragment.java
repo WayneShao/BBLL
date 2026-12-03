@@ -24,73 +24,73 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class c extends com.xx.blbl.ui.BaseFragment {
+public final class AllSeriesFragment extends com.xx.blbl.ui.BaseFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public RecyclerView G0;
+    public RecyclerView recyclerView;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public WrapContentGirdLayoutManager H0;
+    public WrapContentGirdLayoutManager layoutManager;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter I0;
-    public RecyclerView J0;
+    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter seriesAdapter;
+    public RecyclerView filterRecyclerView;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public FrameLayout K0;
+    public FrameLayout filterContainer;
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
-    public SeriesFilterAdapter L0;
-    public AppCompatTextView M0;
+    public SeriesFilterAdapter filterAdapter;
+    public AppCompatTextView topTitleView;
 
     /* JADX INFO: renamed from: N0, reason: collision with root package name */
-    public View N0;
-    public AppCompatImageView O0;
+    public View infoView;
+    public AppCompatImageView infoImageView;
 
     /* JADX INFO: renamed from: P0, reason: collision with root package name */
-    public AppCompatTextView P0;
+    public AppCompatTextView infoTextView;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
-    public boolean S0;
+    public boolean isFilterVisible;
 
     /* JADX INFO: renamed from: W0, reason: collision with root package name */
-    public int W0;
+    public int totalItemCount;
 
     /* JADX INFO: renamed from: Y0, reason: collision with root package name */
-    public boolean Y0;
+    public boolean isLoadingMore;
 
     /* JADX INFO: renamed from: Q0, reason: collision with root package name */
-    public int Q0 = 1;
+    public int seasonType = 1;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public int R0 = -215;
+    public int filterSlideDistance = -215;
 
-    public final Lazy<NetworkManager> T0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: U0, reason: collision with root package name */
-    public int U0 = 1;
+    public int currentPage = 1;
 
     /* JADX INFO: renamed from: V0, reason: collision with root package name */
-    public boolean V0 = true;
+    public boolean hasMorePages = true;
 
     /* JADX INFO: renamed from: X0, reason: collision with root package name */
-    public final int X0 = 12;
+    public final int loadMoreThreshold = 12;
 
-    public static final void j0(c cVar) {
+    public static final void showEmptyInfo(AllSeriesFragment cVar) {
         if (cVar.isAdded()) {
-            View view = cVar.N0;
+            View view = cVar.infoView;
             if (view == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewInfo");
                 throw null;
             }
             view.setVisibility(0);
-            AppCompatImageView appCompatImageView = cVar.O0;
+            AppCompatImageView appCompatImageView = cVar.infoImageView;
             if (appCompatImageView == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("imageInfo");
                 throw null;
             }
             appCompatImageView.setImageResource(R.mipmap.empty);
-            AppCompatTextView appCompatTextView = cVar.P0;
+            AppCompatTextView appCompatTextView = cVar.infoTextView;
             if (appCompatTextView != null) {
                 appCompatTextView.setText(cVar.getString(R.string.empty_data));
             } else {
@@ -105,7 +105,7 @@ public final class c extends com.xx.blbl.ui.BaseFragment {
         if (z7) {
             return;
         }
-        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = this.I0;
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = this.seriesAdapter;
         if (aVar != null) {
             aVar.restoreLastFocus();
         } else {
@@ -130,46 +130,46 @@ public final class c extends com.xx.blbl.ui.BaseFragment {
                 }
             });
         }
-        this.N0 = view.findViewById(R.id.view_info);
-        this.O0 = (AppCompatImageView) view.findViewById(R.id.image_info);
-        this.P0 = (AppCompatTextView) view.findViewById(R.id.text_info);
-        this.M0 = (AppCompatTextView) view.findViewById(R.id.text_top_title);
-        this.K0 = (FrameLayout) view.findViewById(R.id.viewFilter);
+        this.infoView = view.findViewById(R.id.view_info);
+        this.infoImageView = (AppCompatImageView) view.findViewById(R.id.image_info);
+        this.infoTextView = (AppCompatTextView) view.findViewById(R.id.text_info);
+        this.topTitleView = (AppCompatTextView) view.findViewById(R.id.text_top_title);
+        this.filterContainer = (FrameLayout) view.findViewById(R.id.viewFilter);
 
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
-        this.G0 = recyclerView;
+        this.recyclerView = recyclerView;
         WrapContentGirdLayoutManager layoutManager =
                 new WrapContentGirdLayoutManager(view.getContext(), 6);
-        this.H0 = layoutManager;
+        this.layoutManager = layoutManager;
         if (recyclerView != null) {
             recyclerView.setLayoutManager(layoutManager);
         }
         com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(5);
-        this.I0 = adapter;
+        this.seriesAdapter = adapter;
         if (recyclerView != null) {
             recyclerView.setAdapter(adapter);
         }
 
         RecyclerView recyclerViewFilter = (RecyclerView) view.findViewById(R.id.recyclerViewFilter);
-        this.J0 = recyclerViewFilter;
+        this.filterRecyclerView = recyclerViewFilter;
         if (recyclerViewFilter != null) {
             recyclerViewFilter.setLayoutManager(new LinearLayoutManager(view.getContext()));
         }
         SeriesFilterAdapter filterAdapter =
-                new SeriesFilterAdapter(new a(this), () -> this.l0(true));
-        this.L0 = filterAdapter;
+                new SeriesFilterAdapter(new AllSeriesCallback(this), () -> this.setFilterPanelVisible(true));
+        this.filterAdapter = filterAdapter;
         if (recyclerViewFilter != null) {
             recyclerViewFilter.setAdapter(filterAdapter);
         }
 
         Context context = view.getContext();
-        List<AllSeriesFilterModel> filters = SeriesFilters.forType(context, this.Q0);
+        List<AllSeriesFilterModel> filters = SeriesFilters.forType(context, this.seasonType);
         if (filters != null) {
             filterAdapter.replace(filters);
         }
         for (SeriesTypeEnum type : SeriesTypeEnum.values()) {
-            if (type.getType() == this.Q0) {
-                AppCompatTextView title = this.M0;
+            if (type.getType() == this.seasonType) {
+                AppCompatTextView title = this.topTitleView;
                 if (title != null) {
                     title.setText(type.getShowName());
                 }
@@ -177,12 +177,12 @@ public final class c extends com.xx.blbl.ui.BaseFragment {
             }
         }
 
-        this.R0 = -((int) getResources().getDimension(R.dimen.px215));
-        FrameLayout viewFilter = this.K0;
+        this.filterSlideDistance = -((int) getResources().getDimension(R.dimen.px215));
+        FrameLayout viewFilter = this.filterContainer;
         if (viewFilter != null) {
             ViewGroup.LayoutParams layoutParams = viewFilter.getLayoutParams();
             if (layoutParams instanceof ConstraintLayout.LayoutParams) {
-                ((ConstraintLayout.LayoutParams) layoutParams).setMarginEnd(this.R0);
+                ((ConstraintLayout.LayoutParams) layoutParams).setMarginEnd(this.filterSlideDistance);
             }
         }
 
@@ -190,57 +190,57 @@ public final class c extends com.xx.blbl.ui.BaseFragment {
             recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override // androidx.recyclerview.widget.RecyclerView.OnScrollListener
                 public void onScrolled(RecyclerView rv, int dx, int dy) {
-                    if (c.this.S0) {
-                        c.this.l0(false);
+                    if (AllSeriesFragment.this.isFilterVisible) {
+                        AllSeriesFragment.this.setFilterPanelVisible(false);
                     }
-                    WrapContentGirdLayoutManager manager = c.this.H0;
+                    WrapContentGirdLayoutManager manager = AllSeriesFragment.this.layoutManager;
                     if (manager != null) {
-                        c.this.W0 = manager.getItemCount();
+                        AllSeriesFragment.this.totalItemCount = manager.getItemCount();
                         int lastVisible = manager.findLastVisibleItemPosition();
-                        if (!c.this.Y0 && c.this.W0 <= lastVisible + c.this.X0 && c.this.V0) {
-                            c.this.U0++;
-                            c.this.k0();
+                        if (!AllSeriesFragment.this.isLoadingMore && AllSeriesFragment.this.totalItemCount <= lastVisible + AllSeriesFragment.this.loadMoreThreshold && AllSeriesFragment.this.hasMorePages) {
+                            AllSeriesFragment.this.currentPage++;
+                            AllSeriesFragment.this.loadSeriesPage();
                         }
                     }
                 }
             });
             recyclerView.post(() -> {
-                this.U0 = 1;
-                this.k0();
+                this.currentPage = 1;
+                this.loadSeriesPage();
             });
         }
     }
 
-    public final void k0() {
-        this.Y0 = true;
-        SeriesFilterAdapter adapter = this.L0;
+    public final void loadSeriesPage() {
+        this.isLoadingMore = true;
+        SeriesFilterAdapter adapter = this.filterAdapter;
         if (adapter == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapterFilter");
             throw null;
         }
-        NetworkManager networkManager = this.T0.getValue();
-        networkManager.getAllSeries(this.U0, this.Q0, adapter.filters(), new a(this));
+        NetworkManager networkManager = this.networkManager.getValue();
+        networkManager.getAllSeries(this.currentPage, this.seasonType, adapter.filters(), new AllSeriesCallback(this));
     }
 
-    public final void l0(boolean z7) {
+    public final void setFilterPanelVisible(boolean z7) {
         if (z7) {
-            if (this.S0) {
+            if (this.isFilterVisible) {
                 return;
             }
-            this.S0 = true;
-            FrameLayout frameLayout = this.K0;
+            this.isFilterVisible = true;
+            FrameLayout frameLayout = this.filterContainer;
             if (frameLayout == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewFilter");
                 throw null;
             }
-            ObjectAnimator objectAnimatorOfFloat = ObjectAnimator.ofFloat(frameLayout, "translationX", this.R0);
+            ObjectAnimator objectAnimatorOfFloat = ObjectAnimator.ofFloat(frameLayout, "translationX", this.filterSlideDistance);
             objectAnimatorOfFloat.setDuration(500L);
             objectAnimatorOfFloat.start();
             return;
         }
-        if (this.S0) {
-            this.S0 = false;
-            FrameLayout frameLayout2 = this.K0;
+        if (this.isFilterVisible) {
+            this.isFilterVisible = false;
+            FrameLayout frameLayout2 = this.filterContainer;
             if (frameLayout2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewFilter");
                 throw null;
@@ -256,7 +256,7 @@ public final class c extends com.xx.blbl.ui.BaseFragment {
         super.onCreate(bundle);
         Bundle bundle2 = getArguments();
         if (bundle2 != null) {
-            this.Q0 = bundle2.getInt("seasonType");
+            this.seasonType = bundle2.getInt("seasonType");
         }
     }
 }

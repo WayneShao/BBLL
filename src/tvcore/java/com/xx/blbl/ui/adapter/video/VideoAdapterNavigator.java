@@ -6,8 +6,8 @@ import android.text.TextUtils;
 import com.xx.blbl.model.video.HistoryVideoModel;
 import com.xx.blbl.model.video.VideoModel;
 import com.xx.blbl.ui.MainActivity;
-import com.xx.blbl.ui.fragment.detail.k;
-import com.xx.blbl.ui.fragment.detail.p;
+import com.xx.blbl.ui.fragment.detail.SeriesDetailFragment;
+import com.xx.blbl.ui.fragment.detail.VideoDetailFragment;
 import com.xx.blbl.ui.fragment.VideoPlayerFragment;
 import java.io.Serializable;
 import java.net.URL;
@@ -40,7 +40,7 @@ public final class VideoAdapterNavigator {
         }
         MainActivity activity = (MainActivity) context;
         if (activity.getSession().showVideoDetail && detailAllowed) {
-            p fragment = new p();
+            VideoDetailFragment fragment = new VideoDetailFragment();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", model);
             bundle.putSerializable("list", (Serializable) list);
@@ -63,7 +63,7 @@ public final class VideoAdapterNavigator {
         }
         MainActivity activity = (MainActivity) context;
         if (activity.getSession().showVideoDetail && detailAllowed) {
-            p fragment = new p();
+            VideoDetailFragment fragment = new VideoDetailFragment();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", model);
             fragment.setArguments(bundle);
@@ -88,7 +88,7 @@ public final class VideoAdapterNavigator {
         }
         boolean live = isLive(historyVideoModel);
         if (activity.getSession().showVideoDetail && !live) {
-            p fragment = new p();
+            VideoDetailFragment fragment = new VideoDetailFragment();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
             fragment.setArguments(bundle);
@@ -123,7 +123,7 @@ public final class VideoAdapterNavigator {
             activity.pushFragment(fragment, TAG_PLAYER);
             return;
         }
-        p fragment2 = new p();
+        VideoDetailFragment fragment2 = new VideoDetailFragment();
         Bundle bundle2 = new Bundle();
         bundle2.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
         bundle2.putSerializable("list", (Serializable) VideoModels.fromHistoryList(list));
@@ -147,7 +147,7 @@ public final class VideoAdapterNavigator {
             if (isSeason(last)) {
                 long seasonId = Long.parseLong(last.replace("ss", ""));
                 String title = historyVideoModel.getTitle();
-                k fragment = new k();
+                SeriesDetailFragment fragment = new SeriesDetailFragment();
                 Bundle bundle = new Bundle();
                 bundle.putLong("seasonId", seasonId);
                 bundle.putSerializable("title", title);

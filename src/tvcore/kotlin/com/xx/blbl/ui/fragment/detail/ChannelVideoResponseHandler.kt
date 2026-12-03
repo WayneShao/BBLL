@@ -11,20 +11,20 @@ import kotlinx.coroutines.launch
  * back to the top, later pages append; an empty page leaves the list
  * untouched. The spinner is always hidden.
  */
-object e {
+object ChannelVideoResponseHandler {
 
     @JvmStatic
-    fun a(fragment: g, response: BaseResponse<GetVideoByChannelWrapper>?, page: Int) {
+    fun handle(fragment: ChannelVideoListFragment, response: BaseResponse<GetVideoByChannelWrapper>?, page: Int) {
         fragment.mainScope.launch {
             val list = response?.data?.list
             if (list != null) {
                 if (list.isNotEmpty()) {
                     fragment.showContent()
                     if (page == 1) {
-                        fragment.O0.replaceItems(list)
+                        fragment.videoAdapter.replaceItems(list)
                         fragment.scrollToTop()
                     } else {
-                        fragment.O0.appendItems(list)
+                        fragment.videoAdapter.appendItems(list)
                     }
                 }
             }

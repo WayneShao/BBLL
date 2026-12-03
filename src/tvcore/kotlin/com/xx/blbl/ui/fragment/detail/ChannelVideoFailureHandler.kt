@@ -9,10 +9,10 @@ import kotlinx.coroutines.launch
  * generated `SuspendLambda`; this is the same body written as a real
  * coroutine on the fragment's main-thread scope.
  */
-object d {
+object ChannelVideoFailureHandler {
 
     @JvmStatic
-    fun a(fragment: g, page: Int) {
+    fun handle(fragment: ChannelVideoListFragment, page: Int) {
         fragment.mainScope.launch {
             if (page == 1) {
                 fragment.showNetworkError()

@@ -12,28 +12,28 @@ import kotlinx.coroutines.launch
  * request runs on the fragment's IO scope; the result and failure hops are
  * launched on the main scope by [e] and [d].
  */
-object f {
+object ChannelVideoLoader {
 
     @JvmStatic
-    fun a(fragment: g, page: Int) {
+    fun load(fragment: ChannelVideoListFragment, page: Int) {
         fragment.getIoScope().launch {
-            fragment.P0.value.getVideosByNewChannel(
-                fragment.S0,
-                fragment.R0,
-                fragment.Q0,
+            fragment.networkManager.value.getVideosByNewChannel(
+                fragment.tagId,
+                fragment.offset,
+                fragment.pageSize,
                 object : NetResultCallback<BaseResponse<GetVideoByChannelWrapper>> {
                     override fun onFailure(throwable: Throwable?) {
                         fragment.isLoadingMore = false
-                        d.a(fragment, page)
+                        ChannelVideoFailureHandler.handle(fragment, page)
                     }
 
                     override fun onResponse(response: BaseResponse<GetVideoByChannelWrapper>?) {
                         fragment.isLoadingMore = false
-                        e.a(fragment, response, page)
+                        ChannelVideoResponseHandler.handle(fragment, response, page)
                         val data = response?.data
                         val offset = data?.offset
                         if (offset != null) {
-                            fragment.R0 = offset
+                            fragment.offset = offset
                         }
                         if (data != null) {
                             fragment.setHasMorePages(data.has_more)

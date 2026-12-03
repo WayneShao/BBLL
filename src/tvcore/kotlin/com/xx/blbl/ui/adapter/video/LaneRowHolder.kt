@@ -7,7 +7,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.xx.blbl.R
 import com.xx.blbl.ui.MainActivity
-import com.xx.blbl.ui.fragment.detail.c
+import com.xx.blbl.ui.fragment.detail.AllSeriesFragment
 import com.xx.blbl.ui.adapter.video.LaneGridAdapter
 
 /**
@@ -49,7 +49,7 @@ class LaneRowHolder(view: View) : RecyclerView.ViewHolder(view), View.OnClickLis
         }
         val context = root.context
         if (context is MainActivity) {
-            val fragment = c()
+            val fragment = AllSeriesFragment()
             val bundle = Bundle()
             bundle.putInt("seasonType", type)
             fragment.arguments = bundle

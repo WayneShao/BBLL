@@ -259,8 +259,8 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
             activity.pushFragment(fragment, "search");
             return;
         }
-        com.xx.blbl.ui.fragment.detail.g fragment =
-                new com.xx.blbl.ui.fragment.detail.g();
+        com.xx.blbl.ui.fragment.detail.ChannelVideoListFragment fragment =
+                new com.xx.blbl.ui.fragment.detail.ChannelVideoListFragment();
         Bundle bundle = new Bundle();
         bundle.putString("title", name);
         bundle.putLong("tagId", tag.getTag_id());

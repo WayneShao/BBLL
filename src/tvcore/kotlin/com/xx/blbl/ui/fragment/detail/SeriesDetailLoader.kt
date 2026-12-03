@@ -12,21 +12,21 @@ import kotlinx.coroutines.launch
  * hands the throwable to [h], a response hands the payload to [i], both on the
  * main scope.
  */
-object j {
+object SeriesDetailLoader {
 
     @JvmStatic
-    fun a(fragment: k) {
+    fun load(fragment: SeriesDetailFragment) {
         fragment.getIoScope().launch {
-            fragment.G0.value.getVideoEpisodes(
-                fragment.J0,
-                fragment.K0,
+            fragment.networkManager.value.getVideoEpisodes(
+                fragment.seasonId,
+                fragment.episodeId,
                 object : NetResultCallback<Base2Response<EpisodesDetailModel>> {
                     override fun onFailure(throwable: Throwable?) {
-                        h.a(fragment, throwable)
+                        SeriesDetailFailureHandler.handle(fragment, throwable)
                     }
 
                     override fun onResponse(response: Base2Response<EpisodesDetailModel>?) {
-                        i.a(fragment, response)
+                        SeriesDetailResponseHandler.handle(fragment, response)
                     }
                 },
             )

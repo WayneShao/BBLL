@@ -30,49 +30,49 @@ import org.koin.java.KoinJavaComponent;
  * page of the user dynamic feed through {@code getUserDynamic}; the first page
  * replaces the list, later pages append.</p>
  */
-public final class l extends com.xx.blbl.ui.BaseFragment {
+public final class UserSpaceFragment extends com.xx.blbl.ui.BaseFragment {
 
     /** Shipped {@code G0}: the network manager, resolved from Koin. */
-    public final Lazy<NetworkManager> G0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /** Shipped {@code H0}: the video grid. */
-    public RecyclerView H0;
+    public RecyclerView recyclerView;
 
     /** Shipped {@code I0}: the header + video adapter. */
-    public com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter I0;
+    public com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter videoAdapter;
 
     /** Shipped {@code J0}: the four-span grid layout manager. */
-    public WrapContentGirdLayoutManager J0;
+    public WrapContentGirdLayoutManager layoutManager;
 
     /** Shipped {@code K0}: the user id of the page. */
-    public String K0 = "";
+    public String userMid = "";
 
     /** Shipped {@code L0}: the user name shown in the header. */
-    public String L0 = "";
+    public String userName = "";
 
     /** Shipped {@code M0}: the avatar shown in the header. */
-    public String M0 = "";
+    public String userAvatar = "";
 
     /** Shipped {@code N0}: the page number, 1-based. */
-    public int N0 = 1;
+    public int currentPage = 1;
 
     /** Shipped {@code O0}: false once the feed reported no more items. */
-    public boolean O0;
+    public boolean hasMorePages;
 
     /** Shipped {@code P0}: the item count read on the last scroll event. */
-    public int P0;
+    public int totalItemCount;
 
     /** Shipped {@code Q0}: the scroll threshold of the next page. */
-    public final int Q0 = 12;
+    public final int loadMoreThreshold = 12;
 
     /** Shipped {@code R0}: true while a page request is in flight. */
-    public boolean R0;
+    public boolean isLoadingMore;
 
     @Override // androidx.fragment.app.Fragment
     public void onHiddenChanged(boolean hidden) {
         com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter;
         View view;
-        if (!hidden && (adapter = this.I0) != null && (view = adapter.lastFocusedView) != null) {
+        if (!hidden && (adapter = this.videoAdapter) != null && (view = adapter.lastFocusedView) != null) {
             view.requestFocus();
         }
     }
@@ -89,68 +89,68 @@ public final class l extends com.xx.blbl.ui.BaseFragment {
             back.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (l.this.hostActivity != null) {
-                        l.this.hostActivity.onBackPressed();
+                    if (UserSpaceFragment.this.hostActivity != null) {
+                        UserSpaceFragment.this.hostActivity.onBackPressed();
                     }
                 }
             });
         }
-        this.H0 = view.findViewById(R.id.recyclerView);
+        this.recyclerView = view.findViewById(R.id.recyclerView);
         WrapContentGirdLayoutManager layoutManager =
                 new WrapContentGirdLayoutManager(view.getContext(), 4);
-        this.J0 = layoutManager;
+        this.layoutManager = layoutManager;
         layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override
             public int getSpanSize(int position) {
                 return position == 0 ? 4 : 1;
             }
         });
-        RecyclerView grid = this.H0;
+        RecyclerView grid = this.recyclerView;
         if (grid != null) {
-            grid.setLayoutManager(this.J0);
+            grid.setLayoutManager(this.layoutManager);
         }
         com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = new com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter();
-        this.I0 = adapter;
-        RecyclerView grid2 = this.H0;
+        this.videoAdapter = adapter;
+        RecyclerView grid2 = this.recyclerView;
         if (grid2 != null) {
             grid2.setAdapter(adapter);
         }
-        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter2 = this.I0;
+        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter2 = this.videoAdapter;
         if (adapter2 != null) {
-            adapter2.userMid = this.K0;
-            adapter2.userName = this.L0;
-            adapter2.userAvatar = this.M0;
+            adapter2.userMid = this.userMid;
+            adapter2.userName = this.userName;
+            adapter2.userAvatar = this.userAvatar;
             adapter2.notifyItemChanged(0);
         }
-        RecyclerView grid3 = this.H0;
+        RecyclerView grid3 = this.recyclerView;
         if (grid3 != null) {
             grid3.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                    WrapContentGirdLayoutManager manager = l.this.J0;
+                    WrapContentGirdLayoutManager manager = UserSpaceFragment.this.layoutManager;
                     if (manager == null) {
                         return;
                     }
-                    l.this.P0 = manager.getItemCount();
+                    UserSpaceFragment.this.totalItemCount = manager.getItemCount();
                     int lastVisible = manager.findLastVisibleItemPosition();
-                    if (!l.this.R0 && l.this.P0 <= lastVisible + l.this.Q0 && l.this.O0) {
-                        l.this.N0++;
-                        l.this.j0();
+                    if (!UserSpaceFragment.this.isLoadingMore && UserSpaceFragment.this.totalItemCount <= lastVisible + UserSpaceFragment.this.loadMoreThreshold && UserSpaceFragment.this.hasMorePages) {
+                        UserSpaceFragment.this.currentPage++;
+                        UserSpaceFragment.this.loadDynamicPage();
                     }
                 }
             });
         }
-        RecyclerView grid4 = this.H0;
+        RecyclerView grid4 = this.recyclerView;
         if (grid4 != null) {
             grid4.post(new Runnable() {
                 @Override
                 public void run() {
-                    l.this.N0 = 1;
-                    l.this.j0();
+                    UserSpaceFragment.this.currentPage = 1;
+                    UserSpaceFragment.this.loadDynamicPage();
                 }
             });
         }
-        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter3 = this.I0;
+        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter3 = this.videoAdapter;
         if (adapter3 == null) {
             return;
         }
@@ -160,30 +160,30 @@ public final class l extends com.xx.blbl.ui.BaseFragment {
                 if (!"follow".equals(focused != null ? focused.getTag() : null)) {
                     return;
                 }
-                if (l.this.H0 != null) {
-                    l.this.H0.smoothScrollToPosition(0);
+                if (UserSpaceFragment.this.recyclerView != null) {
+                    UserSpaceFragment.this.recyclerView.smoothScrollToPosition(0);
                 }
             }
         };
     }
 
     /** Loads the page {@link #N0} of the user dynamic feed. */
-    public void j0() {
-        this.R0 = true;
-        if (this.N0 == 1) {
+    public void loadDynamicPage() {
+        this.isLoadingMore = true;
+        if (this.currentPage == 1) {
             setLoading(true);
         }
-        this.G0.getValue().getUserDynamic(this.K0, this.N0, 20,
+        this.networkManager.getValue().getUserDynamic(this.userMid, this.currentPage, 20,
                 new NetResultCallback<BaseResponse<UserDynamicResponse>>() {
                     @Override
                     public void onFailure(Throwable throwable) {
-                        Context context = l.this.getContext();
+                        Context context = UserSpaceFragment.this.getContext();
                         if (context != null) {
                             InAppToast.show(context,
                                     String.valueOf(throwable != null ? throwable.getMessage() : null), 0);
                         }
-                        l.this.R0 = false;
-                        l.this.setLoading(false);
+                        UserSpaceFragment.this.isLoadingMore = false;
+                        UserSpaceFragment.this.setLoading(false);
                     }
 
                     @Override
@@ -192,10 +192,10 @@ public final class l extends com.xx.blbl.ui.BaseFragment {
                         List<VideoModel> archives = data != null ? data.getArchives() : null;
                         if (archives != null) {
                             if (archives.isEmpty()) {
-                                l.this.O0 = false;
-                            } else if (l.this.N0 == 1) {
-                                l.this.O0 = true;
-                                com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = l.this.I0;
+                                UserSpaceFragment.this.hasMorePages = false;
+                            } else if (UserSpaceFragment.this.currentPage == 1) {
+                                UserSpaceFragment.this.hasMorePages = true;
+                                com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = UserSpaceFragment.this.videoAdapter;
                                 if (adapter != null) {
                                     adapter.lastFocusedView = null;
                                     ArrayList<VideoModel> items = adapter.items;
@@ -206,7 +206,7 @@ public final class l extends com.xx.blbl.ui.BaseFragment {
                                     adapter.notifyItemRangeChanged(1, items.size() + 1);
                                 }
                             } else {
-                                com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = l.this.I0;
+                                com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = UserSpaceFragment.this.videoAdapter;
                                 if (adapter != null) {
                                     ArrayList<VideoModel> items = adapter.items;
                                     int size = items.size();
@@ -219,8 +219,8 @@ public final class l extends com.xx.blbl.ui.BaseFragment {
                                 }
                             }
                         }
-                        l.this.R0 = false;
-                        l.this.setLoading(false);
+                        UserSpaceFragment.this.isLoadingMore = false;
+                        UserSpaceFragment.this.setLoading(false);
                     }
                 });
     }
@@ -232,15 +232,15 @@ public final class l extends com.xx.blbl.ui.BaseFragment {
         if (arguments != null) {
             String mid = arguments.getString("mid");
             if (mid != null) {
-                this.K0 = mid;
+                this.userMid = mid;
             }
             String name = arguments.getString("name");
             if (name != null) {
-                this.L0 = name;
+                this.userName = name;
             }
             String avatar = arguments.getString("avatar");
             if (avatar != null) {
-                this.M0 = avatar;
+                this.userAvatar = avatar;
             }
         }
     }

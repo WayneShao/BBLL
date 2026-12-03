@@ -19,22 +19,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapper>>, com.xx.blbl.ui.adapter.OnItemClickListener {
+public final class AllSeriesCallback implements NetResultCallback<BaseResponse<GetAllSeriesWrapper>>, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ c a;
+    public final /* synthetic */ AllSeriesFragment fragment;
 
-    public /* synthetic */ a(c cVar) {
-        this.a = cVar;
+    public /* synthetic */ AllSeriesCallback(AllSeriesFragment cVar) {
+        this.fragment = cVar;
     }
 
     @Override // a5.c
     public void onClick(View view, int i4) {
-        c cVar = this.a;
-        if (!cVar.S0) {
-            cVar.l0(true);
+        AllSeriesFragment cVar = this.fragment;
+        if (!cVar.isFilterVisible) {
+            cVar.setFilterPanelVisible(true);
         }
-        SeriesFilterAdapter adapter = cVar.L0;
+        SeriesFilterAdapter adapter = cVar.filterAdapter;
         if (adapter == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapterFilter");
             throw null;
@@ -52,30 +52,30 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
         builder.setTitle(model.getTitle());
         builder.setSingleChoiceItems(titles.toArray(new CharSequence[0]),
-                model.getCurrentSelect(), new b(cVar, i4));
+                model.getCurrentSelect(), new AllSeriesFilterDialogListener(cVar, i4));
         Presentation.show(builder.create());
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onFailure(Throwable th) {
-        c cVar = this.a;
-        cVar.Y0 = false;
-        if (cVar.U0 == 1) {
+        AllSeriesFragment cVar = this.fragment;
+        cVar.isLoadingMore = false;
+        if (cVar.currentPage == 1) {
             String message = String.valueOf(th != null ? th.getMessage() : null);
             if (cVar.isAdded()) {
-                View view = cVar.N0;
+                View view = cVar.infoView;
                 if (view == null) {
                     kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewInfo");
                     throw null;
                 }
                 view.setVisibility(0);
-                AppCompatImageView image = cVar.O0;
+                AppCompatImageView image = cVar.infoImageView;
                 if (image == null) {
                     kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("imageInfo");
                     throw null;
                 }
                 image.setImageResource(R.mipmap.net_error);
-                AppCompatTextView text = cVar.P0;
+                AppCompatTextView text = cVar.infoTextView;
                 if (text == null) {
                     kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("textInfo");
                     throw null;
@@ -87,36 +87,36 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onResponse(BaseResponse<GetAllSeriesWrapper> baseResponse) {
-        c cVar = this.a;
-        View view = cVar.N0;
+        AllSeriesFragment cVar = this.fragment;
+        View view = cVar.infoView;
         if (view == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("viewInfo");
             throw null;
         }
         view.setVisibility(8);
-        cVar.Y0 = false;
+        cVar.isLoadingMore = false;
         boolean handled = false;
         GetAllSeriesWrapper wrapper = baseResponse != null ? baseResponse.getData() : null;
         List<LaneItemModel> list = wrapper != null ? wrapper.getList() : null;
         if (list != null) {
             if (!list.isEmpty()) {
-                if (cVar.U0 == 1) {
-                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter = cVar.I0;
+                if (cVar.currentPage == 1) {
+                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter = cVar.seriesAdapter;
                     if (adapter == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
                     }
                     adapter.replaceItems(list);
                     adapter.hasMore = true;
-                    cVar.V0 = true;
-                    RecyclerView recyclerView = cVar.G0;
+                    cVar.hasMorePages = true;
+                    RecyclerView recyclerView = cVar.recyclerView;
                     if (recyclerView == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("recyclerView");
                         throw null;
                     }
                     recyclerView.smoothScrollToPosition(0);
                 } else {
-                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter2 = cVar.I0;
+                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter2 = cVar.seriesAdapter;
                     if (adapter2 == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
@@ -124,21 +124,21 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
                     adapter2.appendItems(list);
                 }
                 if (list.size() < 24) {
-                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter3 = cVar.I0;
+                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter3 = cVar.seriesAdapter;
                     if (adapter3 == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
                     }
                     adapter3.hasMore = false;
-                    cVar.V0 = false;
+                    cVar.hasMorePages = false;
                 }
-            } else if (cVar.U0 == 1) {
-                c.j0(cVar);
+            } else if (cVar.currentPage == 1) {
+                AllSeriesFragment.showEmptyInfo(cVar);
             }
             handled = true;
         }
-        if (!handled && cVar.U0 == 1) {
-            c.j0(cVar);
+        if (!handled && cVar.currentPage == 1) {
+            AllSeriesFragment.showEmptyInfo(cVar);
         }
     }
 }

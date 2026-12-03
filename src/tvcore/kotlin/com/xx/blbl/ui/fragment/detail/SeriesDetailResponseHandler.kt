@@ -10,14 +10,14 @@ import kotlinx.coroutines.launch
  * Port of the shipped `i` coroutine. Stores the payload on the adapter,
  * rebinds the head row and, when episodes are present, the episode row.
  */
-object i {
+object SeriesDetailResponseHandler {
 
     @JvmStatic
-    fun a(fragment: k, response: Base2Response<EpisodesDetailModel>?) {
+    fun handle(fragment: SeriesDetailFragment, response: Base2Response<EpisodesDetailModel>?) {
         fragment.mainScope.launch {
             fragment.setLoading(false)
             val result = response?.result
-            val adapter = fragment.H0
+            val adapter = fragment.detailAdapter
             if (result != null && adapter != null) {
                 adapter.setModel(result)
                 adapter.notifyItemChanged(0)

@@ -166,10 +166,10 @@ public final class MainActivity extends FragmentActivity {
             }
         }
         Fragment componentCallbacksC0311xF4 = getSupportFragmentManager().findFragmentByTag("allSeries");
-        if (componentCallbacksC0311xF4 != null && (componentCallbacksC0311xF4 instanceof com.xx.blbl.ui.fragment.detail.c)) {
-            com.xx.blbl.ui.fragment.detail.c cVar = (com.xx.blbl.ui.fragment.detail.c) componentCallbacksC0311xF4;
-            if (cVar.isVisible() && cVar.S0) {
-                cVar.l0(false);
+        if (componentCallbacksC0311xF4 != null && (componentCallbacksC0311xF4 instanceof com.xx.blbl.ui.fragment.detail.AllSeriesFragment)) {
+            com.xx.blbl.ui.fragment.detail.AllSeriesFragment cVar = (com.xx.blbl.ui.fragment.detail.AllSeriesFragment) componentCallbacksC0311xF4;
+            if (cVar.isVisible() && cVar.isFilterVisible) {
+                cVar.setFilterPanelVisible(false);
                 return;
             }
         }

@@ -28,8 +28,8 @@ import com.xx.blbl.AppController;
 import com.xx.blbl.analytics.AppAnalytics;
 import com.xx.blbl.network.NetworkManager;
 import com.xx.blbl.platform.Presentation;
-import com.xx.blbl.ui.fragment.main.B;
-import com.xx.blbl.ui.fragment.main.J;
+import com.xx.blbl.ui.fragment.main.LegacySearchFragment;
+import com.xx.blbl.ui.fragment.main.SearchFragment;
 import com.xx.blbl.ui.fragment.main.RecentSearches;
 import com.xx.blbl.ui.fragment.VideoPlayerFragment;
 import com.xx.blbl.ui.view.TabBarView;
@@ -110,29 +110,29 @@ public final class MainActivity extends FragmentActivity {
             }
         }
         Fragment componentCallbacksC0311xF2 = getSupportFragmentManager().findFragmentByTag("search");
-        if (componentCallbacksC0311xF2 != null && (componentCallbacksC0311xF2 instanceof B)) {
-            B b5 = (B) componentCallbacksC0311xF2;
+        if (componentCallbacksC0311xF2 != null && (componentCallbacksC0311xF2 instanceof LegacySearchFragment)) {
+            LegacySearchFragment b5 = (LegacySearchFragment) componentCallbacksC0311xF2;
             if (b5.isVisible()) {
-                ConstraintLayout constraintLayout = b5.O0;
+                ConstraintLayout constraintLayout = b5.resultContainer;
                 if (constraintLayout != null && constraintLayout.getVisibility() == 0) {
-                    ConstraintLayout constraintLayout2 = b5.O0;
+                    ConstraintLayout constraintLayout2 = b5.resultContainer;
                     if (constraintLayout2 != null) {
                         constraintLayout2.setVisibility(8);
                     }
-                    LinearLayoutCompat linearLayoutCompat = b5.L0;
+                    LinearLayoutCompat linearLayoutCompat = b5.hotSearchPanel;
                     if (linearLayoutCompat != null) {
                         linearLayoutCompat.setVisibility(0);
                     }
                     RecentSearches.restoreRecentSearches(b5);
                     return;
                 }
-                RecyclerView recyclerView = b5.H0;
+                RecyclerView recyclerView = b5.suggestRecyclerView;
                 if (recyclerView != null && recyclerView.getVisibility() == 0) {
-                    RecyclerView recyclerView2 = b5.H0;
+                    RecyclerView recyclerView2 = b5.suggestRecyclerView;
                     if (recyclerView2 != null) {
                         recyclerView2.setVisibility(8);
                     }
-                    LinearLayoutCompat linearLayoutCompat2 = b5.L0;
+                    LinearLayoutCompat linearLayoutCompat2 = b5.hotSearchPanel;
                     if (linearLayoutCompat2 == null) {
                         return;
                     }
@@ -142,13 +142,13 @@ public final class MainActivity extends FragmentActivity {
             }
         }
         Fragment componentCallbacksC0311xF3 = getSupportFragmentManager().findFragmentByTag("tab5");
-        if (componentCallbacksC0311xF3 != null && (componentCallbacksC0311xF3 instanceof J)) {
-            J j7 = (J) componentCallbacksC0311xF3;
+        if (componentCallbacksC0311xF3 != null && (componentCallbacksC0311xF3 instanceof SearchFragment)) {
+            SearchFragment j7 = (SearchFragment) componentCallbacksC0311xF3;
             if (j7.isVisible()) {
-                ConstraintLayout constraintLayout3 = j7.M0;
+                ConstraintLayout constraintLayout3 = j7.resultContainer;
                 if (constraintLayout3 != null && constraintLayout3.getVisibility() == 0) {
-                    j7.n0(false);
-                    AppCompatEditText appCompatEditText = j7.G0;
+                    j7.setResultsVisible(false);
+                    AppCompatEditText appCompatEditText = j7.searchEditText;
                     if (appCompatEditText != null) {
                         appCompatEditText.setText("");
                     }
@@ -261,43 +261,43 @@ public final class MainActivity extends FragmentActivity {
         Intrinsics.checkNotNullExpressionValue(viewFindViewById3, "findViewById(...)");
         ((AppCompatImageView) viewFindViewById3).setVisibility(themePreference == 3 ? View.VISIBLE : View.GONE);
         Fragment componentCallbacksC0311xF = getSupportFragmentManager().findFragmentByTag("tab0");
-        boolean z8 = componentCallbacksC0311xF instanceof com.xx.blbl.ui.fragment.main.n;
+        boolean z8 = componentCallbacksC0311xF instanceof com.xx.blbl.ui.fragment.main.HomeTabFragment;
         ArrayList<Fragment> arrayList = this.tabFragments;
         if (z8) {
             arrayList.add(componentCallbacksC0311xF);
         } else {
-            arrayList.add(new com.xx.blbl.ui.fragment.main.n());
+            arrayList.add(new com.xx.blbl.ui.fragment.main.HomeTabFragment());
         }
         printStream.println(componentCallbacksC0311xF);
         Fragment componentCallbacksC0311xF2 = getSupportFragmentManager().findFragmentByTag("tab1");
-        if (componentCallbacksC0311xF2 instanceof com.xx.blbl.ui.fragment.main.a) {
+        if (componentCallbacksC0311xF2 instanceof com.xx.blbl.ui.fragment.main.CategoryTabFragment) {
             arrayList.add(componentCallbacksC0311xF2);
         } else {
-            arrayList.add(new com.xx.blbl.ui.fragment.main.a());
+            arrayList.add(new com.xx.blbl.ui.fragment.main.CategoryTabFragment());
         }
         Fragment componentCallbacksC0311xF3 = getSupportFragmentManager().findFragmentByTag("tab2");
-        if (componentCallbacksC0311xF3 instanceof com.xx.blbl.ui.fragment.main.l) {
+        if (componentCallbacksC0311xF3 instanceof com.xx.blbl.ui.fragment.main.DynamicTabFragment) {
             arrayList.add(componentCallbacksC0311xF3);
         } else {
-            arrayList.add(new com.xx.blbl.ui.fragment.main.l());
+            arrayList.add(new com.xx.blbl.ui.fragment.main.DynamicTabFragment());
         }
         Fragment componentCallbacksC0311xF4 = getSupportFragmentManager().findFragmentByTag("tab3");
-        if (componentCallbacksC0311xF4 instanceof com.xx.blbl.ui.fragment.main.o) {
+        if (componentCallbacksC0311xF4 instanceof com.xx.blbl.ui.fragment.main.LiveTabFragment) {
             arrayList.add(componentCallbacksC0311xF4);
         } else {
-            arrayList.add(new com.xx.blbl.ui.fragment.main.o());
+            arrayList.add(new com.xx.blbl.ui.fragment.main.LiveTabFragment());
         }
         Fragment componentCallbacksC0311xF5 = getSupportFragmentManager().findFragmentByTag("tab4");
-        if (componentCallbacksC0311xF5 instanceof com.xx.blbl.ui.fragment.main.p) {
+        if (componentCallbacksC0311xF5 instanceof com.xx.blbl.ui.fragment.main.MeTabFragment) {
             arrayList.add(componentCallbacksC0311xF5);
         } else {
-            arrayList.add(new com.xx.blbl.ui.fragment.main.p());
+            arrayList.add(new com.xx.blbl.ui.fragment.main.MeTabFragment());
         }
         Fragment componentCallbacksC0311xF6 = getSupportFragmentManager().findFragmentByTag("tab5");
-        if (componentCallbacksC0311xF6 instanceof J) {
+        if (componentCallbacksC0311xF6 instanceof SearchFragment) {
             arrayList.add(componentCallbacksC0311xF6);
         } else {
-            arrayList.add(new J());
+            arrayList.add(new SearchFragment());
         }
         try {
             int i12 = getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1);
@@ -334,7 +334,7 @@ public final class MainActivity extends FragmentActivity {
                 }
             }
             if (lVar != null) {
-                if (lVar instanceof com.xx.blbl.ui.fragment.main.n) {
+                if (lVar instanceof com.xx.blbl.ui.fragment.main.HomeTabFragment) {
                     TabBarView tabBarView3 = this.leftTabView;
                     if (tabBarView3 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
@@ -342,7 +342,7 @@ public final class MainActivity extends FragmentActivity {
                     }
                     tabBarView3.a(0);
                     this.currentTabIndex = 0;
-                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.a) {
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.CategoryTabFragment) {
                     TabBarView tabBarView4 = this.leftTabView;
                     if (tabBarView4 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
@@ -350,7 +350,7 @@ public final class MainActivity extends FragmentActivity {
                     }
                     tabBarView4.a(1);
                     this.currentTabIndex = 1;
-                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.l) {
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.DynamicTabFragment) {
                     TabBarView tabBarView5 = this.leftTabView;
                     if (tabBarView5 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
@@ -358,7 +358,7 @@ public final class MainActivity extends FragmentActivity {
                     }
                     tabBarView5.a(2);
                     this.currentTabIndex = 2;
-                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.o) {
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.LiveTabFragment) {
                     TabBarView tabBarView6 = this.leftTabView;
                     if (tabBarView6 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
@@ -366,7 +366,7 @@ public final class MainActivity extends FragmentActivity {
                     }
                     tabBarView6.a(3);
                     this.currentTabIndex = 3;
-                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.p) {
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.MeTabFragment) {
                     TabBarView tabBarView7 = this.leftTabView;
                     if (tabBarView7 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
@@ -374,7 +374,7 @@ public final class MainActivity extends FragmentActivity {
                     }
                     tabBarView7.a(4);
                     this.currentTabIndex = 4;
-                } else if (lVar instanceof J) {
+                } else if (lVar instanceof SearchFragment) {
                     TabBarView tabBarView8 = this.leftTabView;
                     if (tabBarView8 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");

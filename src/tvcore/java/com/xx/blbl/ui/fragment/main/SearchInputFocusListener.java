@@ -5,7 +5,7 @@ import android.view.inputmethod.InputMethodManager;
 import kotlin.jvm.internal.Intrinsics;
 
 /* JADX INFO: loaded from: classes.dex */
-public final /* synthetic */ class r implements View.OnFocusChangeListener {
+public final /* synthetic */ class SearchInputFocusListener implements View.OnFocusChangeListener {
     @Override // android.view.View.OnFocusChangeListener
     public final void onFocusChange(View view, boolean z7) {
         Object systemService = view.getContext().getSystemService("input_method");

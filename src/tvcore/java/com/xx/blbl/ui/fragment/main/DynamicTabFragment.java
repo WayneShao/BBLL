@@ -37,92 +37,92 @@ import org.koin.java.KoinJavaComponent;
  * {@code S()} is the IO scope, {@code D0} the main scope, {@code V()} the
  * session holder and {@code e0}/{@code W}/{@code f0} the chrome helpers.</p>
  */
-public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
+public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public RecyclerView G0;
+    public RecyclerView uploaderRecyclerView;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public RecyclerView H0;
+    public RecyclerView videoRecyclerView;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter I0;
-    public DynamicVideoAdapter J0;
+    public com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter uploaderAdapter;
+    public DynamicVideoAdapter videoAdapter;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public WrapContentGirdLayoutManager K0;
+    public WrapContentGirdLayoutManager videoLayoutManager;
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
-    public LinearLayoutManager L0;
+    public LinearLayoutManager uploaderLayoutManager;
 
     /* JADX INFO: renamed from: P0, reason: collision with root package name */
-    public long P0;
+    public long dynamicOffset;
 
     /* JADX INFO: renamed from: Q0, reason: collision with root package name */
-    public boolean Q0;
+    public boolean hasMoreVideos;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public int R0;
-    public boolean T0;
+    public int videoItemCount;
+    public boolean isLoadingVideos;
 
     /* JADX INFO: renamed from: U0, reason: collision with root package name */
-    public boolean U0;
+    public boolean followingCacheApplied;
 
     /* JADX INFO: renamed from: W0, reason: collision with root package name */
-    public int W0;
+    public int uploaderItemCount;
 
     /* JADX INFO: renamed from: Y0, reason: collision with root package name */
-    public boolean Y0;
+    public boolean isLoadingUploaders;
 
     /* JADX INFO: renamed from: Z0, reason: collision with root package name */
-    public boolean Z0;
+    public boolean hasMoreUploaders;
 
     /* JADX INFO: renamed from: a1, reason: collision with root package name */
-    public int a1;
-    public final Lazy<NetworkManager> M0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
+    public int uploaderPage;
+    public final Lazy<NetworkManager> networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: N0, reason: collision with root package name */
-    public final com.xx.blbl.session.SessionState N0 = KoinJavaComponent.get(com.xx.blbl.session.SessionState.class, null, null);
-    public int O0 = 1;
+    public final com.xx.blbl.session.SessionState session = KoinJavaComponent.get(com.xx.blbl.session.SessionState.class, null, null);
+    public int videoPage = 1;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
-    public final int S0 = 12;
+    public final int videoLoadThreshold = 12;
 
     /* JADX INFO: renamed from: V0, reason: collision with root package name */
-    public final ArrayList V0 = new ArrayList();
+    public final ArrayList loadedUploaderMids = new ArrayList();
 
     /* JADX INFO: renamed from: X0, reason: collision with root package name */
-    public final int X0 = 12;
+    public final int uploaderLoadThreshold = 12;
 
-    public static final void j0(l lVar) {
-        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.I0;
+    public static final void loadDynamicVideos(DynamicTabFragment lVar) {
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.uploaderAdapter;
         if (dVar != null && dVar.selectedPosition == 0) {
-            lVar.T0 = true;
-            if (lVar.O0 == 1) {
+            lVar.isLoadingVideos = true;
+            if (lVar.videoPage == 1) {
                 lVar.setLoading(true);
-                lVar.P0 = 0L;
+                lVar.dynamicOffset = 0L;
             }
             BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicRequest(lVar, null));
             return;
         }
-        lVar.T0 = true;
-        if (lVar.O0 == 1) {
+        lVar.isLoadingVideos = true;
+        if (lVar.videoPage == 1) {
             lVar.setLoading(true);
         }
-        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = lVar.I0;
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = lVar.uploaderAdapter;
         if (dVar2 == null || TextUtils.isEmpty(dVar2.getSelectedUid())) {
             return;
         }
-        NetworkManager networkManager = lVar.M0.getValue();
-        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar3 = lVar.I0;
+        NetworkManager networkManager = lVar.networkManager.getValue();
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar3 = lVar.uploaderAdapter;
         Intrinsics.checkNotNull(dVar3);
-        networkManager.getUserDynamic(dVar3.getSelectedUid(), lVar.O0, 20, new DynamicTabCallback(lVar, 1));
+        networkManager.getUserDynamic(dVar3.getSelectedUid(), lVar.videoPage, 20, new DynamicTabCallback(lVar, 1));
     }
 
     @Override // androidx.fragment.app.Fragment
     public final void onHiddenChanged(boolean hidden) {
         DynamicVideoAdapter adapter;
-        if (hidden || (adapter = this.J0) == null) {
+        if (hidden || (adapter = this.videoAdapter) == null) {
             return;
         }
         adapter.restoreFocus();
@@ -155,7 +155,7 @@ public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
         Intrinsics.checkNotNullParameter(obj, "obj");
         if (obj instanceof List) {
             try {
-                DynamicVideoAdapter adapter = this.J0;
+                DynamicVideoAdapter adapter = this.videoAdapter;
                 if (adapter != null) {
                     adapter.replace((List) obj);
                 }
@@ -167,8 +167,8 @@ public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     @Override // com.xx.blbl.ui.j
     public final void onRetryLoad() {
-        if (this.N0.isSignedIn) {
-            k0();
+        if (this.session.isSignedIn) {
+            refreshDynamicTab();
             return;
         }
         MainActivity mainActivity = this.hostActivity;
@@ -179,56 +179,56 @@ public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     @Override // com.xx.blbl.ui.j
     public final void bindContentView(View view) {
-        this.G0 = (RecyclerView) view.findViewById(R.id.recyclerViewLeft);
-        this.H0 = (RecyclerView) view.findViewById(R.id.recyclerViewRight);
+        this.uploaderRecyclerView = (RecyclerView) view.findViewById(R.id.recyclerViewLeft);
+        this.videoRecyclerView = (RecyclerView) view.findViewById(R.id.recyclerViewRight);
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = new com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter(0);
-        this.I0 = dVar;
-        RecyclerView recyclerView = this.G0;
+        this.uploaderAdapter = dVar;
+        RecyclerView recyclerView = this.uploaderRecyclerView;
         if (recyclerView != null) {
             recyclerView.setAdapter(dVar);
         }
         LinearLayoutManager linearLayoutManager = new LinearLayoutManager(view.getContext());
-        this.L0 = linearLayoutManager;
-        RecyclerView recyclerView2 = this.G0;
+        this.uploaderLayoutManager = linearLayoutManager;
+        RecyclerView recyclerView2 = this.uploaderRecyclerView;
         if (recyclerView2 != null) {
             recyclerView2.setLayoutManager(linearLayoutManager);
         }
         DynamicVideoAdapter adapter = new DynamicVideoAdapter();
-        this.J0 = adapter;
-        RecyclerView recyclerView3 = this.H0;
+        this.videoAdapter = adapter;
+        RecyclerView recyclerView3 = this.videoRecyclerView;
         if (recyclerView3 != null) {
             recyclerView3.setAdapter(adapter);
         }
         WrapContentGirdLayoutManager wrapContentGirdLayoutManager = new WrapContentGirdLayoutManager(view.getContext(), 3);
-        this.K0 = wrapContentGirdLayoutManager;
-        RecyclerView recyclerView4 = this.H0;
+        this.videoLayoutManager = wrapContentGirdLayoutManager;
+        RecyclerView recyclerView4 = this.videoRecyclerView;
         if (recyclerView4 != null) {
             recyclerView4.setLayoutManager(wrapContentGirdLayoutManager);
         }
-        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = this.I0;
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = this.uploaderAdapter;
         if (dVar2 != null) {
             dVar2.itemClickListener = new DynamicTabCallback(this, 2);
         }
-        RecyclerView recyclerView5 = this.G0;
+        RecyclerView recyclerView5 = this.uploaderRecyclerView;
         if (recyclerView5 != null) {
-            recyclerView5.addOnScrollListener(new k(this, 0));
+            recyclerView5.addOnScrollListener(new DynamicScrollListener(this, 0));
         }
-        RecyclerView recyclerView6 = this.H0;
+        RecyclerView recyclerView6 = this.videoRecyclerView;
         if (recyclerView6 != null) {
-            recyclerView6.addOnScrollListener(new k(this, 1));
+            recyclerView6.addOnScrollListener(new DynamicScrollListener(this, 1));
         }
-        k0();
+        refreshDynamicTab();
     }
 
-    public final void k0() {
-        if (!this.N0.isSignedIn) {
+    public final void refreshDynamicTab() {
+        if (!this.session.isSignedIn) {
             String strN = getString(R.string.need_sign_in);
             Intrinsics.checkNotNullExpressionValue(strN, "getString(...)");
             showErrorPanel(R.mipmap.empty, strN);
         } else {
             showContent();
-            this.O0 = 1;
-            this.P0 = 0L;
+            this.videoPage = 1;
+            this.dynamicOffset = 0L;
             setLoading(true);
             BuildersKt.launch(getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new DynamicTabFirstLoad(this, null));
         }
@@ -238,13 +238,13 @@ public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
     public final void onMessageEvent(String str) {
         RecyclerView recyclerView;
         if ((Intrinsics.areEqual(str, "signIn") || Intrinsics.areEqual(str, "updateUserInfo")) && !isHidden()) {
-            k0();
+            refreshDynamicTab();
             return;
         }
         if ((Intrinsics.areEqual(str, "clickTab2") || Intrinsics.areEqual(str, "keyMenuPress")) && !isHidden()) {
-            k0();
+            refreshDynamicTab();
         } else {
-            if (!Intrinsics.areEqual(str, "backPressed") || isHidden() || (recyclerView = this.H0) == null) {
+            if (!Intrinsics.areEqual(str, "backPressed") || isHidden() || (recyclerView = this.videoRecyclerView) == null) {
                 return;
             }
             recyclerView.smoothScrollToPosition(0);
@@ -254,14 +254,14 @@ public final class l extends com.xx.blbl.ui.fragment.BaseTabFragment {
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
         super.onDestroyView();
-        this.K0 = null;
-        this.I0 = null;
-        DynamicVideoAdapter adapter = this.J0;
+        this.videoLayoutManager = null;
+        this.uploaderAdapter = null;
+        DynamicVideoAdapter adapter = this.videoAdapter;
         if (adapter != null) {
             adapter.clear();
         }
-        this.J0 = null;
-        this.H0 = null;
-        this.G0 = null;
+        this.videoAdapter = null;
+        this.videoRecyclerView = null;
+        this.uploaderRecyclerView = null;
     }
 }

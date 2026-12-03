@@ -31,9 +31,9 @@ public final class FollowingPageCallback implements NetResultCallback {
     public final int a;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final l b;
+    public final DynamicTabFragment b;
 
-    public FollowingPageCallback(l lVar, int i4) {
+    public FollowingPageCallback(DynamicTabFragment lVar, int i4) {
         this.a = i4;
         this.b = lVar;
     }
@@ -42,13 +42,13 @@ public final class FollowingPageCallback implements NetResultCallback {
     public final void onFailure(Throwable th) {
         switch (this.a) {
             case 0:
-                l lVar = this.b;
+                DynamicTabFragment lVar = this.b;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFailureHop(lVar, th, null));
                 break;
             default:
-                l lVar2 = this.b;
-                lVar2.Y0 = false;
-                lVar2.a1--;
+                DynamicTabFragment lVar2 = this.b;
+                lVar2.isLoadingUploaders = false;
+                lVar2.uploaderPage--;
                 break;
         }
     }
@@ -60,21 +60,21 @@ public final class FollowingPageCallback implements NetResultCallback {
         List<UserInfoModel> list;
         switch (this.a) {
             case 0:
-                l lVar = this.b;
-                lVar.T0 = true;
+                DynamicTabFragment lVar = this.b;
+                lVar.isLoadingVideos = true;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFirstPageHop((BaseResponse) obj, lVar, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                l lVar2 = this.b;
-                lVar2.Y0 = false;
+                DynamicTabFragment lVar2 = this.b;
+                lVar2.isLoadingUploaders = false;
                 ArrayList arrayList = new ArrayList();
                 if (baseResponse != null && (getFollowUserWrapper = (GetFollowUserWrapper) baseResponse.getData()) != null && (list = getFollowUserWrapper.getList()) != null) {
                     if (list.isEmpty()) {
-                        lVar2.Z0 = false;
+                        lVar2.hasMoreUploaders = false;
                     } else {
                         for (UserInfoModel userInfoModel : list) {
-                            if (!lVar2.V0.contains(userInfoModel.getMid())) {
+                            if (!lVar2.loadedUploaderMids.contains(userInfoModel.getMid())) {
                                 FollowingProfileModelWrapper followingProfileModelWrapper = new FollowingProfileModelWrapper();
                                 FollowingProfileModel followingProfileModel = new FollowingProfileModel();
                                 BaseUserModel baseUserModel = new BaseUserModel();
@@ -88,7 +88,7 @@ public final class FollowingPageCallback implements NetResultCallback {
                         }
                     }
                 }
-                if (!arrayList.isEmpty() && (dVar = lVar2.I0) != null) {
+                if (!arrayList.isEmpty() && (dVar = lVar2.uploaderAdapter) != null) {
                     ArrayList arrayList2 = dVar.items;
                     int size = arrayList2.size();
                     arrayList2.addAll(arrayList);
@@ -98,8 +98,8 @@ public final class FollowingPageCallback implements NetResultCallback {
                         dVar.notifyItemRangeInserted(size, arrayList2.size());
                     }
                 }
-                if (lVar2.a1 == 1) {
-                    l.j0(lVar2);
+                if (lVar2.uploaderPage == 1) {
+                    DynamicTabFragment.loadDynamicVideos(lVar2);
                 }
                 break;
         }

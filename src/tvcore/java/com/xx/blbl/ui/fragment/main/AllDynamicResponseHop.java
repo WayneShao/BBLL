@@ -21,13 +21,13 @@ import kotlinx.coroutines.CoroutineScope;
  * {@code e5.l.b/a} maps to {@link DynamicVideoAdapter#replace} and
  * {@link DynamicVideoAdapter#append}.</p>
  */
-public final class c extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
+public final class AllDynamicResponseHop extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     final BaseResponse<AllDynamicResponse> $response;
     int label;
-    final l this$0;
+    final DynamicTabFragment this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public c(BaseResponse baseResponse, l lVar, Continuation eVar) {
+    public AllDynamicResponseHop(BaseResponse baseResponse, DynamicTabFragment lVar, Continuation eVar) {
         super(2, eVar);
         this.$response = baseResponse;
         this.this$0 = lVar;
@@ -35,12 +35,12 @@ public final class c extends SuspendLambda implements Function2<CoroutineScope, 
 
     @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
     public final Continuation create(Object obj, Continuation<?> eVar) {
-        return new c(this.$response, this.this$0, eVar);
+        return new AllDynamicResponseHop(this.$response, this.this$0, eVar);
     }
 
     @Override // kotlin.jvm.functions.Function2
     public final Object invoke(CoroutineScope scope, Continuation<? super Unit> continuation) {
-        c worker = (c) create(scope, continuation);
+        AllDynamicResponseHop worker = (AllDynamicResponseHop) create(scope, continuation);
         Unit unit = Unit.INSTANCE;
         worker.invokeSuspend(unit);
         return unit;
@@ -57,19 +57,19 @@ public final class c extends SuspendLambda implements Function2<CoroutineScope, 
         ResultKt.throwOnFailure(obj);
         BaseResponse<AllDynamicResponse> baseResponse = this.$response;
         if (baseResponse != null && (data2 = baseResponse.getData()) != null && (items = data2.getItems()) != null) {
-            l lVar = this.this$0;
-            if (lVar.O0 == 1) {
-                DynamicVideoAdapter adapter = lVar.J0;
+            DynamicTabFragment lVar = this.this$0;
+            if (lVar.videoPage == 1) {
+                DynamicVideoAdapter adapter = lVar.videoAdapter;
                 if (adapter != null) {
                     adapter.replace(items);
                 }
-                WrapContentGirdLayoutManager wrapContentGirdLayoutManager = lVar.K0;
+                WrapContentGirdLayoutManager wrapContentGirdLayoutManager = lVar.videoLayoutManager;
                 if (wrapContentGirdLayoutManager != null) {
                     wrapContentGirdLayoutManager.scrollToPosition(0);
                 }
-                lVar.Q0 = true;
+                lVar.hasMoreVideos = true;
             } else {
-                DynamicVideoAdapter adapter2 = lVar.J0;
+                DynamicVideoAdapter adapter2 = lVar.videoAdapter;
                 if (adapter2 != null) {
                     adapter2.append(items);
                 }
@@ -77,10 +77,10 @@ public final class c extends SuspendLambda implements Function2<CoroutineScope, 
         }
         BaseResponse<AllDynamicResponse> baseResponse2 = this.$response;
         if (baseResponse2 != null && (data = baseResponse2.getData()) != null) {
-            this.this$0.P0 = data.getOffset();
+            this.this$0.dynamicOffset = data.getOffset();
         }
         this.this$0.setLoading(false);
-        this.this$0.T0 = false;
+        this.this$0.isLoadingVideos = false;
         return Unit.INSTANCE;
     }
 }

@@ -14,13 +14,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class x implements NetResultCallback, com.xx.blbl.ui.adapter.OnItemClickListener {
+public final class LegacyHotWordCallback implements NetResultCallback, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ B a;
+    public final /* synthetic */ LegacySearchFragment fragment;
 
-    public /* synthetic */ x(B b5) {
-        this.a = b5;
+    public /* synthetic */ LegacyHotWordCallback(LegacySearchFragment b5) {
+        this.fragment = b5;
     }
 
     @Override // a5.c
@@ -29,14 +29,14 @@ public final class x implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
         if (view == null || (tag = view.getTag()) == null || !(tag instanceof String)) {
             return;
         }
-        B b5 = this.a;
-        b5.b1 = 1;
-        b5.Z0 = (String) tag;
-        AppCompatEditText appCompatEditText = b5.J0;
+        LegacySearchFragment b5 = this.fragment;
+        b5.currentOrderIndex = 1;
+        b5.currentKeyword = (String) tag;
+        AppCompatEditText appCompatEditText = b5.searchEditText;
         if (appCompatEditText != null) {
             appCompatEditText.setText((CharSequence) tag);
         }
-        b5.j0();
+        b5.submitSearch();
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
@@ -51,23 +51,23 @@ public final class x implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
         if (base2Response == null || (searchSuggestWrapper = (SearchSuggestWrapper) base2Response.getResult()) == null || (tag = searchSuggestWrapper.getTag()) == null) {
             return;
         }
-        B b5 = this.a;
-        RecyclerView recyclerView = b5.H0;
+        LegacySearchFragment b5 = this.fragment;
+        RecyclerView recyclerView = b5.suggestRecyclerView;
         if (recyclerView != null) {
             recyclerView.setVisibility(0);
         }
-        LinearLayoutCompat linearLayoutCompat = b5.L0;
+        LinearLayoutCompat linearLayoutCompat = b5.hotSearchPanel;
         if (linearLayoutCompat != null) {
             linearLayoutCompat.setVisibility(8);
         }
-        ConstraintLayout constraintLayout = b5.O0;
+        ConstraintLayout constraintLayout = b5.resultContainer;
         if (constraintLayout != null) {
             constraintLayout.setVisibility(8);
         }
         for (SearchSuggestModel searchSuggestModel : tag) {
             searchSuggestModel.setName(Html.fromHtml(searchSuggestModel.getName()).toString());
         }
-        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = b5.U0;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = b5.suggestAdapter;
         if (aVar != null) {
             ArrayList arrayList = aVar.items;
             int size = arrayList.size();

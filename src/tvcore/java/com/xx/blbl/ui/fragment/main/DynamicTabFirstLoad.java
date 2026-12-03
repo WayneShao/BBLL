@@ -26,10 +26,10 @@ import kotlinx.coroutines.CoroutineStart;
  */
 public final class DynamicTabFirstLoad extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     int label;
-    final l this$0;
+    final DynamicTabFragment this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public DynamicTabFirstLoad(l lVar, Continuation eVar) {
+    public DynamicTabFirstLoad(DynamicTabFragment lVar, Continuation eVar) {
         super(2, eVar);
         this.this$0 = lVar;
     }
@@ -54,12 +54,12 @@ public final class DynamicTabFirstLoad extends SuspendLambda implements Function
             throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
         }
         ResultKt.throwOnFailure(obj);
-        l lVar = this.this$0;
-        if (!lVar.U0 && (objA = lVar.N0.diskCache.getObject("dynamicUserCacheList")) != null) {
-            l lVar2 = this.this$0;
+        DynamicTabFragment lVar = this.this$0;
+        if (!lVar.followingCacheApplied && (objA = lVar.session.diskCache.getObject("dynamicUserCacheList")) != null) {
+            DynamicTabFragment lVar2 = this.this$0;
             BuildersKt.launch(lVar2.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingCacheRestore(lVar2, objA, null));
         }
-        this.this$0.M0.getValue().getFollowing(new FollowingPageCallback(this.this$0, 0));
+        this.this$0.networkManager.getValue().getFollowing(new FollowingPageCallback(this.this$0, 0));
         return Unit.INSTANCE;
     }
 }

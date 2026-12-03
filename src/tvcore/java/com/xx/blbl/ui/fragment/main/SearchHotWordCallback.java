@@ -8,13 +8,13 @@ import com.xx.blbl.network.response.HotWordWrapper;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class D implements NetResultCallback<HotWordWrapper>, OnItemClickListener {
+public final class SearchHotWordCallback implements NetResultCallback<HotWordWrapper>, OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ J a;
+    public final /* synthetic */ SearchFragment fragment;
 
-    public /* synthetic */ D(J j7) {
-        this.a = j7;
+    public /* synthetic */ SearchHotWordCallback(SearchFragment j7) {
+        this.fragment = j7;
     }
 
     /**
@@ -31,10 +31,10 @@ public final class D implements NetResultCallback<HotWordWrapper>, OnItemClickLi
             return;
         }
         String keyword = (String) tag;
-        J j7 = this.a;
-        j7.U0 = keyword;
-        if (j7.G0 != null) {
-            j7.G0.setText(keyword);
+        SearchFragment j7 = this.fragment;
+        j7.currentKeyword = keyword;
+        if (j7.searchEditText != null) {
+            j7.searchEditText.setText(keyword);
         }
         j7.onSubmitSearch();
     }
@@ -47,7 +47,7 @@ public final class D implements NetResultCallback<HotWordWrapper>, OnItemClickLi
     public void onResponse(HotWordWrapper hotWordWrapper) {
         List<HotWordModel> list;
         com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar;
-        if (hotWordWrapper == null || (list = hotWordWrapper.getList()) == null || (aVar = this.a.L0) == null) {
+        if (hotWordWrapper == null || (list = hotWordWrapper.getList()) == null || (aVar = this.fragment.hotWordAdapter) == null) {
             return;
         }
         aVar.submitItems(list);

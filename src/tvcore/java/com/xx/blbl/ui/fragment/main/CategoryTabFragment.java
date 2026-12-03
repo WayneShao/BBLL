@@ -9,16 +9,16 @@ import java.util.ArrayList;
 
 /* JADX INFO: renamed from: com.xx.blbl.ui.fragment.main.a, reason: case insensitive filesystem */
 /* JADX INFO: loaded from: classes.dex */
-public final class a extends com.xx.blbl.ui.fragment.BaseTabFragment {
+public final class CategoryTabFragment extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public TabLayout G0;
+    public TabLayout tabLayout;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public ViewPager H0;
+    public ViewPager viewPager;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.MainTabPagerAdapter I0;
+    public com.xx.blbl.ui.adapter.MainTabPagerAdapter pagerAdapter;
 
     @Override // com.xx.blbl.ui.j
     public final int contentLayoutRes() {
@@ -27,21 +27,21 @@ public final class a extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     @Override // com.xx.blbl.ui.j
     public final void bindContentView(View view) {
-        this.G0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
-        this.H0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
+        this.tabLayout = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
+        this.viewPager = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
         com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = new com.xx.blbl.ui.adapter.MainTabPagerAdapter(qI, 0);
         aVar.pageModels = new ArrayList();
-        this.I0 = aVar;
-        ViewPager viewPager = this.H0;
+        this.pagerAdapter = aVar;
+        ViewPager viewPager = this.viewPager;
         if (viewPager != null) {
             viewPager.setAdapter(aVar);
         }
-        TabLayout tabLayout = this.G0;
+        TabLayout tabLayout = this.tabLayout;
         if (tabLayout != null) {
-            tabLayout.setupWithViewPager(this.H0);
+            tabLayout.setupWithViewPager(this.viewPager);
         }
-        ViewPager viewPager2 = this.H0;
+        ViewPager viewPager2 = this.viewPager;
         if (viewPager2 != null) {
             viewPager2.setOffscreenPageLimit(1);
         }
@@ -84,7 +84,7 @@ public final class a extends com.xx.blbl.ui.fragment.BaseTabFragment {
         arrayList.add(new CategoryModel(23, strN18));
         String strN19 = getString(com.xx.blbl.R.string.series);
         arrayList.add(new CategoryModel(11, strN19));
-        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar2 = this.I0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar2 = this.pagerAdapter;
         if (aVar2 != null) {
             ArrayList arrayList2 = aVar2.pageModels;
             arrayList2.clear();
@@ -95,22 +95,22 @@ public final class a extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
-        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = this.I0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = this.pagerAdapter;
         if (aVar != null) {
             aVar.pageModels.clear();
             aVar.refreshPages();
         }
-        ViewPager viewPager = this.H0;
+        ViewPager viewPager = this.viewPager;
         if (viewPager != null) {
             viewPager.removeAllViews();
         }
-        ViewPager viewPager2 = this.H0;
+        ViewPager viewPager2 = this.viewPager;
         if (viewPager2 != null) {
             viewPager2.setAdapter(null);
         }
         super.onDestroyView();
-        this.G0 = null;
-        this.I0 = null;
-        this.H0 = null;
+        this.tabLayout = null;
+        this.pagerAdapter = null;
+        this.viewPager = null;
     }
 }

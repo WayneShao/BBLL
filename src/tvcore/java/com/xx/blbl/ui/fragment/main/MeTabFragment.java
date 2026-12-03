@@ -20,20 +20,20 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements View.OnClickListener {
+public final class MeTabFragment extends com.xx.blbl.ui.fragment.BaseTabFragment implements View.OnClickListener {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public AppCompatImageView G0;
+    public AppCompatImageView avatarImageView;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public final Lazy<com.xx.blbl.session.SessionState> H0 = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
+    public final Lazy<com.xx.blbl.session.SessionState> session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public TabLayout I0;
-    public ViewPager J0;
+    public TabLayout tabLayout;
+    public ViewPager viewPager;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.MainTabPagerAdapter K0;
+    public com.xx.blbl.ui.adapter.MainTabPagerAdapter pagerAdapter;
 
     @Override // androidx.fragment.app.Fragment
     public final void onStart() {
@@ -55,29 +55,29 @@ public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements 
     @Override // com.xx.blbl.ui.j
     public final void bindContentView(View view) {
         AppCompatImageView appCompatImageView = (AppCompatImageView) view.findViewById(com.xx.blbl.R.id.image_avatar);
-        this.G0 = appCompatImageView;
+        this.avatarImageView = appCompatImageView;
         if (appCompatImageView != null) {
             appCompatImageView.setOnClickListener(this);
         }
-        this.I0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
-        this.J0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
+        this.tabLayout = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
+        this.viewPager = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
         com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = new com.xx.blbl.ui.adapter.MainTabPagerAdapter(qI, 3);
         aVar.pageModels = new ArrayList();
-        this.K0 = aVar;
-        ViewPager viewPager = this.J0;
+        this.pagerAdapter = aVar;
+        ViewPager viewPager = this.viewPager;
         if (viewPager != null) {
             viewPager.setAdapter(aVar);
         }
-        ViewPager viewPager2 = this.J0;
+        ViewPager viewPager2 = this.viewPager;
         if (viewPager2 != null) {
             viewPager2.setOffscreenPageLimit(1);
         }
-        TabLayout tabLayout = this.I0;
+        TabLayout tabLayout = this.tabLayout;
         if (tabLayout != null) {
-            tabLayout.setupWithViewPager(this.J0);
+            tabLayout.setupWithViewPager(this.viewPager);
         }
-        j0();
+        refreshAvatar();
         ArrayList arrayList = new ArrayList();
         String strN = getString(com.xx.blbl.R.string.history);
         int i4 = 0;
@@ -90,7 +90,7 @@ public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements 
         arrayList.add(new CategoryModel(3, strN4));
         String strN5 = getString(com.xx.blbl.R.string.later_watch);
         arrayList.add(new CategoryModel(4, strN5));
-        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar2 = this.K0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar2 = this.pagerAdapter;
         if (aVar2 != null) {
             ArrayList arrayList2 = aVar2.pageModels;
             arrayList2.clear();
@@ -105,22 +105,22 @@ public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements 
         } catch (Exception e) {
             e.printStackTrace();
         }
-        ViewPager viewPager3 = this.J0;
+        ViewPager viewPager3 = this.viewPager;
         if (viewPager3 != null) {
             viewPager3.setCurrentItem(i4);
         }
-        TabLayout tabLayout2 = this.I0;
+        TabLayout tabLayout2 = this.tabLayout;
         if (tabLayout2 != null) {
-            tabLayout2.addOnTabSelectedListener(new m(2));
+            tabLayout2.addOnTabSelectedListener(new MainTabSelectedListener(2));
         }
     }
 
-    public final void j0() {
-        AppCompatImageView appCompatImageView = this.G0;
+    public final void refreshAvatar() {
+        AppCompatImageView appCompatImageView = this.avatarImageView;
         if (appCompatImageView == null) {
             return;
         }
-        com.xx.blbl.session.SessionState session = this.H0.getValue();
+        com.xx.blbl.session.SessionState session = this.session.getValue();
         if (!session.isSignedIn) {
             AccountAvatar.loadDefault(appCompatImageView);
             return;
@@ -134,8 +134,8 @@ public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements 
 
     @Override // android.view.View.OnClickListener
     public final void onClick(View view) {
-        if (view != null && view.equals(this.G0)) {
-            if (this.H0.getValue().isSignedIn) {
+        if (view != null && view.equals(this.avatarImageView)) {
+            if (this.session.getValue().isSignedIn) {
                 AccountDialog.show(view.getContext());
             } else {
                 MainActivity mainActivity = this.hostActivity;
@@ -149,25 +149,25 @@ public final class p extends com.xx.blbl.ui.fragment.BaseTabFragment implements 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public final void onMessageEvent(String str) {
         if (Intrinsics.areEqual(str, "signIn") || Intrinsics.areEqual(str, "updateUserInfo")) {
-            j0();
+            refreshAvatar();
         }
     }
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
-        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = this.K0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = this.pagerAdapter;
         if (aVar != null) {
             aVar.pageModels.clear();
             aVar.refreshPages();
         }
-        ViewPager viewPager = this.J0;
+        ViewPager viewPager = this.viewPager;
         if (viewPager != null) {
             viewPager.setAdapter(null);
         }
         super.onDestroyView();
-        this.I0 = null;
-        this.K0 = null;
-        this.J0 = null;
-        this.G0 = null;
+        this.tabLayout = null;
+        this.pagerAdapter = null;
+        this.viewPager = null;
+        this.avatarImageView = null;
     }
 }

@@ -14,16 +14,16 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class o extends com.xx.blbl.ui.fragment.BaseTabFragment {
+public final class LiveTabFragment extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     private final Lazy<NetworkManager> network = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public TabLayout H0;
+    public TabLayout tabLayout;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public ViewPager I0;
-    public com.xx.blbl.ui.adapter.MainTabPagerAdapter J0;
+    public ViewPager viewPager;
+    public com.xx.blbl.ui.adapter.MainTabPagerAdapter pagerAdapter;
 
     @Override // com.xx.blbl.ui.j
     public final int contentLayoutRes() {
@@ -32,21 +32,21 @@ public final class o extends com.xx.blbl.ui.fragment.BaseTabFragment {
 
     @Override // com.xx.blbl.ui.j
     public final void bindContentView(View view) {
-        this.H0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
-        this.I0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
+        this.tabLayout = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
+        this.viewPager = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
         com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = new com.xx.blbl.ui.adapter.MainTabPagerAdapter(qI, 2);
         aVar.pageModels = new ArrayList();
-        this.J0 = aVar;
-        ViewPager viewPager = this.I0;
+        this.pagerAdapter = aVar;
+        ViewPager viewPager = this.viewPager;
         if (viewPager != null) {
             viewPager.setAdapter(aVar);
         }
-        TabLayout tabLayout = this.H0;
+        TabLayout tabLayout = this.tabLayout;
         if (tabLayout != null) {
-            tabLayout.setupWithViewPager(this.I0);
+            tabLayout.setupWithViewPager(this.viewPager);
         }
-        ViewPager viewPager2 = this.I0;
+        ViewPager viewPager2 = this.viewPager;
         if (viewPager2 != null) {
             viewPager2.setOffscreenPageLimit(1);
         }
@@ -61,7 +61,7 @@ public final class o extends com.xx.blbl.ui.fragment.BaseTabFragment {
                 if (response != null && response.getData() != null) {
                     categories.addAll(response.getData());
                 }
-                com.xx.blbl.ui.adapter.MainTabPagerAdapter pager = J0;
+                com.xx.blbl.ui.adapter.MainTabPagerAdapter pager = pagerAdapter;
                 if (pager != null) {
                     pager.pageModels.clear();
                     pager.pageModels.addAll(categories);
@@ -74,9 +74,9 @@ public final class o extends com.xx.blbl.ui.fragment.BaseTabFragment {
                 showError(failure == null ? null : failure.getMessage());
             }
         });
-        TabLayout tabLayout2 = this.H0;
+        TabLayout tabLayout2 = this.tabLayout;
         if (tabLayout2 != null) {
-            tabLayout2.addOnTabSelectedListener(new m(1));
+            tabLayout2.addOnTabSelectedListener(new MainTabSelectedListener(1));
         }
     }
 }

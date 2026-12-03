@@ -28,75 +28,75 @@ import kotlin.jvm.internal.Intrinsics;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class B extends com.xx.blbl.ui.BaseFragment implements View.OnClickListener {
+public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment implements View.OnClickListener {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public RecyclerView G0;
+    public RecyclerView hotSearchRecyclerView;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public RecyclerView H0;
+    public RecyclerView suggestRecyclerView;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public AppCompatImageView I0;
-    public AppCompatEditText J0;
+    public AppCompatImageView backButton;
+    public AppCompatEditText searchEditText;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public AppCompatImageView K0;
+    public AppCompatImageView clearButton;
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
-    public LinearLayoutCompat L0;
-    public AppCompatTextView M0;
+    public LinearLayoutCompat hotSearchPanel;
+    public AppCompatTextView recentTitleView;
 
     /* JADX INFO: renamed from: N0, reason: collision with root package name */
-    public FlexboxLayout N0;
-    public ConstraintLayout O0;
+    public FlexboxLayout recentFlexLayout;
+    public ConstraintLayout resultContainer;
 
     /* JADX INFO: renamed from: P0, reason: collision with root package name */
-    public TabLayout P0;
+    public TabLayout resultTabLayout;
 
     /* JADX INFO: renamed from: Q0, reason: collision with root package name */
-    public ViewPager2 Q0;
+    public ViewPager2 resultViewPager;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public LinearLayoutCompat R0;
+    public LinearLayoutCompat orderButton;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
-    public AppCompatTextView S0;
-    public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter T0;
+    public AppCompatTextView orderTextView;
+    public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter hotSearchAdapter;
 
     /* JADX INFO: renamed from: U0, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter U0;
+    public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter suggestAdapter;
 
     /* JADX INFO: renamed from: V0, reason: collision with root package name */
-    public SearchResultsPager V0;
+    public SearchResultsPager resultsPager;
 
     /* JADX INFO: renamed from: W0, reason: collision with root package name */
-    public final Lazy<NetworkManager> W0;
+    public final Lazy<NetworkManager> networkManager;
 
     /* JADX INFO: renamed from: X0, reason: collision with root package name */
-    public final Lazy<com.xx.blbl.session.SessionState> X0;
+    public final Lazy<com.xx.blbl.session.SessionState> session;
 
     private TabLayoutMediator tabs;
     private final ViewPager2.OnPageChangeCallback showSortOnFirstPage = new ViewPager2.OnPageChangeCallback() {
         @Override public void onPageSelected(int position) {
-            if (R0 != null) R0.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
+            if (orderButton != null) orderButton.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
         }
     };
 
     /* JADX INFO: renamed from: Z0, reason: collision with root package name */
-    public String Z0;
+    public String currentKeyword;
 
     /* JADX INFO: renamed from: a1, reason: collision with root package name */
-    public final ArrayList<String> a1;
+    public final ArrayList<String> recentKeywords;
 
     /* JADX INFO: renamed from: b1, reason: collision with root package name */
-    public int b1;
+    public int currentOrderIndex;
 
-    public B() {
-        this.W0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
-        this.X0 = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
-        this.Z0 = "";
-        this.a1 = new ArrayList<>();
+    public LegacySearchFragment() {
+        this.networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
+        this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
+        this.currentKeyword = "";
+        this.recentKeywords = new ArrayList<>();
     }
 
     @Override // com.xx.blbl.ui.j
@@ -107,94 +107,94 @@ public final class B extends com.xx.blbl.ui.BaseFragment implements View.OnClick
     /* JADX WARN: Type inference failed for: r6v10, types: [O5.c, java.lang.Object] */
     @Override // com.xx.blbl.ui.j
     public final void bindContentView(View view) {
-        this.G0 = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerViewHotSearch);
-        this.H0 = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerViewSuggest);
-        this.L0 = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.view_hot_search);
-        this.O0 = (ConstraintLayout) view.findViewById(com.xx.blbl.R.id.view_search_result);
-        this.P0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tab_search_result);
-        this.Q0 = (ViewPager2) view.findViewById(com.xx.blbl.R.id.view_pager_result);
-        this.R0 = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.button_order);
-        this.S0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_order);
-        this.M0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.title_recent);
-        this.N0 = (FlexboxLayout) view.findViewById(com.xx.blbl.R.id.view_flex_layout);
-        this.T0 = new com.xx.blbl.ui.adapter.search.SearchKeywordAdapter(0);
+        this.hotSearchRecyclerView = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerViewHotSearch);
+        this.suggestRecyclerView = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerViewSuggest);
+        this.hotSearchPanel = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.view_hot_search);
+        this.resultContainer = (ConstraintLayout) view.findViewById(com.xx.blbl.R.id.view_search_result);
+        this.resultTabLayout = (TabLayout) view.findViewById(com.xx.blbl.R.id.tab_search_result);
+        this.resultViewPager = (ViewPager2) view.findViewById(com.xx.blbl.R.id.view_pager_result);
+        this.orderButton = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.button_order);
+        this.orderTextView = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_order);
+        this.recentTitleView = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.title_recent);
+        this.recentFlexLayout = (FlexboxLayout) view.findViewById(com.xx.blbl.R.id.view_flex_layout);
+        this.hotSearchAdapter = new com.xx.blbl.ui.adapter.search.SearchKeywordAdapter(0);
         com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = new com.xx.blbl.ui.adapter.search.SearchKeywordAdapter(2);
-        this.U0 = aVar;
-        RecyclerView recyclerView = this.H0;
+        this.suggestAdapter = aVar;
+        RecyclerView recyclerView = this.suggestRecyclerView;
         if (recyclerView != null) {
             recyclerView.setAdapter(aVar);
         }
-        RecyclerView recyclerView2 = this.G0;
+        RecyclerView recyclerView2 = this.hotSearchRecyclerView;
         if (recyclerView2 != null) {
-            recyclerView2.setAdapter(this.T0);
+            recyclerView2.setAdapter(this.hotSearchAdapter);
         }
-        RecyclerView recyclerView3 = this.G0;
+        RecyclerView recyclerView3 = this.hotSearchRecyclerView;
         if (recyclerView3 != null) {
             recyclerView3.setLayoutManager(new GridLayoutManager(view.getContext(), 2));
         }
-        RecyclerView recyclerView4 = this.H0;
+        RecyclerView recyclerView4 = this.suggestRecyclerView;
         if (recyclerView4 != null) {
             recyclerView4.setLayoutManager(new LinearLayoutManager(view.getContext()));
         }
         AppCompatImageView appCompatImageView = (AppCompatImageView) view.findViewById(com.xx.blbl.R.id.button_back_1);
-        this.I0 = appCompatImageView;
+        this.backButton = appCompatImageView;
         if (appCompatImageView != null) {
             appCompatImageView.setOnClickListener(this);
         }
         AppCompatImageView appCompatImageView2 = (AppCompatImageView) view.findViewById(com.xx.blbl.R.id.button_clear);
-        this.K0 = appCompatImageView2;
+        this.clearButton = appCompatImageView2;
         if (appCompatImageView2 != null) {
             appCompatImageView2.setOnClickListener(this);
         }
         LinearLayoutCompat linearLayoutCompat = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.button_order);
-        this.R0 = linearLayoutCompat;
+        this.orderButton = linearLayoutCompat;
         if (linearLayoutCompat != null) {
             linearLayoutCompat.setOnClickListener(this);
         }
-        this.S0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_order);
-        this.J0 = (AppCompatEditText) view.findViewById(com.xx.blbl.R.id.edit_search);
-        AppCompatEditText appCompatEditText = this.J0;
+        this.orderTextView = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_order);
+        this.searchEditText = (AppCompatEditText) view.findViewById(com.xx.blbl.R.id.edit_search);
+        AppCompatEditText appCompatEditText = this.searchEditText;
         if (appCompatEditText != null) {
-            appCompatEditText.addTextChangedListener(new y(this));
+            appCompatEditText.addTextChangedListener(new LegacySearchTextWatcher(this));
         }
-        AppCompatEditText appCompatEditText2 = this.J0;
+        AppCompatEditText appCompatEditText2 = this.searchEditText;
         if (appCompatEditText2 != null) {
-            appCompatEditText2.setOnFocusChangeListener(new r());
+            appCompatEditText2.setOnFocusChangeListener(new SearchInputFocusListener());
         }
-        AppCompatEditText appCompatEditText3 = this.J0;
+        AppCompatEditText appCompatEditText3 = this.searchEditText;
         if (appCompatEditText3 != null) {
             appCompatEditText3.setOnEditorActionListener((input, actionId, event) -> {
-                j0();
+                submitSearch();
                 return false;
             });
         }
-        AppCompatEditText appCompatEditText4 = this.J0;
+        AppCompatEditText appCompatEditText4 = this.searchEditText;
         if (appCompatEditText4 != null) {
             appCompatEditText4.setOnKeyListener(new View.OnKeyListener() { // from class: com.xx.blbl.ui.fragment.main.t
                 /* synthetic outer reference (DEX field a) */
-                final B a = B.this;
+                final LegacySearchFragment a = LegacySearchFragment.this;
 
                 @Override // android.view.View.OnKeyListener
                 public final boolean onKey(View view2, int i4, KeyEvent keyEvent) {
-                    B this$0 = this.a;
+                    LegacySearchFragment this$0 = this.a;
                     Intrinsics.checkNotNullParameter(this$0, "this$0");
                     if (i4 == 66) {
-                        this$0.b1 = 0;
-                        this$0.j0();
+                        this$0.currentOrderIndex = 0;
+                        this$0.submitSearch();
                     }
                     return false;
                 }
             });
         }
-        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar2 = this.T0;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar2 = this.hotSearchAdapter;
         if (aVar2 != null) {
-            aVar2.itemClickListener = new x(this);
+            aVar2.itemClickListener = new LegacyHotWordCallback(this);
         }
-        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar3 = this.U0;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar3 = this.suggestAdapter;
         if (aVar3 != null) {
-            aVar3.itemClickListener = new v(this, 2);
+            aVar3.itemClickListener = new LegacySearchCallback(this, 2);
         }
-        this.W0.getValue().getSearchHotWord(new v(this, 0));
+        this.networkManager.getValue().getSearchHotWord(new LegacySearchCallback(this, 0));
         RecentSearches.restoreRecentSearches(this);
         Activity activity = requireActivity();
         // The original keyboard observer had no consumer; only this resize requirement affected search.
@@ -203,34 +203,34 @@ public final class B extends com.xx.blbl.ui.BaseFragment implements View.OnClick
             throw new IllegalArgumentException("Parameter:activity window SoftInputMethod is SOFT_INPUT_ADJUST_NOTHING. In this case window will not be resized");
         }
         SearchResultsPager results = new SearchResultsPager();
-        this.V0 = results;
-        if (Q0 != null) {
-            Q0.setAdapter(results);
-            if (P0 != null) {
-                tabs = new TabLayoutMediator(P0, Q0, (tab, index) -> tab.setText(results.titleAt(index)));
+        this.resultsPager = results;
+        if (resultViewPager != null) {
+            resultViewPager.setAdapter(results);
+            if (resultTabLayout != null) {
+                tabs = new TabLayoutMediator(resultTabLayout, resultViewPager, (tab, index) -> tab.setText(results.titleAt(index)));
                 tabs.attach();
             }
-            Q0.registerOnPageChangeCallback(showSortOnFirstPage);
-            Q0.post(openInitialKeyword);
+            resultViewPager.registerOnPageChangeCallback(showSortOnFirstPage);
+            resultViewPager.post(openInitialKeyword);
         }
     }
 
     private final Runnable openInitialKeyword = () -> {
         String keyword = getArguments() == null ? null : getArguments().getString("keyword");
         if (TextUtils.isEmpty(keyword)) return;
-        b1 = 0;
-        Z0 = keyword;
-        if (J0 != null) J0.setText(keyword);
-        j0();
+        currentOrderIndex = 0;
+        currentKeyword = keyword;
+        if (searchEditText != null) searchEditText.setText(keyword);
+        submitSearch();
     };
 
     /* JADX WARN: Type inference failed for: r0v5, types: [O5.c, java.lang.Object] */
-    public final void j0() {
-        AppCompatEditText appCompatEditText = this.J0;
+    public final void submitSearch() {
+        AppCompatEditText appCompatEditText = this.searchEditText;
         String strValueOf = String.valueOf(appCompatEditText != null ? appCompatEditText.getText() : null);
         if (!TextUtils.isEmpty(strValueOf)) {
-            this.Z0 = strValueOf;
-            this.W0.getValue().searchAll(this.Z0, new v(this, 1));
+            this.currentKeyword = strValueOf;
+            this.networkManager.getValue().searchAll(this.currentKeyword, new LegacySearchCallback(this, 1));
         } else {
             Activity mainActivityH = getActivity();
             if (mainActivityH != null) {
@@ -244,7 +244,7 @@ public final class B extends com.xx.blbl.ui.BaseFragment implements View.OnClick
     public final void onClick(View view) {
         Context contextJ;
         Editable text;
-        if (Intrinsics.areEqual(view, this.I0)) {
+        if (Intrinsics.areEqual(view, this.backButton)) {
             MainActivity mainActivity = this.hostActivity;
             if (mainActivity != null) {
                 mainActivity.onBackPressed();
@@ -252,25 +252,25 @@ public final class B extends com.xx.blbl.ui.BaseFragment implements View.OnClick
             }
             return;
         }
-        if (Intrinsics.areEqual(view, this.K0)) {
-            AppCompatEditText appCompatEditText = this.J0;
+        if (Intrinsics.areEqual(view, this.clearButton)) {
+            AppCompatEditText appCompatEditText = this.searchEditText;
             if (appCompatEditText == null || (text = appCompatEditText.getText()) == null) {
                 return;
             }
             text.clear();
             return;
         }
-        if (!Intrinsics.areEqual(view, this.R0) || (contextJ = getContext()) == null) {
+        if (!Intrinsics.areEqual(view, this.orderButton) || (contextJ = getContext()) == null) {
             return;
         }
-        SearchSortDialog.show(contextJ, S0, order -> { if (V0 != null) V0.setVideoOrder(order); });
+        SearchSortDialog.show(contextJ, orderTextView, order -> { if (resultsPager != null) resultsPager.setVideoOrder(order); });
     }
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
-        if (Q0 != null) {
-            Q0.removeCallbacks(openInitialKeyword);
-            Q0.unregisterOnPageChangeCallback(showSortOnFirstPage);
+        if (resultViewPager != null) {
+            resultViewPager.removeCallbacks(openInitialKeyword);
+            resultViewPager.unregisterOnPageChangeCallback(showSortOnFirstPage);
         }
         if (tabs != null) { tabs.detach(); tabs = null; }
         super.onDestroyView();

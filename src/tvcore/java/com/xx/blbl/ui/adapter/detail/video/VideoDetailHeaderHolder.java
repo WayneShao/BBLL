@@ -251,8 +251,8 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
         String type = tag.getTag_type();
         String name = tag.getTag_name();
         if (!"new_channel".equals(type)) {
-            com.xx.blbl.ui.fragment.main.B fragment =
-                    new com.xx.blbl.ui.fragment.main.B();
+            com.xx.blbl.ui.fragment.main.LegacySearchFragment fragment =
+                    new com.xx.blbl.ui.fragment.main.LegacySearchFragment();
             Bundle bundle = new Bundle();
             bundle.putString("keyword", name);
             fragment.setArguments(bundle);

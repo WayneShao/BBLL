@@ -35,36 +35,36 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
     public final int a;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final l b;
+    public final DynamicTabFragment b;
 
-    public DynamicTabCallback(l lVar, int i4) {
+    public DynamicTabCallback(DynamicTabFragment lVar, int i4) {
         this.a = i4;
         this.b = lVar;
     }
 
     @Override // a5.c
     public void onClick(View view, int i4) {
-        l lVar = this.b;
-        lVar.O0 = 1;
-        lVar.P0 = 0L;
-        l.j0(lVar);
+        DynamicTabFragment lVar = this.b;
+        lVar.videoPage = 1;
+        lVar.dynamicOffset = 0L;
+        DynamicTabFragment.loadDynamicVideos(lVar);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onFailure(Throwable th) {
         switch (this.a) {
             case 0:
-                l lVar = this.b;
-                lVar.T0 = false;
+                DynamicTabFragment lVar = this.b;
+                lVar.isLoadingVideos = false;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicFailureHop(lVar, th, null));
                 break;
             default:
-                l lVar2 = this.b;
+                DynamicTabFragment lVar2 = this.b;
                 Context context = lVar2.getContext();
                 if (context != null) {
                     InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
                 }
-                lVar2.T0 = false;
+                lVar2.isLoadingVideos = false;
                 lVar2.setLoading(false);
                 break;
         }
@@ -76,34 +76,34 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
         List<VideoModel> archives;
         switch (this.a) {
             case 0:
-                l lVar = this.b;
-                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new c((BaseResponse) obj, lVar, null));
+                DynamicTabFragment lVar = this.b;
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicResponseHop((BaseResponse) obj, lVar, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                l lVar2 = this.b;
+                DynamicTabFragment lVar2 = this.b;
                 if (baseResponse != null && (userDynamicResponse = (UserDynamicResponse) baseResponse.getData()) != null && (archives = userDynamicResponse.getArchives()) != null) {
-                    if (lVar2.O0 == 1) {
-                        lVar2.Q0 = true;
-                        DynamicVideoAdapter adapter = lVar2.J0;
+                    if (lVar2.videoPage == 1) {
+                        lVar2.hasMoreVideos = true;
+                        DynamicVideoAdapter adapter = lVar2.videoAdapter;
                         if (adapter != null) {
                             adapter.replace(archives);
                         }
-                        WrapContentGirdLayoutManager wrapContentGirdLayoutManager = lVar2.K0;
+                        WrapContentGirdLayoutManager wrapContentGirdLayoutManager = lVar2.videoLayoutManager;
                         if (wrapContentGirdLayoutManager != null) {
                             wrapContentGirdLayoutManager.scrollToPosition(0);
                         }
                     } else {
-                        DynamicVideoAdapter adapter2 = lVar2.J0;
+                        DynamicVideoAdapter adapter2 = lVar2.videoAdapter;
                         if (adapter2 != null) {
                             adapter2.append(archives);
                         }
                     }
                     if (archives.isEmpty()) {
-                        lVar2.Q0 = false;
+                        lVar2.hasMoreVideos = false;
                     }
                 }
-                lVar2.T0 = false;
+                lVar2.isLoadingVideos = false;
                 lVar2.setLoading(false);
                 break;
         }

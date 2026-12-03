@@ -15,20 +15,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItemClickListener {
+public final class LegacySearchCallback implements NetResultCallback, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int requestType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ B b;
+    public final /* synthetic */ LegacySearchFragment fragment;
 
-    public /* synthetic */ v(B b5, int i4) {
-        this.a = i4;
-        this.b = b5;
+    public /* synthetic */ LegacySearchCallback(LegacySearchFragment b5, int i4) {
+        this.requestType = i4;
+        this.fragment = b5;
     }
 
-    private final void a(Throwable th) {
+    private final void handleError(Throwable th) {
     }
 
     @Override // a5.c
@@ -37,23 +37,23 @@ public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
         if (view == null || (tag = view.getTag()) == null || !(tag instanceof String)) {
             return;
         }
-        B b5 = this.b;
-        b5.b1 = 2;
-        b5.Z0 = (String) tag;
-        AppCompatEditText appCompatEditText = b5.J0;
+        LegacySearchFragment b5 = this.fragment;
+        b5.currentOrderIndex = 2;
+        b5.currentKeyword = (String) tag;
+        AppCompatEditText appCompatEditText = b5.searchEditText;
         if (appCompatEditText != null) {
             appCompatEditText.setText((CharSequence) tag);
         }
-        b5.j0();
+        b5.submitSearch();
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 break;
             default:
-                this.b.setLoading(false);
+                this.fragment.setLoading(false);
                 break;
         }
     }
@@ -62,10 +62,10 @@ public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
     public void onResponse(Object obj) {
         List<HotWordModel> list;
         com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar;
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 HotWordWrapper hotWordWrapper = (HotWordWrapper) obj;
-                if (hotWordWrapper != null && (list = hotWordWrapper.getList()) != null && (aVar = this.b.T0) != null) {
+                if (hotWordWrapper != null && (list = hotWordWrapper.getList()) != null && (aVar = this.fragment.hotSearchAdapter) != null) {
                     ArrayList arrayList = aVar.items;
                     int size = arrayList.size();
                     arrayList.clear();
@@ -76,26 +76,26 @@ public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                B b5 = this.b;
+                LegacySearchFragment b5 = this.fragment;
                 b5.setLoading(false);
-                b5.b1 = 0;
-                SearchHistory.recordRecentSearch(b5.getIoScope(), b5.X0, b5.a1, b5.Z0);
+                b5.currentOrderIndex = 0;
+                SearchHistory.recordRecentSearch(b5.getIoScope(), b5.session, b5.recentKeywords, b5.currentKeyword);
                 if (baseResponse != null) {
                     SearchAllResponseData data = (SearchAllResponseData) baseResponse.getData();
                     if (data != null) {
                         Context context = b5.getContext();
-                        if (context != null && b5.V0 != null) {
-                            b5.V0.submit(context, b5.Z0, data);
+                        if (context != null && b5.resultsPager != null) {
+                            b5.resultsPager.submit(context, b5.currentKeyword, data);
                         }
-                        LinearLayoutCompat history = b5.L0;
+                        LinearLayoutCompat history = b5.hotSearchPanel;
                         if (history != null) {
                             history.setVisibility(View.GONE);
                         }
-                        ConstraintLayout results = b5.O0;
+                        ConstraintLayout results = b5.resultContainer;
                         if (results != null) {
                             results.setVisibility(View.VISIBLE);
                         }
-                        RecyclerView hotWords = b5.H0;
+                        RecyclerView hotWords = b5.suggestRecyclerView;
                         if (hotWords != null) {
                             hotWords.setVisibility(View.GONE);
                         }

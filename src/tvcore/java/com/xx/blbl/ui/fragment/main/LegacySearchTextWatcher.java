@@ -11,46 +11,46 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.network.NetworkManager;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class y implements TextWatcher {
+public final class LegacySearchTextWatcher implements TextWatcher {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ B a;
+    public final /* synthetic */ LegacySearchFragment fragment;
 
-    public y(B b5) {
-        this.a = b5;
+    public LegacySearchTextWatcher(LegacySearchFragment b5) {
+        this.fragment = b5;
     }
 
     /* JADX WARN: Type inference failed for: r1v4, types: [O5.c, java.lang.Object] */
     @Override // android.text.TextWatcher
     public final void afterTextChanged(Editable editable) {
         int i4;
-        B b5 = this.a;
-        AppCompatEditText appCompatEditText = b5.J0;
+        LegacySearchFragment b5 = this.fragment;
+        AppCompatEditText appCompatEditText = b5.searchEditText;
         String strValueOf = String.valueOf(appCompatEditText != null ? appCompatEditText.getText() : null);
         if (!TextUtils.isEmpty(strValueOf)) {
-            AppCompatImageView appCompatImageView = b5.K0;
+            AppCompatImageView appCompatImageView = b5.clearButton;
             if (appCompatImageView != null) {
                 appCompatImageView.setVisibility(0);
             }
-            if (strValueOf.length() <= 1 || (i4 = b5.b1) == 1 || i4 == 2) {
+            if (strValueOf.length() <= 1 || (i4 = b5.currentOrderIndex) == 1 || i4 == 2) {
                 return;
             }
-            ((NetworkManager) b5.W0.getValue()).getSearchSuggest(strValueOf, new x(b5));
+            ((NetworkManager) b5.networkManager.getValue()).getSearchSuggest(strValueOf, new LegacyHotWordCallback(b5));
             return;
         }
-        AppCompatImageView appCompatImageView2 = b5.K0;
+        AppCompatImageView appCompatImageView2 = b5.clearButton;
         if (appCompatImageView2 != null) {
             appCompatImageView2.setVisibility(8);
         }
-        LinearLayoutCompat linearLayoutCompat = b5.L0;
+        LinearLayoutCompat linearLayoutCompat = b5.hotSearchPanel;
         if (linearLayoutCompat != null) {
             linearLayoutCompat.setVisibility(0);
         }
-        ConstraintLayout constraintLayout = b5.O0;
+        ConstraintLayout constraintLayout = b5.resultContainer;
         if (constraintLayout != null) {
             constraintLayout.setVisibility(8);
         }
-        RecyclerView recyclerView = b5.H0;
+        RecyclerView recyclerView = b5.suggestRecyclerView;
         if (recyclerView == null) {
             return;
         }

@@ -25,10 +25,10 @@ import kotlinx.coroutines.CoroutineScope;
 public final class AllDynamicFailureHop extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     final Throwable $throwable;
     int label;
-    final l this$0;
+    final DynamicTabFragment this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public AllDynamicFailureHop(l lVar, Throwable th, Continuation eVar) {
+    public AllDynamicFailureHop(DynamicTabFragment lVar, Throwable th, Continuation eVar) {
         super(2, eVar);
         this.this$0 = lVar;
         this.$throwable = th;

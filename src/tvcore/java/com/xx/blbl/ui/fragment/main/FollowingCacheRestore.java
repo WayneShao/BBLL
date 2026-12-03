@@ -25,10 +25,10 @@ import kotlinx.coroutines.CoroutineScope;
 public final class FollowingCacheRestore extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     final Object $it;
     int label;
-    final l this$0;
+    final DynamicTabFragment this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public FollowingCacheRestore(l lVar, Object obj, Continuation eVar) {
+    public FollowingCacheRestore(DynamicTabFragment lVar, Object obj, Continuation eVar) {
         super(2, eVar);
         this.this$0 = lVar;
         this.$it = obj;
@@ -53,12 +53,12 @@ public final class FollowingCacheRestore extends SuspendLambda implements Functi
             throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
         }
         ResultKt.throwOnFailure(obj);
-        l lVar = this.this$0;
-        lVar.U0 = true;
+        DynamicTabFragment lVar = this.this$0;
+        lVar.followingCacheApplied = true;
         Object obj2 = this.$it;
         if (obj2 instanceof List) {
             try {
-                com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.I0;
+                com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.uploaderAdapter;
                 if (dVar != null) {
                     Intrinsics.checkNotNull(obj2, "null cannot be cast to non-null type kotlin.collections.List<com.xx.blbl.model.user.following.FollowingProfileModelWrapper>");
                     dVar.submitUploaders((List) obj2);

@@ -35,10 +35,10 @@ import kotlinx.coroutines.CoroutineStart;
 public final class FollowingFirstPageHop extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     final BaseResponse<FollowingResponse> $response;
     int label;
-    final l this$0;
+    final DynamicTabFragment this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public FollowingFirstPageHop(BaseResponse baseResponse, l lVar, Continuation eVar) {
+    public FollowingFirstPageHop(BaseResponse baseResponse, DynamicTabFragment lVar, Continuation eVar) {
         super(2, eVar);
         this.$response = baseResponse;
         this.this$0 = lVar;
@@ -70,12 +70,12 @@ public final class FollowingFirstPageHop extends SuspendLambda implements Functi
         BaseResponse<FollowingResponse> baseResponse = this.$response;
         boolean restored = false;
         if (baseResponse != null && (data = baseResponse.getData()) != null && (items = data.getItems()) != null) {
-            l lVar = this.this$0;
-            com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.I0;
+            DynamicTabFragment lVar = this.this$0;
+            com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.uploaderAdapter;
             if (dVar != null) {
                 dVar.submitUploaders(items);
             }
-            ArrayList arrayList = lVar.V0;
+            ArrayList arrayList = lVar.loadedUploaderMids;
             arrayList.clear();
             Iterator<FollowingProfileModelWrapper> it = items.iterator();
             while (it.hasNext()) {
@@ -84,20 +84,20 @@ public final class FollowingFirstPageHop extends SuspendLambda implements Functi
                     arrayList.add(uid);
                 }
             }
-            lVar.a1 = 0;
-            lVar.O0 = 1;
-            lVar.P0 = 0L;
-            l.j0(lVar);
+            lVar.uploaderPage = 0;
+            lVar.videoPage = 1;
+            lVar.dynamicOffset = 0L;
+            DynamicTabFragment.loadDynamicVideos(lVar);
             BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new com.xx.blbl.ui.DiskCacheWriteContinuation(lVar, "dynamicUserCacheList", (Serializable) items, null));
-            lVar.Z0 = true;
+            lVar.hasMoreUploaders = true;
             restored = true;
         }
         if (!restored) {
-            l lVar2 = this.this$0;
-            lVar2.a1 = 1;
-            lVar2.Z0 = true;
-            lVar2.Y0 = true;
-            lVar2.M0.getValue().getFollowing(String.valueOf(lVar2.N0.userMid), lVar2.a1, new FollowingPageCallback(lVar2, 1));
+            DynamicTabFragment lVar2 = this.this$0;
+            lVar2.uploaderPage = 1;
+            lVar2.hasMoreUploaders = true;
+            lVar2.isLoadingUploaders = true;
+            lVar2.networkManager.getValue().getFollowing(String.valueOf(lVar2.session.userMid), lVar2.uploaderPage, new FollowingPageCallback(lVar2, 1));
         }
         this.this$0.setLoading(false);
         return Unit.INSTANCE;

@@ -23,13 +23,13 @@ import org.greenrobot.eventbus.EventBus;
  * for the category, home and me roots; {@code clickLiveTopTabN} only for the
  * live root.</p>
  */
-public final class m implements TabLayout.OnTabSelectedListener {
+public final class MainTabSelectedListener implements TabLayout.OnTabSelectedListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final int a;
+    public final int tabMode;
 
-    public m(int i4) {
-        this.a = i4;
+    public MainTabSelectedListener(int i4) {
+        this.tabMode = i4;
     }
 
     @Override
@@ -42,7 +42,7 @@ public final class m implements TabLayout.OnTabSelectedListener {
 
     @Override
     public final void onTabReselected(TabLayout.Tab tab) {
-        StringBuilder sb = new StringBuilder(this.a == 1 ? "clickLiveTopTab" : "clickTopTab");
+        StringBuilder sb = new StringBuilder(this.tabMode == 1 ? "clickLiveTopTab" : "clickTopTab");
         sb.append(tab != null ? Integer.valueOf(tab.getPosition()) : null);
         EventBus.getDefault().post(sb.toString());
     }

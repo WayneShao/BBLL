@@ -14,29 +14,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class G implements NetResultCallback {
+public final class SearchResultCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int requestType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ J b;
+    public final /* synthetic */ SearchFragment fragment;
 
-    public /* synthetic */ G(J j7, int i4) {
-        this.a = i4;
-        this.b = j7;
+    public /* synthetic */ SearchResultCallback(SearchFragment j7, int i4) {
+        this.requestType = i4;
+        this.fragment = j7;
     }
 
-    private final void a(Throwable th) {
+    private final void handleError(Throwable th) {
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 break;
             default:
-                this.b.setLoading(false);
+                this.fragment.setLoading(false);
                 break;
         }
     }
@@ -46,7 +46,7 @@ public final class G implements NetResultCallback {
         SearchSuggestWrapper searchSuggestWrapper;
         List<SearchSuggestModel> tag;
         RecyclerView recyclerView;
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 Base2Response base2Response = (Base2Response) obj;
                 if (base2Response != null && (searchSuggestWrapper = (SearchSuggestWrapper) base2Response.getResult()) != null && (tag = searchSuggestWrapper.getTag()) != null) {
@@ -58,29 +58,29 @@ public final class G implements NetResultCallback {
                         hotWordModel.setHot_id("0");
                         arrayList.add(hotWordModel);
                     }
-                    J j7 = this.b;
-                    com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = j7.K0;
+                    SearchFragment j7 = this.fragment;
+                    com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = j7.suggestAdapter;
                     if (aVar != null) {
                         aVar.submitItems(arrayList);
                     }
-                    if (arrayList.size() > 0 && (recyclerView = j7.I0) != null) {
+                    if (arrayList.size() > 0 && (recyclerView = j7.suggestRecyclerView) != null) {
                         recyclerView.setVisibility(0);
                     }
                 }
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                J j8 = this.b;
+                SearchFragment j8 = this.fragment;
                 j8.setLoading(false);
-                SearchHistory.recordRecentSearch(j8.getIoScope(), j8.T0, j8.V0, j8.U0);
+                SearchHistory.recordRecentSearch(j8.getIoScope(), j8.session, j8.recentKeywords, j8.currentKeyword);
                 if (baseResponse != null) {
                     SearchAllResponseData data = (SearchAllResponseData) baseResponse.getData();
                     if (data != null) {
                         Context context = j8.getContext();
-                        if (context != null && j8.R0 != null) {
-                            j8.R0.submit(context, j8.U0, data);
+                        if (context != null && j8.resultsPager != null) {
+                            j8.resultsPager.submit(context, j8.currentKeyword, data);
                         }
-                        j8.n0(true);
+                        j8.setResultsVisible(true);
                     }
                 }
                 break;

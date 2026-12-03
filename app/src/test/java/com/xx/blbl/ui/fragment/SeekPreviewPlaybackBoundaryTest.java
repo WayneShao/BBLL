@@ -215,7 +215,7 @@ public class SeekPreviewPlaybackBoundaryTest {
 
     private ActivityController<FragmentActivity> activityController;
     private FragmentActivity activity;
-    private u fragment;
+    private VideoPlayerFragment fragment;
     private MyPlayerView playerView;
 
     @Before
@@ -227,7 +227,7 @@ public class SeekPreviewPlaybackBoundaryTest {
         activityController = Robolectric.buildActivity(FragmentActivity.class);
         activityController.get().setTheme(R.style.Theme_Blbl);
         activity = activityController.setup().get();
-        fragment = new u();
+        fragment = new VideoPlayerFragment();
         activity.getSupportFragmentManager().beginTransaction()
                 .add(fragment, "boundary").commitNow();
         assertTrue("the fragment is attached", fragment.isAdded());
@@ -235,23 +235,23 @@ public class SeekPreviewPlaybackBoundaryTest {
         // Y only binds into an attached view; the real control view owns the
         // SeekPreviewController/SeekPreviewLoader the assertions read.
         playerView = new MyPlayerView(activity);
-        fragment.r0 = playerView;
-        fragment.s0 = new PlayerStub().create();
-        fragment.G0.b = video(INSTALLED_CID);
-        fragment.G0.V = 0;
-        fragment.G0.n0 = false;
-        fragment.G0.k0 = VideoQuality.Q1080P;
-        fragment.G0.K = VideoQuality.Q1080P;
-        fragment.G0.M = VideoCodecEnum.AVC;
-        fragment.G0.b0 = VideoCodecEnum.AVC;
-        fragment.G0.L = AudioQuality.Q132K;
-        fragment.G0.c0 = AudioQuality.Q132K;
+        fragment.playerView = playerView;
+        fragment.player = new PlayerStub().create();
+        fragment.controller.currentVideo = video(INSTALLED_CID);
+        fragment.controller.playbackType = 0;
+        fragment.controller.showDebugOverlay = false;
+        fragment.controller.requestedVideoQuality = VideoQuality.Q1080P;
+        fragment.controller.selectedVideoQuality = VideoQuality.Q1080P;
+        fragment.controller.fallbackVideoCodec = VideoCodecEnum.AVC;
+        fragment.controller.preferredVideoCodec = VideoCodecEnum.AVC;
+        fragment.controller.defaultAudioQuality = AudioQuality.Q132K;
+        fragment.controller.selectedAudioQuality = AudioQuality.Q132K;
     }
 
     @After
     public void tearDown() {
         if (fragment != null) {
-            fragment.L0.removeCallbacks(fragment.M0);
+            fragment.mainHandler.removeCallbacks(fragment.progressUpdateTask);
             if (fragment.isAdded()) {
                 activity.getSupportFragmentManager().beginTransaction()
                         .remove(fragment).commitNow();
@@ -274,8 +274,8 @@ public class SeekPreviewPlaybackBoundaryTest {
         assertTrue("the first answer binds its part", previewIs(INSTALLED_CID));
 
         // A: the model was already rewritten to A when the request left.
-        fragment.G0.b.setCid(A_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(A_CID);
+        fragment.controller.requestPlayInfo();
         Call a = ShadowNetworkManager.last("wbi");
         assertNotNull(a);
         assertEquals("A was requested for its snapshot cid", A_CID, a.cid);
@@ -283,8 +283,8 @@ public class SeekPreviewPlaybackBoundaryTest {
                 previewHasMedia());
 
         // B supersedes A before A answers.
-        fragment.G0.b.setCid(B_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(B_CID);
+        fragment.controller.requestPlayInfo();
         Call b = ShadowNetworkManager.last("wbi");
         assertNotNull(b);
         assertEquals(B_CID, b.cid);
@@ -308,12 +308,12 @@ public class SeekPreviewPlaybackBoundaryTest {
      */
     @Test
     public void lateFailureOfOlderRequestDoesNotAbortNewerRequest() {
-        fragment.G0.b.setCid(A_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(A_CID);
+        fragment.controller.requestPlayInfo();
         Call a = ShadowNetworkManager.last("wbi");
 
-        fragment.G0.b.setCid(B_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(B_CID);
+        fragment.controller.requestPlayInfo();
         Call b = ShadowNetworkManager.last("wbi");
         assertNotNull(a);
         assertNotNull(b);
@@ -328,12 +328,12 @@ public class SeekPreviewPlaybackBoundaryTest {
     /** A late failure must not clear a part that the newer answer already installed. */
     @Test
     public void lateFailureOfOlderRequestKeepsInstalledNewerPreview() {
-        fragment.G0.b.setCid(A_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(A_CID);
+        fragment.controller.requestPlayInfo();
         Call a = ShadowNetworkManager.last("wbi");
 
-        fragment.G0.b.setCid(B_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(B_CID);
+        fragment.controller.requestPlayInfo();
         Call b = ShadowNetworkManager.last("wbi");
         b.callback.onResponse(wbiAnswer(playInfo()));
         assertTrue(previewIs(B_CID));
@@ -350,7 +350,7 @@ public class SeekPreviewPlaybackBoundaryTest {
         assertTrue(previewIs(INSTALLED_CID));
 
         // Same model (same cid) requested again for another tier.
-        fragment.G0.g();
+        fragment.controller.requestPlayInfo();
         Call again = ShadowNetworkManager.last("wbi");
         assertEquals(INSTALLED_CID, again.cid);
         assertTrue("the same part keeps its preview while the request is in flight",
@@ -366,10 +366,10 @@ public class SeekPreviewPlaybackBoundaryTest {
         install(INSTALLED_CID);
         assertTrue(previewIs(INSTALLED_CID));
 
-        fragment.G0.V = 1;
-        fragment.G0.b.setEpid(500L);
-        fragment.G0.b.setCid(PGC_CID);
-        fragment.G0.g();
+        fragment.controller.playbackType = 1;
+        fragment.controller.currentVideo.setEpid(500L);
+        fragment.controller.currentVideo.setCid(PGC_CID);
+        fragment.controller.requestPlayInfo();
         Call pgc = ShadowNetworkManager.last("pgc");
         assertNotNull("the PGC endpoint is used", pgc);
         assertEquals(PGC_CID, pgc.cid);
@@ -386,8 +386,8 @@ public class SeekPreviewPlaybackBoundaryTest {
      */
     @Test
     public void ordinaryFallbackStaysBoundToItsOwnRequest() {
-        fragment.G0.b.setCid(A_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(A_CID);
+        fragment.controller.requestPlayInfo();
         Call aWbi = ShadowNetworkManager.last("wbi");
         // A WBI answer without DASH video hands the same request to the ordinary
         // endpoint, exactly like the shipped fallback.
@@ -396,8 +396,8 @@ public class SeekPreviewPlaybackBoundaryTest {
         assertNotNull("the ordinary fallback was requested", aOrdinary);
         assertEquals(A_CID, aOrdinary.cid);
 
-        fragment.G0.b.setCid(B_CID);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(B_CID);
+        fragment.controller.requestPlayInfo();
         Call bWbi = ShadowNetworkManager.last("wbi");
 
         // A's fallback could still answer; it is no longer current.
@@ -432,8 +432,8 @@ public class SeekPreviewPlaybackBoundaryTest {
 
     /** Sends one real request for {@code cid} and applies its successful answer. */
     private void install(long cid) {
-        fragment.G0.b.setCid(cid);
-        fragment.G0.g();
+        fragment.controller.currentVideo.setCid(cid);
+        fragment.controller.requestPlayInfo();
         Call call = ShadowNetworkManager.last("wbi");
         assertNotNull(call);
         assertEquals(cid, call.cid);

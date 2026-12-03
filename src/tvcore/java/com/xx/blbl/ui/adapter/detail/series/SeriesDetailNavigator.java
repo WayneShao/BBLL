@@ -6,7 +6,7 @@ import com.xx.blbl.model.video.VideoModel;
 import com.xx.blbl.ui.MainActivity;
 import com.xx.blbl.ui.adapter.video.CardNavigator;
 import com.xx.blbl.ui.adapter.video.VideoAdapterNavigator;
-import com.xx.blbl.ui.fragment.u;
+import com.xx.blbl.ui.fragment.VideoPlayerFragment;
 
 /**
  * Navigation targets of the series detail rows.
@@ -30,7 +30,7 @@ final class SeriesDetailNavigator {
             return;
         }
         MainActivity activity = (MainActivity) context;
-        u fragment = new u();
+        VideoPlayerFragment fragment = new VideoPlayerFragment();
         Bundle bundle = new Bundle();
         bundle.putSerializable("model", model);
         bundle.putLong("progress", progressMillis);

@@ -7,18 +7,18 @@ import com.xx.blbl.model.video.VideoModel;
 import java.util.List;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class p implements a5.c {
+public final class PlayerEpisodePickHandler implements a5.c {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public final /* synthetic */ int a;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ u b;
+    public final /* synthetic */ VideoPlayerFragment b;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
     public final /* synthetic */ List c;
 
-    public /* synthetic */ p(u uVar, List list, int i4) {
+    public /* synthetic */ PlayerEpisodePickHandler(VideoPlayerFragment uVar, List list, int i4) {
         this.a = i4;
         this.b = uVar;
         this.c = list;
@@ -28,47 +28,47 @@ public final class p implements a5.c {
     public final void onClick(View view, int i4) {
         switch (this.a) {
             case 0:
-                u uVar = this.b;
-                VideoModel videoModel = uVar.G0.b;
+                VideoPlayerFragment uVar = this.b;
+                VideoModel videoModel = uVar.controller.currentVideo;
                 List list = this.c;
                 if (videoModel != null) {
                     videoModel.setCid(((EpisodeModel) list.get(i4)).getCid());
                 }
-                VideoModel videoModel2 = uVar.G0.b;
+                VideoModel videoModel2 = uVar.controller.currentVideo;
                 if (videoModel2 != null) {
                     videoModel2.setBvid(((EpisodeModel) list.get(i4)).getBvid());
                 }
-                VideoModel videoModel3 = uVar.G0.b;
+                VideoModel videoModel3 = uVar.controller.currentVideo;
                 if (videoModel3 != null) {
                     videoModel3.setAid(((EpisodeModel) list.get(i4)).getAid());
                 }
-                VideoModel videoModel4 = uVar.G0.b;
+                VideoModel videoModel4 = uVar.controller.currentVideo;
                 if (videoModel4 != null) {
                     videoModel4.setEpid(((EpisodeModel) list.get(i4)).getId());
                 }
-                uVar.G0.g();
-                uVar.o0();
+                uVar.controller.requestPlayInfo();
+                uVar.refreshBangumiMetadata();
                 break;
             default:
-                u uVar2 = this.b;
-                VideoModel videoModel5 = uVar2.G0.b;
+                VideoPlayerFragment uVar2 = this.b;
+                VideoModel videoModel5 = uVar2.controller.currentVideo;
                 List list2 = this.c;
                 if (videoModel5 != null) {
                     videoModel5.setCid(((UgcEpisodeModel) list2.get(i4)).getCid());
                 }
-                VideoModel videoModel6 = uVar2.G0.b;
+                VideoModel videoModel6 = uVar2.controller.currentVideo;
                 if (videoModel6 != null) {
                     videoModel6.setBvid(((UgcEpisodeModel) list2.get(i4)).getBvid());
                 }
-                VideoModel videoModel7 = uVar2.G0.b;
+                VideoModel videoModel7 = uVar2.controller.currentVideo;
                 if (videoModel7 != null) {
                     videoModel7.setAid(((UgcEpisodeModel) list2.get(i4)).getAid());
                 }
-                VideoModel videoModel8 = uVar2.G0.b;
+                VideoModel videoModel8 = uVar2.controller.currentVideo;
                 if (videoModel8 != null) {
                     videoModel8.setTitle(((UgcEpisodeModel) list2.get(i4)).getTitle());
                 }
-                uVar2.G0.k();
+                uVar2.controller.startPlayback();
                 break;
         }
     }

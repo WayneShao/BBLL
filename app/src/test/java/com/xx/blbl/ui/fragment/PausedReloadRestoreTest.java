@@ -222,7 +222,7 @@ public class PausedReloadRestoreTest {
     }
 
     private ActivityController<FragmentActivity> activity;
-    private u fragment;
+    private VideoPlayerFragment fragment;
     private PlayerStub player;
 
     @Before
@@ -233,24 +233,24 @@ public class PausedReloadRestoreTest {
         // test exercises the same null-view branches the player page uses while
         // its view is gone.
         activity = Robolectric.buildActivity(FragmentActivity.class).create();
-        fragment = new u();
+        fragment = new VideoPlayerFragment();
         activity.get().getSupportFragmentManager().beginTransaction()
                 .add(fragment, "player").commitNow();
         assertTrue("the fragment is attached", fragment.isAdded());
-        assertNull("no view was created at CREATED", fragment.r0);
+        assertNull("no view was created at CREATED", fragment.playerView);
 
         // onCreate clears G0.b (no arguments); install the playing title afterwards.
-        fragment.G0.b = video();
+        fragment.controller.currentVideo = video();
         player = new PlayerStub();
-        fragment.s0 = player.create();
-        fragment.G0.V = 0;
-        fragment.G0.n0 = false;
+        fragment.player = player.create();
+        fragment.controller.playbackType = 0;
+        fragment.controller.showDebugOverlay = false;
         // The user preference is 1080P, but the first response only serves 720P.
-        fragment.G0.k0 = VideoQuality.Q1080P;
-        fragment.G0.K = VideoQuality.Q1080P;
-        fragment.G0.M = VideoCodecEnum.AVC;
-        fragment.G0.b0 = VideoCodecEnum.AVC;
-        fragment.G0.L = AudioQuality.Q132K;
+        fragment.controller.requestedVideoQuality = VideoQuality.Q1080P;
+        fragment.controller.selectedVideoQuality = VideoQuality.Q1080P;
+        fragment.controller.fallbackVideoCodec = VideoCodecEnum.AVC;
+        fragment.controller.preferredVideoCodec = VideoCodecEnum.AVC;
+        fragment.controller.defaultAudioQuality = AudioQuality.Q132K;
     }
 
     @After
@@ -267,20 +267,20 @@ public class PausedReloadRestoreTest {
         // 1080P but serves only 720P/AVC, which records the track that is
         // actually on screen. That served tier is what the reload must ask for
         // and restore.
-        fragment.G0.c(playInfo(64, new int[]{64},
+        fragment.controller.installPlayInfo(playInfo(64, new int[]{64},
                 new String[]{"avc1.64001f"}, new int[]{AudioQuality.Q132K.getCode()}));
         assertNotNull("the first answer installed a source", player.mediaSource);
         assertEquals(1, player.prepareCount);
         assertEquals("a normal play starts the stream", 1, player.playCount);
         assertEquals(1, ShadowNetworkManager.commentCalls);
         assertEquals("the request tier stays the preference",
-                VideoQuality.Q1080P, fragment.G0.K);
-        assertNotNull(fragment.G0.playbackVideo.current());
+                VideoQuality.Q1080P, fragment.controller.selectedVideoQuality);
+        assertNotNull(fragment.controller.playbackVideo.current());
         assertEquals("the served track is what is playing",
-                VideoQuality.Q720P, fragment.G0.playbackVideo.current().quality());
-        assertEquals(VideoCodecEnum.AVC, fragment.G0.playbackVideo.current().codec());
-        assertTrue(fragment.G0.playbackVideo.current().dash());
-        assertEquals(AudioQuality.Q132K, fragment.G0.c0);
+                VideoQuality.Q720P, fragment.controller.playbackVideo.current().quality());
+        assertEquals(VideoCodecEnum.AVC, fragment.controller.playbackVideo.current().codec());
+        assertTrue(fragment.controller.playbackVideo.current().dash());
+        assertEquals(AudioQuality.Q132K, fragment.controller.selectedAudioQuality);
 
         // The user leaves the title paused at a non-zero position with a custom
         // speed/pitch and an audio preference of 132K.
@@ -292,7 +292,7 @@ public class PausedReloadRestoreTest {
 
         fragment.reloadCurrentPlayback();
 
-        PlaybackReloadSession session = fragment.G0.reloadSlot.current();
+        PlaybackReloadSession session = fragment.controller.reloadSlot.current();
         assertNotNull("a reload session is captured", session);
         assertEquals(PlaybackReloadSession.State.REQUESTED, session.state());
         assertTrue(session.snapshot().matches(AID, CID, 0L));
@@ -326,7 +326,7 @@ public class PausedReloadRestoreTest {
 
         // Simulate the controller's current audio choice having moved on while the
         // answer was in flight: only the captured 132K preference must win.
-        fragment.G0.L = AudioQuality.Q192K;
+        fragment.controller.defaultAudioQuality = AudioQuality.Q192K;
 
         ShadowNetworkManager.lastCallback.onResponse(answer);
 
@@ -336,7 +336,7 @@ public class PausedReloadRestoreTest {
                 1, ShadowNetworkManager.commentCalls);
 
         assertEquals(PlaybackReloadSession.State.APPLIED, session.state());
-        assertNull("the slot is released", fragment.G0.reloadSlot.current());
+        assertNull("the slot is released", fragment.controller.reloadSlot.current());
 
         // A new source was installed and prepared.
         assertNotNull(player.mediaSource);
@@ -357,19 +357,19 @@ public class PausedReloadRestoreTest {
 
         // The installed tier and codec are the ones that were playing, even though
         // the answer also carries 1080P and the preference is 1080P.
-        assertEquals(VideoQuality.Q720P, fragment.G0.K);
-        assertEquals(2, fragment.G0.v.size());
-        assertNotNull(fragment.G0.playbackVideo.current());
-        assertEquals(VideoQuality.Q720P, fragment.G0.playbackVideo.current().quality());
-        assertEquals(VideoCodecEnum.AVC, fragment.G0.playbackVideo.current().codec());
-        assertTrue(fragment.G0.playbackVideo.current().dash());
+        assertEquals(VideoQuality.Q720P, fragment.controller.selectedVideoQuality);
+        assertEquals(2, fragment.controller.dashVideos.size());
+        assertNotNull(fragment.controller.playbackVideo.current());
+        assertEquals(VideoQuality.Q720P, fragment.controller.playbackVideo.current().quality());
+        assertEquals(VideoCodecEnum.AVC, fragment.controller.playbackVideo.current().codec());
+        assertTrue(fragment.controller.playbackVideo.current().dash());
 
         // The captured audio track is restored over the drifted controller value.
-        assertEquals(AudioQuality.Q132K, fragment.G0.c0);
-        assertEquals(AudioQuality.Q132K, fragment.G0.L);
+        assertEquals(AudioQuality.Q132K, fragment.controller.selectedAudioQuality);
+        assertEquals(AudioQuality.Q132K, fragment.controller.defaultAudioQuality);
 
         // The refreshed response is the one now installed as the current stream.
-        assertEquals(info, fragment.G0.x0);
+        assertEquals(info, fragment.controller.installedPlayInfo);
     }
 
     private static VideoModel video() {

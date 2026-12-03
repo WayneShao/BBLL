@@ -7,27 +7,27 @@ import com.xx.blbl.ui.view.exoplayer.MyPlayerView;
 import com.xx.blbl.ui.view.subtitles.SubtitleAppearance;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class r implements MyPlayerView.ControllerVisibilityListener {
+public final class PlayerControlsVisibilityHandler implements MyPlayerView.ControllerVisibilityListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ u a;
+    public final /* synthetic */ VideoPlayerFragment a;
 
-    public r(u uVar) {
+    public PlayerControlsVisibilityHandler(VideoPlayerFragment uVar) {
         this.a = uVar;
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.MyPlayerView.ControllerVisibilityListener
     public final void onVisibilityChanged(int i4) {
         ProgressBar progressBar;
-        u uVar = this.a;
-        AppCompatTextView appCompatTextView = uVar.E0;
+        VideoPlayerFragment uVar = this.a;
+        AppCompatTextView appCompatTextView = uVar.subtitleTextView;
         if (appCompatTextView != null) {
             SubtitleAppearance.onControllerVisibilityChanged(appCompatTextView, i4 == android.view.View.VISIBLE);
         }
-        if (uVar.G0.f0 && (progressBar = uVar.u0) != null) {
+        if (uVar.controller.showBottomProgressBar && (progressBar = uVar.bottomProgressBar) != null) {
             progressBar.setVisibility(i4 == 0 ? 8 : 0);
         }
-        TextClock textClock = uVar.t0;
+        TextClock textClock = uVar.clockView;
         if (textClock == null) {
             return;
         }

@@ -1,0 +1,56 @@
+package com.xx.blbl.ui.fragment;
+
+import android.content.Context;
+import android.view.View;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import com.xx.blbl.ui.view.InAppToast;
+import kotlin.jvm.internal.Intrinsics;
+
+/** Keeps the watch progress, interaction overlay and danmaku in sync with the player. */
+public final class PlayerExoListener implements Player.Listener {
+    private final VideoPlayerFragment fragment;
+
+    public PlayerExoListener(VideoPlayerFragment fragment) {
+        this.fragment = fragment;
+    }
+
+    @Override public void onEvents(Player player, Player.Events events) {
+        Intrinsics.checkNotNullParameter(player, "player");
+        if (!fragment.isAdded()) return;
+        if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
+            if (fragment.playerView != null) fragment.playerView.setKeepScreenOn(player.isPlaying());
+            fragment.reportPlayHeartbeat(player.isPlaying() ? 3 : 2);
+
+            // 1.5.2 also compares against 11, although it is not a public Media3 playback state.
+            if (player.getPlaybackState() == 11) finishInteraction();
+            if (player.getPlaybackState() == Player.STATE_ENDED
+                    && player.getDuration() - player.getCurrentPosition() < 20L
+                    && (fragment.relatedPanel == null || fragment.relatedPanel.getVisibility() != View.VISIBLE)) {
+                finishInteraction();
+            }
+
+            if (player.isPlaying()) {
+                if (fragment.isAdded() && fragment.playerView != null) fragment.playerView.startDm();
+                long position = player.getCurrentPosition();
+                if (fragment.isAdded() && fragment.playerView != null) fragment.playerView.seekDmTo(position);
+                if (fragment.clockView != null) fragment.clockView.setVisibility(View.GONE);
+            } else {
+                if (fragment.isAdded() && fragment.playerView != null) fragment.playerView.pauseDm();
+                if (fragment.clockView != null) fragment.clockView.setVisibility(View.VISIBLE);
+            }
+        }
+        if (events.contains(Player.EVENT_PLAYER_ERROR)) {
+            Context context = fragment.getContext();
+            if (context != null) {
+                PlaybackException error = player.getPlayerError();
+                InAppToast.show(context, String.valueOf(error == null ? null : error.getMessage()), 1);
+            }
+        }
+    }
+
+    private void finishInteraction() {
+        fragment.controller.playNext(false);
+        if (fragment.controller.isInteractiveVideo && fragment.interactionView != null) fragment.interactionView.d();
+    }
+}

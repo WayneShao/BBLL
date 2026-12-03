@@ -161,7 +161,7 @@ public class PlaybackReloadIntegrationTest {
         }
     }
 
-    private u fragment;
+    private VideoPlayerFragment fragment;
     private PlayerStub player;
 
     @Before
@@ -170,17 +170,17 @@ public class PlaybackReloadIntegrationTest {
         // AppController already started Koin, so the fragment's real o5.e/c5.d
         // injections resolve. The fragment is never attached: this case rejects
         // the answer before u.Y runs, so no view is needed.
-        fragment = new u();
+        fragment = new VideoPlayerFragment();
         player = new PlayerStub();
-        fragment.s0 = player.create();
-        fragment.G0.K = VideoQuality.Q1080P;
-        fragment.G0.k0 = VideoQuality.Q1080P;
-        fragment.G0.b0 = VideoCodecEnum.AVC;
-        fragment.G0.M = VideoCodecEnum.HEVC;
-        fragment.G0.L = AudioQuality.Q192K;
-        fragment.G0.c0 = AudioQuality.Q192K;
-        fragment.G0.V = 0;
-        fragment.G0.n0 = false;
+        fragment.player = player.create();
+        fragment.controller.selectedVideoQuality = VideoQuality.Q1080P;
+        fragment.controller.requestedVideoQuality = VideoQuality.Q1080P;
+        fragment.controller.preferredVideoCodec = VideoCodecEnum.AVC;
+        fragment.controller.fallbackVideoCodec = VideoCodecEnum.HEVC;
+        fragment.controller.defaultAudioQuality = AudioQuality.Q192K;
+        fragment.controller.selectedAudioQuality = AudioQuality.Q192K;
+        fragment.controller.playbackType = 0;
+        fragment.controller.showDebugOverlay = false;
     }
 
     @After
@@ -190,11 +190,11 @@ public class PlaybackReloadIntegrationTest {
 
     @Test
     public void staleReloadAnswerAfterSwitchingToSecondGroupLeavesPlaybackUntouched() {
-        fragment.G0.b = video(FIRST_CID);
+        fragment.controller.currentVideo = video(FIRST_CID);
 
         fragment.reloadCurrentPlayback();
 
-        PlaybackReloadSession session = fragment.G0.reloadSlot.current();
+        PlaybackReloadSession session = fragment.controller.reloadSlot.current();
         assertNotNull("a reload session is captured for the playing title", session);
         assertEquals(PlaybackReloadSession.State.REQUESTED, session.state());
         assertTrue("the request belongs to the first group",
@@ -216,7 +216,7 @@ public class PlaybackReloadIntegrationTest {
 
         // Switch the page to the second group's episode while the answer is in
         // flight, exactly as the episode selector does by replacing G0.b.
-        fragment.G0.b = video(SECOND_GROUP_CID);
+        fragment.controller.currentVideo = video(SECOND_GROUP_CID);
         assertTrue("the open session still describes the first group",
                 session.snapshot().matches(AID, FIRST_CID, 0L));
         assertFalse("the open session no longer describes the second group",
@@ -229,14 +229,14 @@ public class PlaybackReloadIntegrationTest {
 
         assertEquals("the stale answer fails the reload",
                 PlaybackReloadSession.State.FAILED, session.state());
-        assertNull("the slot is released", fragment.G0.reloadSlot.current());
+        assertNull("the slot is released", fragment.controller.reloadSlot.current());
 
         // The current source and its menus were not replaced.
-        assertNull(fragment.G0.x0);
-        assertNull(fragment.G0.v);
-        assertNull(fragment.G0.w);
-        assertNull(fragment.G0.p);
-        assertNull(fragment.G0.playbackVideo.current());
+        assertNull(fragment.controller.installedPlayInfo);
+        assertNull(fragment.controller.dashVideos);
+        assertNull(fragment.controller.dashAudios);
+        assertNull(fragment.controller.durlSegments);
+        assertNull(fragment.controller.playbackVideo.current());
 
         // The player was not fed a new item or moved.
         assertNull(player.mediaSource);
@@ -245,7 +245,7 @@ public class PlaybackReloadIntegrationTest {
         assertEquals(0, player.seekCount);
 
         assertEquals("the model still names the second group", SECOND_GROUP_CID,
-                fragment.G0.b.getCid());
+                fragment.controller.currentVideo.getCid());
     }
 
     private static VideoModel video(long cid) {

@@ -8,7 +8,7 @@ import com.xx.blbl.model.video.VideoModel;
 import com.xx.blbl.ui.MainActivity;
 import com.xx.blbl.ui.fragment.detail.k;
 import com.xx.blbl.ui.fragment.detail.p;
-import com.xx.blbl.ui.fragment.u;
+import com.xx.blbl.ui.fragment.VideoPlayerFragment;
 import java.io.Serializable;
 import java.net.URL;
 import java.util.ArrayList;
@@ -48,7 +48,7 @@ public final class VideoAdapterNavigator {
             activity.w(fragment, TAG_DETAIL);
             return;
         }
-        u fragment2 = new u();
+        VideoPlayerFragment fragment2 = new VideoPlayerFragment();
         Bundle bundle2 = new Bundle();
         bundle2.putSerializable("model", model);
         bundle2.putSerializable("list", (Serializable) list);
@@ -70,7 +70,7 @@ public final class VideoAdapterNavigator {
             activity.w(fragment, TAG_DETAIL);
             return;
         }
-        u fragment2 = new u();
+        VideoPlayerFragment fragment2 = new VideoPlayerFragment();
         Bundle bundle2 = new Bundle();
         bundle2.putSerializable("model", model);
         fragment2.setArguments(bundle2);
@@ -95,7 +95,7 @@ public final class VideoAdapterNavigator {
             activity.w(fragment, TAG_DETAIL);
             return;
         }
-        u fragment2 = new u();
+        VideoPlayerFragment fragment2 = new VideoPlayerFragment();
         Bundle bundle2 = new Bundle();
         bundle2.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
         bundle2.putLong("progress", historyVideoModel.getProgress() * ((long) 1000));
@@ -115,7 +115,7 @@ public final class VideoAdapterNavigator {
         }
         boolean live = isLive(historyVideoModel);
         if (!activity.l().o || live) {
-            u fragment = new u();
+            VideoPlayerFragment fragment = new VideoPlayerFragment();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
             bundle.putSerializable("list", (Serializable) VideoModels.fromHistoryList(list));

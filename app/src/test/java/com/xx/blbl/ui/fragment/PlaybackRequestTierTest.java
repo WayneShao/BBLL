@@ -135,7 +135,7 @@ public class PlaybackRequestTierTest {
     }
 
     private FragmentActivity activity;
-    private u fragment;
+    private VideoPlayerFragment fragment;
     private PlayerStub player;
 
     @Before
@@ -147,7 +147,7 @@ public class PlaybackRequestTierTest {
                 Robolectric.buildActivity(FragmentActivity.class);
         controller.get().setTheme(R.style.Theme_Blbl);
         activity = controller.setup().get();
-        fragment = new u();
+        fragment = new VideoPlayerFragment();
         player = new PlayerStub();
         // Y only applies a response while the fragment is added.
         activity.getSupportFragmentManager().beginTransaction()
@@ -156,21 +156,21 @@ public class PlaybackRequestTierTest {
         // The state below is what a request already issued by T() leaves behind, so it must be
         // applied after attach: onCreate resets K and onViewCreated's d() reloads K from the
         // saved defaultResolution preference and then copies it into k0.
-        fragment.s0 = player.create();
-        fragment.G0.K = VideoQuality.Q480P;      // u.onCreate resets K independently of the pref
-        fragment.G0.k0 = VideoQuality.Q1080P;    // the tier the normal request is issued with
-        fragment.G0.b0 = VideoCodecEnum.AVC;
-        fragment.G0.M = VideoCodecEnum.HEVC;
-        fragment.G0.L = AudioQuality.Q192K;
-        fragment.G0.c0 = AudioQuality.Q192K;
-        fragment.G0.V = 0;
-        fragment.G0.n0 = false;
+        fragment.player = player.create();
+        fragment.controller.selectedVideoQuality = VideoQuality.Q480P;      // u.onCreate resets K independently of the pref
+        fragment.controller.requestedVideoQuality = VideoQuality.Q1080P;    // the tier the normal request is issued with
+        fragment.controller.preferredVideoCodec = VideoCodecEnum.AVC;
+        fragment.controller.fallbackVideoCodec = VideoCodecEnum.HEVC;
+        fragment.controller.defaultAudioQuality = AudioQuality.Q192K;
+        fragment.controller.selectedAudioQuality = AudioQuality.Q192K;
+        fragment.controller.playbackType = 0;
+        fragment.controller.showDebugOverlay = false;
     }
 
     @After
     public void tearDown() {
         if (fragment != null) {
-            fragment.L0.removeCallbacks(fragment.M0);
+            fragment.mainHandler.removeCallbacks(fragment.progressUpdateTask);
             if (fragment.isAdded()) {
                 activity.getSupportFragmentManager().beginTransaction()
                         .remove(fragment).commitNow();
@@ -198,10 +198,10 @@ public class PlaybackRequestTierTest {
         assertNotNull("a media source was handed to the player", player.mediaSource);
         assertEquals(1, player.prepareCount);
         assertEquals("K keeps the request tier for later in-place switches",
-                VideoQuality.Q1080P, fragment.G0.K);
+                VideoQuality.Q1080P, fragment.controller.selectedVideoQuality);
         assertEquals("the menu still offers only the accepted tier",
-                Collections.singletonList(VideoQuality.Q720P), fragment.G0.H);
-        assertEquals("the menu position follows the accepted 720P entry", 0, fragment.G0.z);
+                Collections.singletonList(VideoQuality.Q720P), fragment.controller.availableVideoQualities);
+        assertEquals("the menu position follows the accepted 720P entry", 0, fragment.controller.selectedQualityIndex);
     }
 
     /**
@@ -221,9 +221,9 @@ public class PlaybackRequestTierTest {
                 VideoQuality.Q720P, installed.quality());
         assertEquals(1, player.prepareCount);
         assertEquals("the request tier is not rewritten by the fallback",
-                VideoQuality.Q1080P, fragment.G0.K);
+                VideoQuality.Q1080P, fragment.controller.selectedVideoQuality);
         assertEquals(Arrays.asList(VideoQuality.Q1080P, VideoQuality.Q720P),
-                fragment.G0.H);
+                fragment.controller.availableVideoQualities);
     }
 
     /**
@@ -232,25 +232,25 @@ public class PlaybackRequestTierTest {
      */
     @Test
     public void reloadTargetsSnapshotTierInsteadOfAcceptMenu() {
-        fragment.G0.b = video();
-        fragment.G0.k0 = VideoQuality.Q720P; // stored preference now lower than what is playing
+        fragment.controller.currentVideo = video();
+        fragment.controller.requestedVideoQuality = VideoQuality.Q720P; // stored preference now lower than what is playing
         PlaybackReloadSnapshot snapshot = new PlaybackReloadSnapshot(
                 PlaybackReloadSnapshot.KIND_UGC, AID, CID, 0L, 0L, 0, 5_000L,
                 VideoQuality.Q1080P, VideoCodecEnum.HEVC, AudioQuality.Q192K,
                 1.0f, true, true);
-        PlaybackReloadSession session = fragment.G0.reloadSlot.begin(snapshot);
+        PlaybackReloadSession session = fragment.controller.reloadSlot.begin(snapshot);
         assertNotNull(session);
         PlayInfoModel info = playInfo(
                 Arrays.asList(64),
                 Arrays.asList(track(80, "hev1.1.6.L120.90"), track(64, "avc1.64001f")));
 
-        fragment.G0.applyReloadResponse(session, info);
+        fragment.controller.applyReloadResponse(session, info);
 
         PlaybackVideoState.State installed = installedState();
         assertEquals("the reload must restore the snapshot's 1080P track",
                 VideoQuality.Q1080P, installed.quality());
         assertEquals("K holds the reload request tier",
-                VideoQuality.Q1080P, fragment.G0.K);
+                VideoQuality.Q1080P, fragment.controller.selectedVideoQuality);
         assertEquals("the reload is applied", PlaybackReloadSession.State.APPLIED,
                 session.state());
         assertEquals(1, player.prepareCount);
@@ -262,15 +262,15 @@ public class PlaybackRequestTierTest {
      * plan uses the video-only branch and the assertion stays about the video track.
      */
     private void deliverNormal(PlayInfoModel info) {
-        fragment.G0.x0 = info;
-        fragment.G0.v = info.getDash() != null ? info.getDash().getVideo() : null;
-        fragment.G0.w = null;
-        fragment.G0.p = info.getDurl();
-        fragment.Y(info, null);
+        fragment.controller.installedPlayInfo = info;
+        fragment.controller.dashVideos = info.getDash() != null ? info.getDash().getVideo() : null;
+        fragment.controller.dashAudios = null;
+        fragment.controller.durlSegments = info.getDurl();
+        fragment.applyPlayInfo(info, null);
     }
 
     private PlaybackVideoState.State installedState() {
-        PlaybackVideoState.State state = fragment.G0.playbackVideo.current();
+        PlaybackVideoState.State state = fragment.controller.playbackVideo.current();
         assertNotNull("Y must record the installed track", state);
         return state;
     }

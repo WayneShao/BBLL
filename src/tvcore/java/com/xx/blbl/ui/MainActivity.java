@@ -31,7 +31,7 @@ import com.xx.blbl.platform.Presentation;
 import com.xx.blbl.ui.fragment.main.B;
 import com.xx.blbl.ui.fragment.main.J;
 import com.xx.blbl.ui.fragment.main.RecentSearches;
-import com.xx.blbl.ui.fragment.u;
+import com.xx.blbl.ui.fragment.VideoPlayerFragment;
 import com.xx.blbl.ui.view.TabBarView;
 import java.io.PrintStream;
 import java.lang.ref.WeakReference;
@@ -103,9 +103,9 @@ public final class MainActivity extends FragmentActivity {
     public final void onBackPressed() {
         View view;
         Fragment componentCallbacksC0311xF = getSupportFragmentManager().findFragmentByTag("videoPlayer");
-        if (componentCallbacksC0311xF != null && (componentCallbacksC0311xF instanceof u) && ((u) componentCallbacksC0311xF).isVisible()) {
+        if (componentCallbacksC0311xF != null && (componentCallbacksC0311xF instanceof VideoPlayerFragment) && ((VideoPlayerFragment) componentCallbacksC0311xF).isVisible()) {
             try {
-                if (((u) componentCallbacksC0311xF).b0()) {
+                if (((VideoPlayerFragment) componentCallbacksC0311xF).handleBackPress()) {
                     return;
                 }
             } catch (Exception e) {

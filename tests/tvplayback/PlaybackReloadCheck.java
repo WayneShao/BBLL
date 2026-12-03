@@ -497,24 +497,24 @@ public final class PlaybackReloadCheck {
      * the check also runs from the module directory.
      */
     private static void callbackWiringUsesTheReloadSession() {
-        String b = readSource("src/tvcore/java/o5/b.java");
+        String b = readSource("src/tvcore/java/com/xx/blbl/player/PlayInfoResponseCallback.java");
         check(b.contains("case 6:") && b.contains("case 7:"),
-                "o5.b must dispatch the WBI/PGC reload responses");
+                "PlayInfoResponseCallback must dispatch the WBI/PGC reload responses");
         check(b.contains("onReloadWbi") && b.contains("reloadOrdinary"),
                 "a WBI answer without DASH video falls back to the plain endpoint");
         check(b.contains("reloadSlot.fail(this.reloadSession)"),
-                "o5.b must fail the reload session instead of playing a broken answer");
+                "PlayInfoResponseCallback must fail the reload session instead of playing a broken answer");
 
-        String c = readSource("src/tvcore/java/o5/c.java");
+        String c = readSource("src/tvcore/java/com/xx/blbl/player/StreamAndSubtitleCallback.java");
         check(c.contains("case 8:") && c.contains("applyReloadResponse"),
-                "o5.c must apply the plain-endpoint reload answer through the session");
+                "StreamAndSubtitleCallback must apply the plain-endpoint reload answer through the session");
         check(c.contains("reloadSlot.fail(this.reloadSession)"),
-                "o5.c must fail the reload session silently");
+                "StreamAndSubtitleCallback must fail the reload session silently");
 
-        String e = readSource("src/tvcore/java/o5/e.java");
+        String e = readSource("src/tvcore/java/com/xx/blbl/player/PlaybackController.java");
         check(countOf(e, "PlaybackReloadPolicy.requestQuality") >= 3,
                 "all three reload protocols request the snapshot's served tier");
-        check(e.contains("this.p = playInfoModel.getDurl()"),
+        check(e.contains("this.durlSegments = playInfoModel.getDurl()"),
                 "a reload replaces durl instead of keeping the previous response's segments");
         check(e.contains("this.reloadSlot.cancel();"),
                 "a normal quality/episode load must cancel the pending reload");
@@ -522,11 +522,11 @@ public final class PlaybackReloadCheck {
                 "a reload answer is screened for an installable source");
         check(e.indexOf("PlaybackReloadSources.installable(playInfoModel)")
                         < e.indexOf("applyReload(session, playInfoModel)"),
-                "a dead answer is rejected before x0/v/w/p are replaced and Y rebuilds the menus");
-        check(e.contains("uVar.Y(playInfoModel, session)"),
-                "Y is told which reload request produced this exact answer");
+                "a dead answer is rejected before installed tracks are replaced and applyPlayInfo rebuilds the menus");
+        check(e.contains("uVar.applyPlayInfo(playInfoModel, session)"),
+                "applyPlayInfo is told which reload request produced this exact answer");
 
-        String u = readSource("src/tvcore/java/com/xx/blbl/ui/fragment/u.java");
+        String u = readSource("src/tvcore/java/com/xx/blbl/ui/fragment/VideoPlayerFragment.java");
         check(u.contains("controller.playbackVideo.current()"),
                 "the snapshot reads the served track, not the requested one");
         check(u.contains("PlaybackReloadPolicy.absolutePosition("),
@@ -536,7 +536,7 @@ public final class PlaybackReloadCheck {
         check(u.contains("PlaybackReloadPolicy.position(")
                         && u.contains("seekTo(target.window(), target.positionMs())"),
                 "the reload maps the whole-title position onto the layout it installs");
-        check(u.contains("installedLayout(plan.source, eVar.p)"),
+        check(u.contains("installedLayout(plan.source, eVar.durlSegments)"),
                 "the mapper receives the layout this answer installs, not the old one");
         check(u.contains("Math.min(PlaybackReloadPolicy.resumeWindow(snapshot)"),
                 "when the old layout is unknown the raw window is still clamped defensively");
@@ -553,10 +553,10 @@ public final class PlaybackReloadCheck {
                 "leaving the page cancels the pending reload");
         check(countOf(u, "reloadSlot.cancel();") >= 4,
                 "stopping, destroying and manual audio/codec switches all drop the pending reload");
-        check(u.contains("public final void Y(PlayInfoModel info, PlaybackReloadSession reloadSession)"),
-                "Y takes the reload request explicitly so a normal answer cannot complete it");
+        check(u.contains("public final void applyPlayInfo(PlayInfoModel info, PlaybackReloadSession reloadSession)"),
+                "applyPlayInfo takes the reload request explicitly so a normal answer cannot complete it");
         check(!u.contains("reloadSlot.current()"),
-                "Y must not adopt whatever reload happens to be open");
+                "applyPlayInfo must not adopt whatever reload happens to be open");
         check(u.contains("if (reload == null && plan.resume)"),
                 "a manual reload does not seek or rewrite the old saved position first");
     }

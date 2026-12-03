@@ -16,7 +16,7 @@ import com.xx.blbl.ui.adapter.detail.video.VideoDetailAdapter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import o5.e;
+import com.xx.blbl.player.PlaybackController;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -139,13 +139,13 @@ public class UgcSeasonSectionsTest {
         playing.setCid(201L);
         playing.setTitle("第二组第一集");
 
-        e controller = new e(null);
-        controller.V = 0; // UGC
-        controller.d = season;
-        controller.b = playing;
-        controller.X = 0; // stale index from the first group
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0; // UGC
+        controller.ugcSeries = season;
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 0; // stale index from the first group
 
-        controller.m(true);
+        controller.playNext(true);
 
         assertEquals("next episode is 202, not 102", 202L, playing.getCid());
     }
@@ -162,13 +162,13 @@ public class UgcSeasonSectionsTest {
         playing.setCid(999L);
         playing.setTitle("不在合集里");
 
-        e controller = new e(null);
-        controller.V = 0;
-        controller.d = season;
-        controller.b = playing;
-        controller.X = -1; // no usable index either
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = -1; // no usable index either
 
-        controller.m(true);
+        controller.playNext(true);
 
         assertTrue("unknown CID must not resolve to the first episode",
                 playing.getCid() != 101L);
@@ -187,13 +187,13 @@ public class UgcSeasonSectionsTest {
         VideoModel playing = new VideoModel();
         playing.setCid(999L);
 
-        e controller = new e(null);
-        controller.V = 0;
-        controller.d = season;
-        controller.b = playing;
-        controller.X = 2; // last episode of the first group
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 2; // last episode of the first group
 
-        controller.m(true);
+        controller.playNext(true);
 
         assertEquals("index 2 advances to the next flat episode", 201L, playing.getCid());
     }
@@ -212,12 +212,12 @@ public class UgcSeasonSectionsTest {
         playing.setCid(12L);
         playing.setTitle("第二P");
 
-        e controller = new e(null);
-        controller.V = 0; // UGC
-        controller.d = season;
-        controller.c = pages(11L, 12L, 13L);
-        controller.b = playing;
-        controller.X = 1; // stale: the season index that collides with page 2
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0; // UGC
+        controller.ugcSeries = season;
+        controller.videoPages = pages(11L, 12L, 13L);
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 1; // stale: the season index that collides with page 2
 
         // The pre-fix decision used this index against the flat season and
         // would have selected cid 22 (the season's second episode).
@@ -225,7 +225,7 @@ public class UgcSeasonSectionsTest {
         assertEquals(1, UgcEpisodes.currentIndex(flat, 1, playing));
         assertEquals(22L, flat.get(2).getCid());
 
-        controller.m(true);
+        controller.playNext(true);
 
         assertEquals("next page 13, not the season episode 22", 13L, playing.getCid());
     }
@@ -256,13 +256,13 @@ public class UgcSeasonSectionsTest {
         assertEquals(UgcEpisodes.Next.PAGE, nextPage.kind);
         assertEquals(13L, pages.get(nextPage.index).getCid());
 
-        e controller = new e(null);
-        controller.V = 0;
-        controller.d = season;
-        controller.c = pages;
-        controller.b = onLastPage;
-        controller.X = 2;
-        controller.m(true);
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.videoPages = pages;
+        controller.currentVideo = onLastPage;
+        controller.currentEpisodeIndex = 2;
+        controller.playNext(true);
         assertTrue("the last page must not jump to season episode 22",
                 onLastPage.getCid() != 22L);
         assertEquals(13L, onLastPage.getCid());
@@ -280,17 +280,17 @@ public class UgcSeasonSectionsTest {
         VideoModel playing = new VideoModel();
         playing.setCid(21L);
 
-        e controller = new e(null);
-        controller.V = 0;
-        controller.d = season;
-        controller.c = pages(21L, 22L, 23L);
-        controller.b = playing;
-        controller.X = 1; // season index, not the page index
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.videoPages = pages(21L, 22L, 23L);
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 1; // season index, not the page index
 
         // The old fallback used X + 1 = 2, i.e. page 23.
-        assertEquals(0, UgcEpisodes.indexOfPageCid(controller.c, 21L));
+        assertEquals(0, UgcEpisodes.indexOfPageCid(controller.videoPages, 21L));
 
-        controller.m(true);
+        controller.playNext(true);
 
         assertEquals("page 22, not 23", 22L, playing.getCid());
     }

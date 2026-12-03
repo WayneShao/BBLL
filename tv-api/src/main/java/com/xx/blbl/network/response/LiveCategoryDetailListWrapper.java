@@ -8,11 +8,18 @@ import com.google.gson.annotations.SerializedName;
 /* JADX INFO: loaded from: classes.dex */
 public final class LiveCategoryDetailListWrapper implements Serializable {
 
+    @SerializedName("count")
+    private int count;
+
     @SerializedName("has_more")
     private int has_more;
 
     @SerializedName("list")
     private List<LiveRoomItem> list;
+
+    public final int getCount() {
+        return this.count;
+    }
 
     public final int getHas_more() {
         return this.has_more;
@@ -20,6 +27,10 @@ public final class LiveCategoryDetailListWrapper implements Serializable {
 
     public final List<LiveRoomItem> getList() {
         return this.list;
+    }
+
+    public final void setCount(int i4) {
+        this.count = i4;
     }
 
     public final void setHas_more(int i4) {

@@ -47,23 +47,22 @@ public final class LiveHomeLaneAdapter extends RecyclerView.Adapter<RecyclerView
         }
         LiveLaneViewHolder row = (LiveLaneViewHolder) holder;
         LiveListWrapper liveListWrapper = this.liveList;
-        if (i4 == 0 && liveListWrapper != null) {
-            List<LiveRoomItem> recommend_room_list = liveListWrapper.getRecommend_room_list();
-            if (recommend_room_list != null && !recommend_room_list.isEmpty()) {
-                String string = row.itemView.getContext().getString(R.string.hot_live);
-                Intrinsics.checkNotNullExpressionValue(string, "getString(...)");
-                row.bindLane(string, recommend_room_list);
-            }
-        }
-        LiveListWrapper liveListWrapper2 = this.liveList;
-        if (liveListWrapper2 == null) {
+        if (liveListWrapper == null) {
             return;
         }
-        List<LiveRoomWrapper> room_list = liveListWrapper2.getRoom_list();
+        List<LiveRoomItem> recommend_room_list = liveListWrapper.getRecommend_room_list();
+        boolean hasRecommend = recommend_room_list != null && !recommend_room_list.isEmpty();
+        if (i4 == 0 && hasRecommend) {
+            String string = row.itemView.getContext().getString(R.string.hot_live);
+            Intrinsics.checkNotNullExpressionValue(string, "getString(...)");
+            row.bindLane(string, recommend_room_list);
+            return;
+        }
+        List<LiveRoomWrapper> room_list = liveListWrapper.getRoom_list();
         if (room_list == null) {
             return;
         }
-        int i7 = i4 - 1;
+        int i7 = i4 - (hasRecommend ? 1 : 0);
         if (i7 < 0 || i7 >= room_list.size()) {
             return;
         }

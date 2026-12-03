@@ -19,6 +19,13 @@ class AppController : MultiDexApplication() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.xx.blbl.playback.diagnostics.AppFileLog.init(this)
+        com.xx.blbl.playback.media3.PlaybackRuntimeConfig.reload(this)
+        com.xx.blbl.playback.diagnostics.AppFileLog.info(
+            "APP",
+            "onCreate profile=" + com.xx.blbl.playback.media3.PlaybackRuntimeConfig.getProfile()
+                + " logLevel=" + com.xx.blbl.playback.diagnostics.AppFileLog.getLevel()
+        )
         startKoin {
             androidContext(this@AppController)
             modules(

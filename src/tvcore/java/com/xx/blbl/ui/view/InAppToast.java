@@ -32,19 +32,28 @@ public class InAppToast {
                     }
                     final FrameLayout frameLayout = new FrameLayout(context);
                     ViewGroup.LayoutParams layoutParams = new ViewGroup.LayoutParams(-1, -1);
+                    android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+                    int hostWidth = viewGroup2.getWidth() > 0 ? viewGroup2.getWidth() : dm.widthPixels;
+                    boolean compact = hostWidth > 0 && hostWidth < 900;
+                    float density = dm.density > 0f ? dm.density : 1f;
                     TextView textView = new TextView(context);
                     textView.setText(charSequence);
                     textView.setTextColor(-1);
-                    textView.setTextSize(2, 16.0f);
-                    textView.setPadding(32, 14, 32, 14);
-                    textView.setMaxWidth(500);
+                    textView.setTextSize(2, compact ? 11.5f : 13.0f);
+                    int padH = Math.round((compact ? 14f : 18f) * density);
+                    int padV = Math.round((compact ? 6f : 7f) * density);
+                    textView.setPadding(padH, padV, padH, padV);
+                    if (hostWidth > 0) {
+                        textView.setMaxWidth(Math.round(hostWidth * (compact ? 0.90f : 0.85f)));
+                    }
+                    textView.setGravity(android.view.Gravity.CENTER);
                     GradientDrawable gradientDrawable = new GradientDrawable();
                     gradientDrawable.setColor(-1157627904);
-                    gradientDrawable.setCornerRadius(20.0f);
+                    gradientDrawable.setCornerRadius(14.0f * density);
                     textView.setBackground(gradientDrawable);
                     FrameLayout.LayoutParams layoutParams2 = new FrameLayout.LayoutParams(-2, -2);
                     layoutParams2.gravity = 49;
-                    layoutParams2.topMargin = 80;
+                    layoutParams2.topMargin = Math.round((compact ? 24f : 36f) * density);
                     frameLayout.addView(textView, layoutParams2);
                     frameLayout.setElevation(100.0f);
                     viewGroup2.addView(frameLayout, layoutParams);

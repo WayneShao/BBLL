@@ -31,6 +31,12 @@ public final class LiveRoomItem implements Serializable {
     @SerializedName("cover")
     private String cover = "";
 
+    @SerializedName("user_cover")
+    private String user_cover = "";
+
+    @SerializedName("system_cover")
+    private String system_cover = "";
+
     @SerializedName("link")
     private String link = "";
 
@@ -67,7 +73,13 @@ public final class LiveRoomItem implements Serializable {
     }
 
     public final String getCover() {
-        return this.cover;
+        if (this.cover != null && !this.cover.isEmpty()) {
+            return this.cover;
+        }
+        if (this.user_cover != null && !this.user_cover.isEmpty()) {
+            return this.user_cover;
+        }
+        return this.system_cover != null ? this.system_cover : "";
     }
 
     public final String getFace() {

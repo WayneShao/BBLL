@@ -3,9 +3,12 @@ package com.xx.blbl.playback.media3;
 import android.content.Context;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.ClippingMediaSource;
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource;
@@ -18,23 +21,69 @@ import java.util.Map;
 /** Media3 implementation used by the shared VOD and live playback fragment. */
 @UnstableApi
 public final class BbllMediaSources {
+    private static final int BUFFER_MIN_MS = 50_000;
+    private static final int BUFFER_MAX_MS = 50_000;
+    private static final int FAST_BUFFER_FOR_PLAYBACK_MS = 1_000;
+    private static final int FAST_BUFFER_AFTER_REBUFFER_MS = 2_000;
+
     private BbllMediaSources() {}
 
     static DataSpec resolve(DataSpec request, Map<String, String> headers) {
         return request.withRequestHeaders(headers);
     }
 
+    private static DataSource.Factory httpDataSourceFactory(Map<String, String> headers) {
+        HttpDataSource.Factory http;
+        if (PlaybackRuntimeConfig.useOkHttpDataSource()) {
+            http = new OkHttpHttpDataSource.Factory(OkHttpHttpDataSource.sharedClient())
+                    .setDefaultRequestProperties(headers);
+        } else {
+            DefaultHttpDataSource.Factory def = new DefaultHttpDataSource.Factory()
+                    .setDefaultRequestProperties(headers)
+                    .setAllowCrossProtocolRedirects(true);
+            if (PlaybackRuntimeConfig.useFastLoadControl()) {
+                def.setConnectTimeoutMs(6_000).setReadTimeoutMs(6_000);
+            }
+            http = def;
+        }
+        return new ResolvingDataSource.Factory(http, request -> resolve(request, headers));
+    }
+
     private static DefaultMediaSourceFactory factory(Map<String, String> headers) {
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers);
-        return new DefaultMediaSourceFactory(new ResolvingDataSource.Factory(http, request -> resolve(request, headers)));
+        return new DefaultMediaSourceFactory(httpDataSourceFactory(headers));
     }
 
     public static ExoPlayer createPlayer(Context context, Map<String, String> headers) {
-        return new ExoPlayer.Builder(context).setMediaSourceFactory(factory(headers)).build();
+        ExoPlayer.Builder builder = new ExoPlayer.Builder(context)
+                .setMediaSourceFactory(factory(headers));
+        if (PlaybackRuntimeConfig.useFastLoadControl()) {
+            DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                            BUFFER_MIN_MS,
+                            BUFFER_MAX_MS,
+                            FAST_BUFFER_FOR_PLAYBACK_MS,
+                            FAST_BUFFER_AFTER_REBUFFER_MS)
+                    .build();
+            builder.setLoadControl(loadControl);
+        }
+        return builder.build();
     }
 
     public static MediaSource source(Map<String, String> headers, String url) {
         return factory(headers).createMediaSource(MediaItem.fromUri(url));
+    }
+
+    public static MediaSource source(Map<String, String> headers, List<String> candidateUrls) {
+        if (candidateUrls == null || candidateUrls.isEmpty()) {
+            throw new IllegalArgumentException("candidateUrls must not be empty");
+        }
+        if (candidateUrls.size() == 1 || !PlaybackRuntimeConfig.useUrlFailover()) {
+            return source(headers, candidateUrls.get(0));
+        }
+        DataSource.Factory fallback = new FallbackDataSourceFactory(
+                httpDataSourceFactory(headers), candidateUrls);
+        return new DefaultMediaSourceFactory(fallback)
+                .createMediaSource(MediaItem.fromUri(candidateUrls.get(0)));
     }
 
     public static MediaSource merge(MediaSource video, MediaSource audio) {

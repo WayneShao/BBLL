@@ -97,7 +97,7 @@ jobs:
             UNSIGNED=$(ls app/build/outputs/apk/"$flavor"/release/*.apk)
             ALIGNED="$RUNNER_TEMP/BBLL-${flavor}-aligned.apk"
             SIGNED="out/release/BBLL-${flavor}-release.apk"
-            "$BT/zipalign" -f -p -P 16 4 "$UNSIGNED" "$ALIGNED"
+            "$BT/zipalign" -f -P 16 4 "$UNSIGNED" "$ALIGNED"
             "$BT/apksigner" sign \
               --ks "$KS" \
               --ks-key-alias "$KEY_ALIAS" \

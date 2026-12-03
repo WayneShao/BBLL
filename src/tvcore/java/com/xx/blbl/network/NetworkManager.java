@@ -365,7 +365,45 @@ public final class NetworkManager {
     }
 
     public static void modifyCDNInPlayInfo(PlayInfoModel playInfoModel) {
-        PlaybackCdn.apply(playInfoModel);
+        boolean legacy = com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useLegacyMirrorHwCdn();
+        if (com.xx.blbl.playback.diagnostics.AppFileLog.isEnabled(com.xx.blbl.playback.diagnostics.AppFileLog.LEVEL_DEBUG)) {
+            com.xx.blbl.playback.diagnostics.AppFileLog.debug("CDN",
+                    "BEFORE legacy=" + legacy + " " + summarizePlayInfoHosts(playInfoModel));
+        }
+        if (legacy) {
+            PlaybackCdn.applyLegacyMirrorHw(playInfoModel);
+        } else {
+            PlaybackCdn.apply(playInfoModel);
+        }
+        if (com.xx.blbl.playback.diagnostics.AppFileLog.isEnabled(com.xx.blbl.playback.diagnostics.AppFileLog.LEVEL_INFO)) {
+            com.xx.blbl.playback.diagnostics.AppFileLog.info("CDN",
+                    "AFTER profile=" + com.xx.blbl.playback.media3.PlaybackRuntimeConfig.getProfile()
+                            + " " + summarizePlayInfoHosts(playInfoModel));
+        }
+    }
+
+    private static String summarizePlayInfoHosts(PlayInfoModel info) {
+        if (info == null) return "info=null";
+        StringBuilder sb = new StringBuilder();
+        com.xx.blbl.model.player.DashInfoModel dash = info.getDash();
+        if (dash != null && dash.getVideo() != null && !dash.getVideo().isEmpty()) {
+            com.xx.blbl.model.player.DashMediaModel v = dash.getVideo().get(0);
+            sb.append("v0(qn=").append(v.getId()).append(")=")
+                    .append(com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(v.getBase_url()));
+            if (v.getBackup_url() != null && !v.getBackup_url().isEmpty()) {
+                sb.append(" bak=[");
+                for (int i = 0; i < Math.min(2, v.getBackup_url().size()); i++) {
+                    if (i > 0) sb.append(',');
+                    sb.append(com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(v.getBackup_url().get(i)));
+                }
+                sb.append(']');
+            }
+        }
+        if (dash != null && dash.getAudio() != null && !dash.getAudio().isEmpty()) {
+            com.xx.blbl.model.player.DashMediaModel a = dash.getAudio().get(0);
+            sb.append(" a0=").append(com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(a.getBase_url()));
+        }
+        return sb.toString();
     }
 
     public final void cancelFollowSeries(long j7, final NetResultCallback<Base2Response<FollowSeriesResult>> callback) {
@@ -843,7 +881,7 @@ public final class NetworkManager {
     }
 
     public final void getLiveCategoryDetailList(long j7, long j8, int i4, final NetResultCallback<BaseResponse<LiveCategoryDetailListWrapper>> callback) {
-        this.netService.getLiveCategoryDetailList("https://api.live.bilibili.com/xlive/web-interface/v1/second/getList", "web", j8, j7, i4).enqueue(new Callback<BaseResponse<LiveCategoryDetailListWrapper>>() { // from class: com.xx.blbl.network.NetworkManager.getLiveCategoryDetailList.1
+        this.netService.getLiveCategoryDetailList("https://api.live.bilibili.com/room/v3/Area/getRoomList?sort_type=online", "web", j8, j7, i4).enqueue(new Callback<BaseResponse<LiveCategoryDetailListWrapper>>() { // from class: com.xx.blbl.network.NetworkManager.getLiveCategoryDetailList.1
             @Override // retrofit2.Callback
             public void onFailure(Call<BaseResponse<LiveCategoryDetailListWrapper>> call, Throwable t7) {
                 callback.onFailure(t7);
@@ -1274,9 +1312,6 @@ public final class NetworkManager {
         map.put("fnver", "0");
         map.put("fnval", String.valueOf(i7));
         map.put("fourk", String.valueOf(i8));
-        if (str2 != null) {
-            map.put("", str2);
-        }
         this.netService.getVideoPlayInfoWbi(this.wbiGenerator.generatorWbi(map, this.wbiImageKey, this.wbiSubKey)).enqueue(new Callback<BaseResponse<PlayInfoModel>>() { // from class: com.xx.blbl.network.NetworkManager.getVideoPlayInfoWbi.4
             @Override // retrofit2.Callback
             public void onFailure(Call<BaseResponse<PlayInfoModel>> call, Throwable t7) {

@@ -356,6 +356,12 @@ public final class PlaybackController {
         ArrayList previousAudio = this.dashAudios;
         ArrayList previousDurl = this.durlSegments;
         DashInfoModel dash = playInfoModel.getDash();
+        com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
+                "T2_PLAYINFO_RESP quality=" + playInfoModel.getQuality()
+                        + " dashV=" + (dash != null && dash.getVideo() != null ? dash.getVideo().size() : 0)
+                        + " dashA=" + (dash != null && dash.getAudio() != null ? dash.getAudio().size() : 0)
+                        + " durl=" + (playInfoModel.getDurl() != null ? playInfoModel.getDurl().size() : 0)
+                        + " resumeMs=" + this.resumePositionMs);
         this.dashVideos = dash != null ? dash.getVideo() : null;
         this.dashAudios = DashAudioSelector.collectTracks(playInfoModel);
         this.durlSegments = playInfoModel.getDurl();
@@ -489,6 +495,23 @@ public final class PlaybackController {
             }
         }
         return selection.getUrl();
+    }
+
+    public final java.util.List<String> audioCandidateUrls(String selectedUrl) {
+        if (selectedUrl == null) {
+            return java.util.Collections.emptyList();
+        }
+        ArrayList<DashMediaModel> tracks = this.dashAudios;
+        if (tracks != null) {
+            for (DashMediaModel track : tracks) {
+                if (track == null) continue;
+                java.util.List<String> urls = com.xx.blbl.playback.PlaybackCdn.candidateUrls(track);
+                if (urls.contains(selectedUrl)) {
+                    return urls;
+                }
+            }
+        }
+        return java.util.Collections.singletonList(selectedUrl);
     }
 
     public final NetworkManager network() {
@@ -644,6 +667,9 @@ public final class PlaybackController {
             }
             VideoModel videoModel2 = this.currentVideo;
             if (videoModel2 != null) {
+                com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
+                        "T1_PLAYINFO_REQ endpoint=PGC cid=" + videoModel2.getCid()
+                                + " reqQn=" + this.requestedVideoQuality.getCode());
                 NetworkManager f7 = network();
                 Long valueOf = Long.valueOf(videoModel2.getAid());
                 String bvid = videoModel2.getBvid();
@@ -671,6 +697,9 @@ public final class PlaybackController {
         VideoModel videoModel = this.currentVideo;
         if (videoModel != null) {
             enterOrdinaryStage(ORDINARY_STAGE_STREAM);
+            com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
+                    "T1_PLAYINFO_REQ endpoint=WBI cid=" + videoModel.getCid()
+                            + " reqQn=" + this.requestedVideoQuality.getCode());
             NetworkManager f7 = network();
             Long valueOf = Long.valueOf(videoModel.getAid());
             String bvid = videoModel.getBvid();
@@ -882,6 +911,14 @@ public final class PlaybackController {
         this.playbackType = 0;
         VideoModel videoModel4 = this.currentVideo;
         if (videoModel4 != null) {
+            com.xx.blbl.playback.diagnostics.AppFileLog.beginPlaybackTrace(
+                    "profile=" + com.xx.blbl.playback.media3.PlaybackRuntimeConfig.getProfile()
+                            + " bvid=" + videoModel4.getBvid()
+                            + " aid=" + videoModel4.getAid()
+                            + " cid=" + videoModel4.getCid()
+                            + " epid=" + videoModel4.getEpid()
+                            + " resumeMs=" + this.resumePositionMs
+                            + " reqQn=" + (this.requestedVideoQuality != null ? this.requestedVideoQuality.getCode() : -1));
             String redirect_url = videoModel4.getRedirect_url();
             if (!TextUtils.isEmpty(redirect_url)) {
                 try {

@@ -132,16 +132,39 @@ public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.Ba
             target.isLoadingMore = false;
             target.setLoading(false);
 
-            LiveCategoryDetailListWrapper wrapper =
-                    response != null ? response.getData() : null;
-            List<LiveRoomItem> list = wrapper != null ? wrapper.getList() : null;
-            if (list == null || list.isEmpty()) {
+            if (response == null || response.getCode() != 0) {
+                com.xx.blbl.playback.diagnostics.AppFileLog.warn("LIVE",
+                        "SUBCAT_ERR page=" + this.index
+                                + " code=" + (response != null ? response.getCode() : -999));
+                if (this.index == 1) {
+                    target.showError(response != null ? response.getMessage() : null);
+                }
                 return;
             }
 
+            LiveCategoryDetailListWrapper wrapper = response.getData();
+            List<LiveRoomItem> list = wrapper != null ? wrapper.getList() : null;
+            com.xx.blbl.playback.diagnostics.AppFileLog.info("LIVE",
+                    "SUBCAT_OK page=" + this.index
+                            + " items=" + (list != null ? list.size() : 0)
+                            + " count=" + (wrapper != null ? wrapper.getCount() : 0));
+            if (list == null || list.isEmpty()) {
+                if (this.index == 1) {
+                    target.showEmpty();
+                } else {
+                    target.setHasMorePages(false);
+                }
+                return;
+            }
+
+            int totalCount = wrapper.getCount();
+            boolean hasMore = totalCount > 0
+                    ? this.index * 20 < totalCount
+                    : (wrapper.getHas_more() == 1 || list.size() >= 20);
+
             target.showContent();
             if (this.index != 1) {
-                target.setHasMorePages(true);
+                target.setHasMorePages(hasMore);
                 SeriesCardAdapter adapter = target.roomAdapter;
                 if (adapter != null) {
                     adapter.appendItems(list);
@@ -149,7 +172,7 @@ public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.Ba
                 return;
             }
 
-            target.setHasMorePages(list.size() >= 20);
+            target.setHasMorePages(hasMore);
             SeriesCardAdapter adapter = target.roomAdapter;
             if (adapter != null) {
                 adapter.replaceItems(list);

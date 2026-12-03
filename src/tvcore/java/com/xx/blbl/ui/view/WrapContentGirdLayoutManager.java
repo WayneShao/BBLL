@@ -12,7 +12,7 @@ public final class WrapContentGirdLayoutManager extends GridLayoutManager {
     }
 
     @Override // androidx.recyclerview.widget.GridLayoutManager, androidx.recyclerview.widget.LinearLayoutManager, androidx.recyclerview.widget.RecyclerView.LayoutManager
-    public final boolean isAutoMeasureEnabled() {
+    public final boolean supportsPredictiveItemAnimations() {
         return false;
     }
 

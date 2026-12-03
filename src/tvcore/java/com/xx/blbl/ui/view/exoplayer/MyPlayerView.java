@@ -467,9 +467,11 @@ public class MyPlayerView extends FrameLayout {
         this.shutterView = findViewById(com.xx.blbl.R.id.exo_shutter);
         if (this.contentFrame != null) {
             ViewGroup.LayoutParams layoutParams = new ViewGroup.LayoutParams(-1, -1);
-            TextureView textureView = new TextureView(context);
-            this.videoSurfaceView = textureView;
-            textureView.setLayoutParams(layoutParams);
+            boolean useSurface = com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useSurfaceViewOnTv()
+                    && !"com.wayneshao.bbll".equals(context.getPackageName());
+            View surfaceView = useSurface ? new SurfaceView(context) : new TextureView(context);
+            this.videoSurfaceView = surfaceView;
+            surfaceView.setLayoutParams(layoutParams);
             View view = this.videoSurfaceView;
             if (view != null) {
                 view.setOnClickListener(componentListener);

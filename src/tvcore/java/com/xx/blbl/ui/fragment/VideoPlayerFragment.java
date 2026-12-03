@@ -317,10 +317,16 @@ public final class VideoPlayerFragment extends Fragment {
         return new long[] {PlaybackReloadPolicy.UNKNOWN_DURATION};
     }
 
+    private com.xx.blbl.playback.media3.PlaybackTraceListener traceListener;
+
     private void detachPlaybackDiagnostics(ExoPlayer player) {
         if (debugTextHelper != null) {
             debugTextHelper.stop();
             debugTextHelper = null;
+        }
+        if (traceListener != null) {
+            traceListener.detach();
+            traceListener = null;
         }
         DiagnosticsSession.detach(player);
     }
@@ -916,13 +922,24 @@ public final class VideoPlayerFragment extends Fragment {
                 myPlayerView10.showHideLiveSettingButton(false);
             }
             if (this.player == null) {
+                long tPlayer = android.os.SystemClock.elapsedRealtime();
                 ExoPlayer f12 = BbllMediaSources.createPlayer(AppController.accessor.get(), videoRequestHeaders());
                 this.player = f12;
                 DiagnosticsSession.attach(f12);
                 MyPlayerView myPlayerView11 = this.playerView;
+                String surfaceKind = "unknown";
                 if (myPlayerView11 != null) {
+                    android.view.View sv = myPlayerView11.getVideoSurfaceView();
+                    surfaceKind = sv != null ? sv.getClass().getSimpleName() : "none";
                     myPlayerView11.setPlayer(f12);
                 }
+                this.traceListener = com.xx.blbl.playback.media3.PlaybackTraceListener.attach(f12, surfaceKind);
+                com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
+                        "T3_PLAYER_INIT createMs=" + (android.os.SystemClock.elapsedRealtime() - tPlayer)
+                                + " surface=" + surfaceKind
+                                + " profile=" + com.xx.blbl.playback.media3.PlaybackRuntimeConfig.getProfile());
+            } else if (this.traceListener != null) {
+                this.traceListener.resetForNewSource();
             }
             PlayerExoListener oVar = this.playerListener;
             if (oVar != null && (f11 = this.player) != null) {
@@ -1075,9 +1092,24 @@ public final class VideoPlayerFragment extends Fragment {
                         ? selectedVideoUrl
                         : QualitySelection.firstPlayableUrl(dashMediaModel);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(str, "get(...)");
-                abstractC0942aB = BbllMediaSources.source(videoRequestHeaders(), str);
+                java.util.List<String> videoCandidates = com.xx.blbl.playback.PlaybackCdn.candidateUrls(dashMediaModel);
+                if (videoCandidates.isEmpty() || !videoCandidates.get(0).equals(str)) {
+                    videoCandidates = new java.util.ArrayList<>(videoCandidates);
+                    videoCandidates.remove(str);
+                    videoCandidates.add(0, str);
+                }
+                abstractC0942aB = BbllMediaSources.source(videoRequestHeaders(), videoCandidates);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 strE = eVar.selectDashAudioUrl();
+                com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
+                        "T4_TRACK_SELECT targetQn=" + targetQn
+                                + " actualQn=" + dashMediaModel.getId()
+                                + " codec=" + actualVideoCodec
+                                + " bwKbps=" + (dashMediaModel.getBandwidth() / 1000)
+                                + " size=" + dashMediaModel.getWidth() + "x" + dashMediaModel.getHeight()
+                                + " vHost=" + com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(str)
+                                + " vCands=" + videoCandidates.size()
+                                + " aHost=" + com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(strE));
             }
             boolean hasSegments = eVar.durlSegments != null;
             DashPlaybackFlow.Plan plan = DashPlaybackFlow.plan(
@@ -1088,18 +1120,39 @@ public final class VideoPlayerFragment extends Fragment {
                     this.player != null,
                     eVar.resumePositionMs != 0,
                     eVar.isInteractiveVideo);
+            boolean directResumeApplied = false;
+            long directStartPosMs = (reload == null && plan.resume
+                    && eVar.resumePositionMs > 0L
+                    && com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useDirectStartPosition())
+                    ? eVar.resumePositionMs : -1L;
             if (plan.source == DashPlaybackFlow.Source.MERGED) {
-                MediaSource abstractC0942aB2 = BbllMediaSources.source(videoRequestHeaders(), strE);
+                MediaSource abstractC0942aB2 = BbllMediaSources.source(
+                        videoRequestHeaders(), eVar.audioCandidateUrls(strE));
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
                 ExoPlayer player = this.player;
                 if (player != null) {
-                    player.setMediaSource(BbllMediaSources.merge(abstractC0942aB, abstractC0942aB2));
+                    MediaSource merged = BbllMediaSources.merge(abstractC0942aB, abstractC0942aB2);
+                    com.xx.blbl.playback.diagnostics.AppFileLog.markPrepareStart(
+                            "source=MERGED directStartMs=" + directStartPosMs + " resumeMs=" + eVar.resumePositionMs);
+                    if (directStartPosMs > 0L) {
+                        player.setMediaSource(merged, directStartPosMs);
+                        directResumeApplied = true;
+                    } else {
+                        player.setMediaSource(merged);
+                    }
                     player.prepare();
                 }
             } else if (plan.source == DashPlaybackFlow.Source.VIDEO_ONLY) {
                 ExoPlayer player = this.player;
                 if (player != null) {
-                    player.setMediaSource(abstractC0942aB);
+                    com.xx.blbl.playback.diagnostics.AppFileLog.markPrepareStart(
+                            "source=VIDEO_ONLY directStartMs=" + directStartPosMs + " resumeMs=" + eVar.resumePositionMs);
+                    if (directStartPosMs > 0L) {
+                        player.setMediaSource(abstractC0942aB, directStartPosMs);
+                        directResumeApplied = true;
+                    } else {
+                        player.setMediaSource(abstractC0942aB);
+                    }
                     player.prepare();
                 }
             } else if (plan.source == DashPlaybackFlow.Source.SEGMENTS) {
@@ -1107,7 +1160,10 @@ public final class VideoPlayerFragment extends Fragment {
                 ArrayList arrayList6 = new ArrayList();
                 for (Iterator it8 = arrayList5.iterator(); it8.hasNext();) {
                     VideoSegmentModel videoSegmentModel = (VideoSegmentModel) it8.next();
-                    MediaSource abstractC0942aB3 = BbllMediaSources.source(videoRequestHeaders(), videoSegmentModel.getUrl());
+                    java.util.List<String> segUrls = com.xx.blbl.playback.PlaybackCdn.candidateUrls(videoSegmentModel);
+                    MediaSource abstractC0942aB3 = segUrls.isEmpty()
+                            ? BbllMediaSources.source(videoRequestHeaders(), videoSegmentModel.getUrl())
+                            : BbllMediaSources.source(videoRequestHeaders(), segUrls);
                     kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB3, "createMediaSource(...)");
                     arrayList6.add(BbllMediaSources.clipSegment(abstractC0942aB3, videoSegmentModel.getLength()));
                 }
@@ -1115,6 +1171,8 @@ public final class VideoPlayerFragment extends Fragment {
                 MediaSource c0958q = BbllMediaSources.concatenate(Arrays.asList(abstractC0942aArr));
                 ExoPlayer player = this.player;
                 if (player != null) {
+                    com.xx.blbl.playback.diagnostics.AppFileLog.markPrepareStart(
+                            "source=SEGMENTS count=" + arrayList6.size() + " resumeMs=" + eVar.resumePositionMs);
                     player.setMediaSource(c0958q);
                     player.prepare();
                 }
@@ -1139,9 +1197,11 @@ public final class VideoPlayerFragment extends Fragment {
             // window+position is applied after the new source is installed, and d0
             // is left for the normal resume path instead of being rewritten here.
             if (reload == null && plan.resume) {
-                ExoPlayer resumePlayer = this.player;
-                if (resumePlayer != null) {
-                    resumePlayer.seekTo(eVar.resumePositionMs);
+                if (!directResumeApplied) {
+                    ExoPlayer resumePlayer = this.player;
+                    if (resumePlayer != null) {
+                        resumePlayer.seekTo(eVar.resumePositionMs);
+                    }
                 }
                 eVar.resumePositionMs = 1L;
             }

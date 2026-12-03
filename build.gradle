@@ -1,0 +1,10 @@
+// Source-only components. `:app` and `:tv-media3` are Android modules and get
+// their Java configuration from the Android Gradle plugin.
+configure(subprojects.findAll { it.name != 'tv-media3' && it.name != 'app' }) {
+    apply plugin: 'java-library'
+    java {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+}

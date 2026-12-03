@@ -1,0 +1,2 @@
+apply from: rootProject.file('gradle/android-sdk.gradle')
+sourceSets.main.java.setSrcDirs([rootProject.file('src/tv/java')])

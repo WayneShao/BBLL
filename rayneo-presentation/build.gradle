@@ -1,0 +1,5 @@
+apply from: rootProject.file('gradle/android-sdk.gradle')
+sourceSets.main.java {
+    setSrcDirs([rootProject.file('src/rayneo/java'), rootProject.file('src/main/java')])
+    include 'com/xx/blbl/platform/**', 'com/xx/blbl/rayneo/**'
+}

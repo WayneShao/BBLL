@@ -1,0 +1,163 @@
+package n5;
+
+import android.os.Bundle;
+import android.view.View;
+import androidx.recyclerview.widget.RecyclerView;
+import com.xx.blbl.model.live.LiveRoomItem;
+import com.xx.blbl.network.NetResultCallback;
+import com.xx.blbl.network.NetworkManager;
+import com.xx.blbl.network.response.BaseResponse;
+import com.xx.blbl.network.response.LiveCategoryDetailListWrapper;
+import com.xx.blbl.ui.MainActivity;
+import e5.a;
+import java.util.List;
+import kotlin.Lazy;
+import org.koin.java.KoinJavaComponent;
+
+/**
+ * Paged live-room list for one live sub-category.
+ *
+ * <p>Direct port of the shipped {@code p084n5.b}. The page receives the
+ * {@code areaId}, {@code areaParentId} and {@code title} arguments from the
+ * sub-category tile ({@code n5.c}), keeps the shipped twenty-row page size and
+ * asks {@link NetworkManager#getLiveCategoryDetailList} for page {@code 1} on
+ * create and for the next page when the list scrolls near its end.</p>
+ *
+ * <p>The shipped request callback was the default branch of {@code C3.a} (case
+ * {@code 20}); it is inlined here as {@link Callback}. Page {@code 1} replaces
+ * the adapter contents and enables the footer only when a full page came back,
+ * later pages append. A null or empty payload is dropped without touching the
+ * list, and a failed first page shows the network error panel. Signed-out users
+ * are sent to the sign-in screen instead of firing the request.</p>
+ */
+public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
+
+    /** Live-room adapter (shipped {@code p031e5.a} case {@code 2}). */
+    public a O0;
+
+    /** Koin-resolved network manager; resolved on first request, not on create. */
+    private final Lazy<NetworkManager> network =
+            KoinJavaComponent.inject(NetworkManager.class, null, null);
+
+    /* JADX INFO: renamed from: R0, reason: collision with root package name */
+    public long R0;
+
+    /* JADX INFO: renamed from: S0, reason: collision with root package name */
+    public long S0;
+
+    /* JADX INFO: renamed from: T0, reason: collision with root package name */
+    public String T0 = "";
+
+    @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
+    public final void Y() {
+        if (V().a) {
+            m0();
+            return;
+        }
+        MainActivity host = this.r0;
+        if (host != null) {
+            host.v();
+        }
+    }
+
+    @Override // com.xx.blbl.ui.j
+    public final boolean g0() {
+        return true;
+    }
+
+    @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
+    public final void i0(View view) {
+        super.i0(view);
+        a0(this.T0);
+        p0(false);
+    }
+
+    @Override // com.xx.blbl.ui.fragment.b
+    public final com.xx.blbl.ui.b j0() {
+        a adapter = new a(2);
+        this.O0 = adapter;
+        return adapter;
+    }
+
+    @Override // com.xx.blbl.ui.fragment.b
+    public final void n0(int page) {
+        this.N0 = true;
+        this.network.getValue().getLiveCategoryDetailList(
+                this.R0, this.S0, page, new Callback(this, page));
+    }
+
+    @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
+    public final void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        Bundle arguments = getArguments();
+        if (arguments == null) {
+            return;
+        }
+        this.R0 = arguments.getLong("areaId");
+        this.S0 = arguments.getLong("areaParentId");
+        this.T0 = String.valueOf(arguments.getString("title"));
+    }
+
+    /**
+     * Shipped {@code C3.a} default branch (case {@code 20}).
+     *
+     * <p>{@code page} is the request page, so {@code 1} is the replace case and
+     * anything later appends. The first page controls the load-more footer with
+     * the shipped page size of twenty; later pages always keep it enabled.</p>
+     */
+    private static final class Callback
+            implements NetResultCallback<BaseResponse<LiveCategoryDetailListWrapper>> {
+
+        private final b page;
+        private final int index;
+
+        Callback(b page, int index) {
+            this.page = page;
+            this.index = index;
+        }
+
+        @Override // com.xx.blbl.network.NetResultCallback
+        public void onFailure(Throwable th) {
+            b target = this.page;
+            target.N0 = false;
+            target.e0(false);
+            if (this.index == 1) {
+                target.d0(th != null ? th.getMessage() : null);
+            }
+        }
+
+        @Override // com.xx.blbl.network.NetResultCallback
+        public void onResponse(BaseResponse<LiveCategoryDetailListWrapper> response) {
+            b target = this.page;
+            target.N0 = false;
+            target.e0(false);
+
+            LiveCategoryDetailListWrapper wrapper =
+                    response != null ? response.getData() : null;
+            List<LiveRoomItem> list = wrapper != null ? wrapper.getList() : null;
+            if (list == null || list.isEmpty()) {
+                return;
+            }
+
+            target.W();
+            if (this.index != 1) {
+                target.p0(true);
+                a adapter = target.O0;
+                if (adapter != null) {
+                    adapter.a(list);
+                }
+                return;
+            }
+
+            target.p0(list.size() >= 20);
+            a adapter = target.O0;
+            if (adapter != null) {
+                adapter.e(list);
+            }
+            RecyclerView recyclerView = target.G0;
+            if (recyclerView != null) {
+                recyclerView.requestFocus();
+            }
+        }
+    }
+}

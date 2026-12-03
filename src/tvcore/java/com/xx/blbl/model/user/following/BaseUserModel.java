@@ -1,0 +1,54 @@
+package com.xx.blbl.model.user.following;
+
+import java.io.Serializable;
+import java.util.Objects;
+import com.google.gson.annotations.SerializedName;
+
+/* JADX INFO: loaded from: classes.dex */
+public final class BaseUserModel implements Serializable {
+
+    @SerializedName("uid")
+    private String uid = "";
+
+    @SerializedName("uname")
+    private String uname = "";
+
+    @SerializedName("face")
+    private String face = "";
+
+    public final String getFace() {
+        return this.face;
+    }
+
+    public final String getUid() {
+        return this.uid;
+    }
+
+    public final String getUname() {
+        return this.uname;
+    }
+
+    public final void setFace(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.face = str;
+    }
+
+    public final void setUid(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.uid = str;
+    }
+
+    public final void setUname(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.uname = str;
+    }
+
+    public String toString() {
+        StringBuilder sb = new StringBuilder("VideoOwnerModel(mid=");
+        sb.append(this.uid);
+        sb.append(", name='");
+        sb.append(this.uname);
+        sb.append("', face='");
+        return sb.append(this.face).append("')").toString();
+    }
+}

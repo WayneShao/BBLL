@@ -1,0 +1,13 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+        google()
+    }
+}
+
+rootProject.name = 'bbll'
+include 'tv-models', 'tv-playback', 'tv-api', 'tv-proto', 'tv-presentation', 'rayneo-presentation', 'tv-media3', 'app'

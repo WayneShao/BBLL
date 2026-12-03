@@ -15,7 +15,6 @@ import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import com.xx.blbl.x3.RayneoMirrorHelper;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
@@ -85,6 +84,10 @@ public final class RayNeoRuntime {
         state.wrapDialog();
         state.bind();
     }
+    public static void show(Dialog dialog) {
+        dialog.show();
+        installDialog(dialog);
+    }
     public static void setUnmovedConfirm(Dialog dialog, Runnable confirm) {
         if (dialog.getWindow() == null) return;
         Object state = dialog.getWindow().getDecorView().getTag(STATE_TAG);
@@ -92,7 +95,7 @@ public final class RayNeoRuntime {
     }
     public static void pause(Activity activity, boolean value) {
         Object tag = activity.getWindow().getDecorView().getTag(STATE_TAG);
-        if (tag instanceof State) ((State) tag).input.pause(value);
+        if (tag instanceof State) ((State) tag).setPaused(value);
     }
     public static void destroyMain(Activity activity) {
         View decor = activity.getWindow().getDecorView();
@@ -110,7 +113,8 @@ public final class RayNeoRuntime {
         final Window.Callback proxy;
         Window.Callback original;
         StereoLayout stereo;
-        View mainRoot;
+        MainStereoRenderer renderer;
+        boolean paused;
         ViewTreeObserver observer;
         int requestedWidth, requestedHeight;
         int touchEye;
@@ -130,6 +134,12 @@ public final class RayNeoRuntime {
         void bind() {
             if (window.getCallback() != proxy) { original = window.getCallback(); window.setCallback(proxy); }
             if (input.isActive()) active(input);
+        }
+
+        void setPaused(boolean value) {
+            paused = value;
+            input.pause(value);
+            if (renderer != null) renderer.setPaused(value);
         }
 
         void wrapDialog() {
@@ -247,20 +257,18 @@ public final class RayNeoRuntime {
             original.dispatchKeyEvent(new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK, 0));
         }
         @Override public void cursor(float x, float y, boolean visible) {
-            if (activity != null) RayneoMirrorHelper.rayneoCursor(activity, x, y, visible);
+            if (renderer != null) renderer.cursor(x, y, visible);
             else if (stereo != null) stereo.cursor(x, y, visible);
         }
         @Override public int width() { return Math.max(1, decor.getWidth() / 2); }
         @Override public int height() { return Math.max(1, decor.getHeight()); }
         @Override public void onGlobalLayout() {
             if (activity == null) return;
-            ViewGroup content = (ViewGroup) decor.findViewById(android.R.id.content);
-            if (content == null || content.getChildCount() == 0) return;
-            View root = content.getChildAt(0);
-            if (root != mainRoot) {
-                if (mainRoot != null) { input.cancel(); RayneoMirrorHelper.uninstall(activity); }
-                mainRoot = root;
-                RayneoMirrorHelper.install(activity);
+            if (renderer == null) {
+                renderer = MainStereoRenderer.attach(activity);
+                if (renderer != null) renderer.setPaused(paused);
+            } else {
+                renderer.updateContent();
             }
         }
         @Override public void onViewAttachedToWindow(View view) {
@@ -270,6 +278,7 @@ public final class RayNeoRuntime {
         }
         @Override public void onViewDetachedFromWindow(View view) {
             input.cancel();
+            releaseRenderer();
             if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(this);
             observer = null;
             if (window.getCallback() == proxy) window.setCallback(original);
@@ -280,6 +289,14 @@ public final class RayNeoRuntime {
             if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(this);
             observer = null;
             if (window.getCallback() == proxy) window.setCallback(original);
+            releaseRenderer();
+        }
+
+        void releaseRenderer() {
+            if (renderer != null) {
+                renderer.destroy();
+                renderer = null;
+            }
         }
     }
 }

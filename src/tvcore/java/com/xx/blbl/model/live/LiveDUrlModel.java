@@ -1,0 +1,39 @@
+package com.xx.blbl.model.live;
+
+import java.io.Serializable;
+import java.util.Objects;
+import com.google.gson.annotations.SerializedName;
+
+/* JADX INFO: loaded from: classes.dex */
+public final class LiveDUrlModel implements Serializable {
+
+    @SerializedName("order")
+    private int order;
+
+    @SerializedName("url")
+    private String url = "";
+
+    public final int getOrder() {
+        return this.order;
+    }
+
+    public final String getUrl() {
+        return this.url;
+    }
+
+    public final void setOrder(int i4) {
+        this.order = i4;
+    }
+
+    public final void setUrl(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.url = str;
+    }
+
+    public String toString() {
+        StringBuilder sb = new StringBuilder("LiveDUrlModel(url='");
+        sb.append(this.url);
+        sb.append("', order=");
+        return sb.append(this.order).append(')').toString();
+    }
+}

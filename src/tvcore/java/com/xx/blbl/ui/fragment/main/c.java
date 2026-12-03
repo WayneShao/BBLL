@@ -1,0 +1,86 @@
+package com.xx.blbl.ui.fragment.main;
+
+import com.xx.blbl.model.video.VideoModel;
+import com.xx.blbl.network.response.AllDynamicResponse;
+import com.xx.blbl.network.response.BaseResponse;
+import com.xx.blbl.ui.adapter.dynamic.DynamicVideoAdapter;
+import com.xx.blbl.ui.view.WrapContentGirdLayoutManager;
+import java.util.List;
+import kotlin.ResultKt;
+import kotlin.Unit;
+import kotlin.coroutines.Continuation;
+import kotlin.coroutines.jvm.internal.SuspendLambda;
+import kotlin.jvm.functions.Function2;
+import kotlinx.coroutines.CoroutineScope;
+
+/**
+ * Response hop for the all-dynamic request.
+ *
+ * <p>Direct port of the shipped {@code C0846c}. A first page replaces the grid
+ * and scrolls back to the top; later pages append. The shipped adapter
+ * {@code e5.l.b/a} maps to {@link DynamicVideoAdapter#replace} and
+ * {@link DynamicVideoAdapter#append}.</p>
+ */
+public final class c extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
+    final BaseResponse<AllDynamicResponse> $response;
+    int label;
+    final l this$0;
+
+    /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
+    public c(BaseResponse baseResponse, l lVar, Continuation eVar) {
+        super(2, eVar);
+        this.$response = baseResponse;
+        this.this$0 = lVar;
+    }
+
+    @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
+    public final Continuation create(Object obj, Continuation<?> eVar) {
+        return new c(this.$response, this.this$0, eVar);
+    }
+
+    @Override // kotlin.jvm.functions.Function2
+    public final Object invoke(CoroutineScope scope, Continuation<? super Unit> continuation) {
+        c worker = (c) create(scope, continuation);
+        Unit unit = Unit.INSTANCE;
+        worker.invokeSuspend(unit);
+        return unit;
+    }
+
+    @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
+    public final Object invokeSuspend(Object obj) {
+        AllDynamicResponse data;
+        AllDynamicResponse data2;
+        List<VideoModel> items;
+        if (this.label != 0) {
+            throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
+        }
+        ResultKt.throwOnFailure(obj);
+        BaseResponse<AllDynamicResponse> baseResponse = this.$response;
+        if (baseResponse != null && (data2 = baseResponse.getData()) != null && (items = data2.getItems()) != null) {
+            l lVar = this.this$0;
+            if (lVar.O0 == 1) {
+                DynamicVideoAdapter adapter = lVar.J0;
+                if (adapter != null) {
+                    adapter.replace(items);
+                }
+                WrapContentGirdLayoutManager wrapContentGirdLayoutManager = lVar.K0;
+                if (wrapContentGirdLayoutManager != null) {
+                    wrapContentGirdLayoutManager.scrollToPosition(0);
+                }
+                lVar.Q0 = true;
+            } else {
+                DynamicVideoAdapter adapter2 = lVar.J0;
+                if (adapter2 != null) {
+                    adapter2.append(items);
+                }
+            }
+        }
+        BaseResponse<AllDynamicResponse> baseResponse2 = this.$response;
+        if (baseResponse2 != null && (data = baseResponse2.getData()) != null) {
+            this.this$0.P0 = data.getOffset();
+        }
+        this.this$0.e0(false);
+        this.this$0.T0 = false;
+        return Unit.INSTANCE;
+    }
+}

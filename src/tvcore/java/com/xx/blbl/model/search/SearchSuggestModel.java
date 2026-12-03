@@ -1,0 +1,40 @@
+package com.xx.blbl.model.search;
+
+import java.io.Serializable;
+import java.util.Objects;
+import com.google.gson.annotations.SerializedName;
+
+/* JADX INFO: loaded from: classes.dex */
+public final class SearchSuggestModel implements Serializable {
+
+    @SerializedName("value")
+    private String value = "";
+
+    @SerializedName("name")
+    private String name = "";
+
+    public final String getName() {
+        return this.name;
+    }
+
+    public final String getValue() {
+        return this.value;
+    }
+
+    public final void setName(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.name = str;
+    }
+
+    public final void setValue(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.value = str;
+    }
+
+    public String toString() {
+        StringBuilder sb = new StringBuilder("SuggestWordModel(value='");
+        sb.append(this.value);
+        sb.append("', name='");
+        return sb.append(this.name).append("')").toString();
+    }
+}

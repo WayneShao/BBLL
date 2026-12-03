@@ -1,0 +1,532 @@
+// Packaged application targets built from the canonical TV source tree.
+//
+// Both flavours use the same `src/tvcore` Java tree, resources, assets and
+// manifest.  They differ in application id and in the `Presentation`
+// implementation supplied by `:tv-presentation` (plain Android window) or
+// `:rayneo-presentation` (X3 Pro stereo window).  Nothing here builds, links,
+// or bundles a reference APK, dex2jar jar, or any other prebuilt application
+// artifact.
+//
+// Components that own a canonical source tree are consumed as projects:
+//   :tv-models    com/xx/blbl/model/** plus SearchLiveWatchedStat.java
+//   :tv-playback  com/xx/blbl/playback/**
+//   :tv-proto     com/xx/blbl/model/proto/Dm.java
+//   :tv-api       hand-written Retrofit interfaces
+//   :tv-media3    Media3 API adaptation
+// Their sources are not copied into this module's staged tree, so the same
+// source file is never compiled twice.
+//
+// AGP's `android.sourceSets.*.java` include/exclude patterns are not applied to
+// the actual JavaCompile inputs (proved on :tv-media3), so this module stages
+// the selected sources with a Sync task and compiles exactly that directory.
+plugins {
+    id 'com.android.application' version '8.13.2'
+    id 'org.jetbrains.kotlin.android' version '2.1.20'
+}
+
+def tvcoreJavaDir = rootProject.file('src/tvcore/java')
+def tvcoreKotlinDir = rootProject.file('src/tvcore/kotlin')
+def stagedJavaDir = layout.buildDirectory.dir('generated/bbllApp/java')
+def generatedManifestFile = layout.buildDirectory.file('generated/bbllApp/AndroidManifest.xml')
+
+// Resources.  `src/tvcore/res` is the canonical standalone AAPT2 baseline, not
+// an AGP input: it pins 6,531 ids in `values/public.xml` and re-declares 1,329
+// attributes the resolved AARs already define, and AAPT2 rejects both.  The
+// resource owner derives the mergeable tree with `tools/
+// stage_app_resources.py`; that tool is the only implementation of the rule.
+// This module never filters or de-duplicates resources itself.
+//
+// Default: derive the tree into app/build/generated/bbllApp/res as part of the
+// build, using the AAR list AGP itself resolved.  Nothing is read from `out/`
+// and no machine-specific path is written here, so a clean checkout runs
+// `gradle :app:processTvDebugResources` or `gradle :app:compileTvDebugJavaWithJavac`
+// directly.
+//
+//   -PbbllResDir=<dir>  use an already staged tree verbatim (absolute, or
+//                       relative to the root project); staging is skipped.
+//   -PbbllPython=<exe>  interpreter for the staging tool (default: `python`,
+//                       else $BBLL_PYTHON).
+def resDirProperty = providers.gradleProperty('bbllResDir')
+def stagedResDir = layout.buildDirectory.dir('generated/bbllApp/res')
+def appResDir = resDirProperty.isPresent()
+        ? rootProject.file(resDirProperty.get())
+        : stagedResDir.get().asFile
+if (resDirProperty.isPresent() && !appResDir.isDirectory()) {
+    throw new GradleException("Resource directory does not exist: ${appResDir} (from -PbbllResDir)")
+}
+
+// Application-id-derived manifest literals.  They must stay in sync with the
+// variant's applicationId, otherwise the rayneo build declares the TV package's
+// permission/provider authorities.  The placeholders are resolved by AGP per
+// variant; the canonical manifest under src/tvcore stays untouched.
+def appIdLiterals = [
+        'com.xx.blbl.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+        'com.xx.blbl.androidx-startup',
+        'com.xx.blbl.firebaseinitprovider',
+]
+
+tasks.register('generateAppManifest') {
+    def source = rootProject.file('src/tvcore/AndroidManifest.xml')
+    def output = generatedManifestFile.get().asFile
+    inputs.file(source)
+    outputs.file(output)
+    doLast {
+        String text = source.getText('UTF-8')
+        appIdLiterals.each { String literal ->
+            text = text.replace(literal, '${applicationId}.' + literal.substring('com.xx.blbl.'.length()))
+        }
+        // The package attribute is ignored by AGP 8 and only produces a warning;
+        // the namespace comes from this module and the id from the variant.
+        text = text.replaceFirst(/[ \t]*package="com\.xx\.blbl"[ \t]*\r?\n/, '')
+        output.parentFile.mkdirs()
+        output.setText(text, 'UTF-8')
+    }
+}
+
+// Attribute owners are the AARs AGP resolves for this module's variants.  They
+// are extracted here (res/ only) rather than taken from AGP's
+// `map*SourceSetPaths` file map: that map is written after the app resource
+// dirs are read, so depending on it from a task that *produces* the app
+// resource dir is a dependency cycle.  The artifact view asks for `aar`
+// artifacts only, which is the exact set whose resources AGP merges (project
+// modules publish a different artifact type and own no attributes here).
+// Nothing is bundled, added to a classpath, or copied from an application
+// artifact.
+//
+// The resolved AAR set is the single source of truth for *which* resource
+// owners exist.  Extraction copies those owners and never deletes the whole
+// directory, and staging takes its `--library-res` list from the resolver
+// instead of from `listFiles()`.  A directory that is only partly populated
+// (for example because another build in this project replaced it) therefore
+// fails the build instead of silently dropping ~900 library attributes and
+// leaving AAPT2 to report them as duplicates.
+def aarResDir = layout.buildDirectory.dir('generated/bbllApp/aarRes')
+
+def aarClasspaths = ['tvDebugRuntimeClasspath', 'rayneoDebugRuntimeClasspath']
+
+def aarArtifactView = { String configurationName ->
+    configurations.getByName(configurationName).incoming.artifactView { view ->
+        view.attributes { attributes ->
+            attributes.attribute(
+                    org.gradle.api.attributes.Attribute.of('artifactType', String), 'aar')
+        }
+    }
+}
+
+// label -> [file: AAR, resFiles: number of `res/` file entries], for every
+// resolved AAR that carries `res/`.  Both resource tasks call this, so
+// extraction and staging cannot disagree about the owner set, and the file
+// count lets staging reject a tree that is present but only partly written.
+// Labels match the extraction directory names.
+def aarResOwners = { String configurationName ->
+    def owners = new LinkedHashMap<String, Map>()
+    aarArtifactView(configurationName).artifacts.each { artifact ->
+        if (!artifact.file.name.endsWith('.aar')) {
+            return
+        }
+        def label = artifact.id.componentIdentifier.displayName
+                .replaceAll(/[^A-Za-z0-9._-]+/, '_')
+        if (owners.containsKey(label)) {
+            return
+        }
+        // Any `res/` entry counts, including a bare directory entry: AGP merges
+        // an AAR with an empty res/ as an empty library, and the extraction must
+        // not disagree with that (multidex 2.0.1 is exactly this case).
+        boolean hasRes = false
+        int resFiles = 0
+        def archive = new java.util.zip.ZipFile(artifact.file)
+        try {
+            def entries = archive.entries()
+            while (entries.hasMoreElements()) {
+                def entry = entries.nextElement()
+                if (entry.name.startsWith('res/')) {
+                    hasRes = true
+                    if (!entry.isDirectory()) {
+                        resFiles++
+                    }
+                }
+            }
+        } finally {
+            archive.close()
+        }
+        if (hasRes) {
+            owners.put(label, [file: artifact.file, resFiles: resFiles])
+        }
+    }
+    owners
+}
+
+// Number of files in an extracted res/ tree; used to compare against the AAR.
+def countResFiles = { File dir ->
+    int count = 0
+    if (dir.isDirectory()) {
+        dir.eachFileRecurse { if (it.isFile()) count++ }
+    }
+    count
+}
+
+// Labels whose extracted tree does not hold exactly the files the AAR carries.
+def incompleteAarTrees = { Map<String, Map> owners, File outRoot ->
+    owners.findAll { label, info ->
+        countResFiles(new File(new File(outRoot, label), 'res')) != info.resFiles
+    }.keySet()
+}
+
+tasks.register('extractAarResources') {
+    group = 'build'
+    description = 'Extract res/ from the resolved AARs for the resource staging tool.'
+
+    def outRoot = aarResDir.get().asFile
+
+    inputs.files(providers.provider { aarClasspaths.collect { aarArtifactView(it).files } })
+    outputs.dir(outRoot)
+
+    doLast {
+        def owners = new LinkedHashMap<String, Map>()
+        aarClasspaths.each { name -> owners.putAll(aarResOwners(name)) }
+
+        outRoot.mkdirs()
+        owners.each { label, info ->
+            // Rebuild one owner at a time.  Deleting the whole tree up front made
+            // this task destructive: a second build in the same project could
+            // wipe a half-built tree, after which the first build finished with a
+            // complete-looking but incomplete set.  Per-owner rebuild keeps every
+            // other owner intact and makes the file count exact (no leftovers
+            // from an older copy of the same AAR).
+            def target = new File(outRoot, label)
+            target.deleteDir()
+            copy {
+                from zipTree(info.file)
+                include 'res/**'
+                into target
+            }
+        }
+
+        // Only directories that no longer belong to a resolved AAR are removed.
+        // Deleting the whole tree up front made this task destructive: a second
+        // build in the same project could wipe a half-built tree, after which
+        // the first build finished with a complete-looking but incomplete set.
+        def stale = (outRoot.listFiles() ?: new File[0]).findAll {
+            it.directory && !owners.containsKey(it.name)
+        }
+        stale.each { it.deleteDir() }
+        if (!stale.isEmpty()) {
+            logger.lifecycle("removed ${stale.size()} stale AAR res trees")
+        }
+
+        // Verify against the resolver, not against what happens to be on disk:
+        // every owner must have exactly the files its AAR carries.  A missing or
+        // half-written tree means another build replaced this output while this
+        // one was running.
+        def incomplete = incompleteAarTrees(owners, outRoot)
+        if (!incomplete.isEmpty()) {
+            throw new GradleException(
+                    "extractAarResources wrote ${owners.size() - incomplete.size()} of " +
+                    "${owners.size()} AAR res trees under ${outRoot}; incomplete " +
+                    "${incomplete.take(10)}${incomplete.size() > 10 ? ' ...' : ''}. " +
+                    'Another build may have replaced the directory; re-run with ' +
+                    '`gradle :app:extractAarResources --rerun-tasks`.')
+        }
+        logger.lifecycle("extracted res/ from ${owners.size()} AARs into ${outRoot}")
+    }
+}
+
+tasks.register('stageAppResources', Exec) {
+    group = 'build'
+    description = 'Derive the AGP resource tree from src/tvcore/res and the resolved AAR attributes.'
+
+    def tool = rootProject.file('tools/stage_app_resources.py')
+    def source = rootProject.file('src/tvcore/res')
+    def output = stagedResDir.get().asFile
+    def report = new File(output.parentFile, "${output.name}.report.json")
+    def marker = new File(output.parentFile, "${output.name}.stage.json")
+    def extractedRoot = aarResDir.get().asFile
+    def python = providers.gradleProperty('bbllPython')
+            .orElse(providers.environmentVariable('BBLL_PYTHON'))
+            .getOrElse('python')
+
+    dependsOn 'extractAarResources'
+
+    inputs.file(tool)
+    inputs.dir(source)
+    inputs.dir(extractedRoot)
+    outputs.dir(output)
+    outputs.file(report)
+    outputs.file(marker)
+
+    doFirst {
+        try {
+            def probe = new ProcessBuilder(python, '--version').redirectErrorStream(true).start()
+            probe.inputStream.close()
+            probe.waitFor()
+        } catch (IOException ignored) {
+            throw new GradleException(
+                    "Cannot run '${python}' for tools/stage_app_resources.py; " +
+                    'set -PbbllPython=<path to python>.')
+        }
+        def owners = new LinkedHashMap<String, Map>()
+        aarClasspaths.each { name -> owners.putAll(aarResOwners(name)) }
+        if (owners.isEmpty()) {
+            throw new GradleException(
+                    'No AAR resource owners resolved for ' + aarClasspaths.join(' / ') +
+                    '; refusing to stage resources without library attribute owners.')
+        }
+        def libraryDirs = owners.keySet()
+                .collect { new File(new File(extractedRoot, it), 'res') }
+                .sort { it.absolutePath }
+        def incomplete = incompleteAarTrees(owners, extractedRoot)
+        if (!incomplete.isEmpty()) {
+            def detail = incomplete.take(5).collect { label ->
+                def expected = owners[label].resFiles
+                def actual = countResFiles(new File(new File(extractedRoot, label), 'res'))
+                "${label} (${actual}/${expected} files)"
+            }
+            throw new GradleException(
+                    "The extracted AAR tree is incomplete: ${incomplete.size()} of " +
+                    "${owners.size()} expected res/ trees under ${extractedRoot} are " +
+                    "missing or partly written (${detail}). Re-run " +
+                    '`gradle :app:extractAarResources --rerun-tasks`; staging an ' +
+                    'incomplete owner set would leave library attributes in the app ' +
+                    'tree and AAPT2 would reject them as duplicates.')
+        }
+        logger.lifecycle("staging resources against ${libraryDirs.size()} AAR res trees")
+        libraryDirs.each { args '--library-res', it.absolutePath }
+    }
+
+    executable python
+    args tool.absolutePath
+    args '--out-dir', output.absolutePath
+    args '--report', report.absolutePath
+}
+
+// Java input is the canonical tree and nothing else.  `src/tvcore/java` is the
+// source of truth; everything maintained there is staged verbatim except the
+// trees another module already compiles from the same directory.  No text
+// rewriting, no generated or synthetic classes: every file javac sees is
+// byte-identical to its canonical counterpart.
+//
+// The input is the whole tree, not a package whitelist, so an original package
+// that is still being restored (e.g. `e5/`) enters the build the moment its
+// sources land instead of disappearing silently.
+//
+// Owned elsewhere, excluded here:
+//   com/xx/blbl/model/**    :tv-models  (also SearchLiveWatchedStat below)
+//   com/xx/blbl/playback/** :tv-playback
+//
+// Not read here, by design:
+//   src/sources, src_upstream, app_src*, src_base  decompiled or historical trees
+//   src/main/java/com/xx/blbl/rt, .../rayneo        old rt/Sneaky glue and the
+//                                                  stereo package (:rayneo-
+//                                                  presentation owns that)
+// Bytecode jars from the original APK are not on any classpath either.
+//
+// Symbols the canonical tree has not restored yet are left unresolved on
+// purpose: the build must show them rather than paper over them with an alias.
+tasks.register('stageAppJava', Sync) {
+    from(tvcoreJavaDir) {
+        include '**/*.java'
+        exclude 'com/xx/blbl/model/**'
+        exclude 'com/xx/blbl/playback/**'
+        exclude 'com/xx/blbl/ui/adapter/search/SearchLiveWatchedStat.java'
+    }
+    into stagedJavaDir
+
+    doFirst {
+        // javac writes class files by declared package, even for sources in _alt/.
+        // On Windows it can overwrite B.class with b.class and still exit successfully.
+        def classOwners = [:]
+        source.files.findAll { it.name.endsWith('.java') }.each { file ->
+            def declaration = file.getText('UTF-8') =~ /(?m)^\s*package\s+([\w.]+)\s*;/
+            if (declaration.find()) {
+                def simpleName = file.name.substring(0, file.name.length() - '.java'.length())
+                def name = declaration.group(1) + '.' + simpleName
+                def key = name.toLowerCase(Locale.ROOT)
+                if (classOwners.containsKey(key)) {
+                    throw new GradleException("Conflicting Java class output: ${classOwners[key]} and ${name}")
+                }
+                classOwners[key] = name
+            }
+        }
+    }
+}
+
+android {
+    namespace 'com.xx.blbl'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.xx.blbl'
+        minSdk 21
+        targetSdk 35
+        versionCode 126
+        versionName '1.5.2'
+        // AppController extends MultiDexApplication.
+        multiDexEnabled true
+    }
+
+    flavorDimensions += 'device'
+    productFlavors {
+        tv {
+            dimension 'device'
+            applicationId 'com.xx.blbl'
+        }
+        rayneo {
+            dimension 'device'
+            applicationId 'com.wayneshao.bbll'
+        }
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile generatedManifestFile.get().asFile
+
+            java.setSrcDirs([stagedJavaDir])
+            kotlin.setSrcDirs([tvcoreKotlinDir])
+
+            res.setSrcDirs([appResDir])
+            assets.setSrcDirs([rootProject.file('src/tvcore/assets')])
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
+    buildTypes {
+        release {
+            // No signing configuration: the release output stays unsigned until
+            // an owner supplies a real key.  Never fall back to debug keys.
+            minifyEnabled false
+        }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn tasks.named('generateAppManifest'),
+            tasks.named('stageAppJava')
+    // No `-PbbllResDir`: the derived resource tree is produced inside the same
+    // build, before the first task that reads the app resource dirs (generate
+    // res values, map source set paths, merge resources).  Staging depends only
+    // on resolved dependency AARs, so this adds no cycle.
+    if (!resDirProperty.isPresent()) {
+        dependsOn tasks.named('stageAppResources')
+    }
+}
+tasks.matching { it.name.startsWith('process') && it.name.contains('Manifest') }.configureEach {
+    dependsOn tasks.named('generateAppManifest')
+}
+
+// Opt-in evidence hook: `-PbbllRecordJavacInputs=true` records the exact file
+// list javac receives for each variant, so source separation can be audited.
+if (project.hasProperty('bbllRecordJavacInputs')) {
+    tasks.withType(JavaCompile).configureEach {
+        doFirst {
+            def root = stagedJavaDir.get().asFile.toPath()
+            def lines = source.files.collect { file ->
+                def path = file.toPath()
+                path.startsWith(root) ? root.relativize(path).toString().replace('\\', '/')
+                        : path.toString().replace('\\', '/')
+            }.sort()
+            def out = new File(rootProject.projectDir, "out/javac-inputs-${name}.txt")
+            out.parentFile.mkdirs()
+            out.text = lines.join('\n') + '\n'
+        }
+    }
+}
+
+// Opt-in: `:app:writeTvDebugCompileClasspath` writes the exact javac classpath
+// (android.jar plus resolved dependencies) so the staged sources can be compiled
+// with plain javac when AAPT2 resource linking is still blocked elsewhere.
+tasks.register('writeTvDebugCompileClasspath') {
+    def outputFile = rootProject.layout.projectDirectory.file('out/tvdebug-compile-classpath.txt')
+    def javacTask = tasks.named('compileTvDebugJavaWithJavac', JavaCompile)
+    doLast {
+        // Reuse the real JavaCompile classpath so variant attributes are matched
+        // exactly as the build does; `tvDebugCompileClasspath` alone is ambiguous.
+        def task = javacTask.get()
+        def entries = []
+        entries.addAll(task.classpath.files.collect { it.absolutePath })
+        def boot = task.options.bootstrapClasspath
+        if (boot != null) {
+            entries.addAll(boot.files.collect { it.absolutePath })
+        }
+        entries = entries.unique()
+        outputFile.asFile.parentFile.mkdirs()
+        outputFile.asFile.text = entries.join(File.pathSeparator)
+        logger.lifecycle("wrote ${entries.size()} classpath entries to ${outputFile.asFile}")
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // `-PbbllMaxErrors=<n>` raises the report cap for blocker inventories.
+    options.compilerArgs += ['-Xmaxerrs', (project.findProperty('bbllMaxErrors') ?: '4000').toString()]
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+    implementation project(':tv-api')
+    implementation project(':tv-playback')
+    implementation project(':tv-models')
+    implementation project(':tv-proto')
+    implementation project(':tv-media3')
+
+    tvImplementation project(':tv-presentation')
+    rayneoImplementation project(':rayneo-presentation')
+
+    implementation 'androidx.multidex:multidex:2.0.1'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.fragment:fragment:1.8.3'
+    implementation 'androidx.preference:preference:1.2.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.0'
+    implementation 'androidx.viewpager:viewpager:1.0.0'
+    implementation 'androidx.viewpager2:viewpager2:1.0.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'com.google.android.flexbox:flexbox:3.0.0'
+
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-ui:1.5.1'
+
+    implementation 'com.github.bumptech.glide:glide:4.11.0'
+    implementation 'com.kuaishou:akdanmaku:1.0.3'
+
+    implementation 'io.insert-koin:koin-android:3.5.6'
+    implementation 'org.greenrobot:eventbus:3.3.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+
+    implementation 'com.squareup.retrofit2:retrofit:2.11.0'
+    implementation 'com.squareup.retrofit2:converter-scalars:2.11.0'
+    implementation 'com.squareup.retrofit2:converter-gson:2.11.0'
+    implementation('com.squareup.retrofit2:converter-protobuf:2.11.0') {
+        // BBLL's Dm messages and the converter both use the MessageLite API.
+        exclude group: 'com.google.protobuf', module: 'protobuf-java'
+    }
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
+    implementation 'org.brotli:dec:0.1.2'
+
+    implementation 'com.google.code.gson:gson:2.11.0'
+    implementation 'com.google.protobuf:protobuf-javalite:3.22.3'
+
+    // QR sign-in page renders the passport QR URL with the same ZXing writer
+    // the shipped build bundled.
+    implementation 'com.google.zxing:core:3.5.3'
+
+    implementation 'com.google.firebase:firebase-analytics-ktx:22.1.2'
+    implementation 'com.google.firebase:firebase-crashlytics:19.4.4'
+    implementation 'com.microsoft.appcenter:appcenter-analytics:5.0.6'
+    implementation 'com.microsoft.appcenter:appcenter-crashes:5.0.6'
+    implementation 'com.microsoft.appcenter:appcenter-distribute:5.0.6'
+}

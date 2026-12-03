@@ -1,0 +1,28 @@
+// Hand-derived protobuf slice taken from the shipped app.
+//
+// Layout:
+//   src/tvcore/proto/dm.proto                               canonical schema
+//   src/tvcore/proto/java/com/xx/blbl/model/proto/Dm.java   checked-in protoc output
+//
+// The build compiles the checked-in Java. It never runs protoc, never downloads
+// a generator, and never reads a reference checkout. See README.md for the
+// generator/runtime versions and the verification record.
+sourceSets.main.java {
+    setSrcDirs([rootProject.file('src/tvcore/proto/java')])
+    include 'com/xx/blbl/model/proto/**'
+}
+sourceSets.test.java.setSrcDirs([rootProject.file('tests/tvproto')])
+
+dependencies {
+    // Dm.java was produced by protoc 22.3 (com.google.protobuf:protoc:3.22.3);
+    // the lite runtime must not be older than the generator.
+    api 'com.google.protobuf:protobuf-javalite:3.22.3'
+}
+
+tasks.register('verifyProto', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ProtoSchemaCheck'
+    args rootProject.file('src/tvcore/proto/dm.proto').absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('verifyProto') }

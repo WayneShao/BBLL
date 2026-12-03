@@ -1,0 +1,167 @@
+package com.xx.blbl.ui.fragment.main.me
+
+import android.text.TextUtils
+import android.view.View
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.xx.blbl.AppController
+import com.xx.blbl.R
+import com.xx.blbl.model.favorite.FavoriteFolderModel
+import com.xx.blbl.network.NetResultCallback
+import com.xx.blbl.network.NetworkManager
+import com.xx.blbl.network.response.BaseResponse
+import com.xx.blbl.network.response.FavoriteFoldersWrapper
+import com.xx.blbl.ui.j as BaseFragment
+import c5.d as SessionState
+import e5.f as FolderAdapter
+import java.io.Serializable
+import kotlinx.coroutines.launch
+import org.greenrobot.eventbus.EventBus
+import org.greenrobot.eventbus.Subscribe
+import org.greenrobot.eventbus.ThreadMode
+import org.koin.java.KoinJavaComponent
+
+/**
+ * The "collection" tab: the account's favorite folders as a four-column grid.
+ *
+ * <p>The shipped screen is not a paging list. It asks for the folder list once,
+ * overlays each folder with the cover the detail page saved under
+ * {@code fav<id>}, replaces the adapter contents and caches the raw list. The
+ * screen reloads on sign-in/user/tab events while it is the visible page.</p>
+ */
+class g : BaseFragment() {
+
+    /** Folder grid. */
+    @JvmField
+    var G0: RecyclerView? = null
+
+    /** Folder adapter, created by [i0]. */
+    @JvmField
+    var H0: FolderAdapter? = null
+
+    /** Lazily resolved network service. */
+    @JvmField
+    val I0: Lazy<NetworkManager> =
+        lazy { KoinJavaComponent.get(NetworkManager::class.java) }
+
+    /** Session state, resolved lazily from Koin. */
+    @JvmField
+    val J0: Lazy<SessionState> =
+        lazy { KoinJavaComponent.get(SessionState::class.java) }
+
+    override fun onStart() {
+        super.onStart()
+        EventBus.getDefault().register(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        EventBus.getDefault().unregister(this)
+    }
+
+    override fun T(): String = "collectionCacheList"
+
+    override fun U(): Int = R.layout.fragment_base_list
+
+    override fun X(obj: Any) {
+        if (obj is List<*>) {
+            try {
+                val adapter = H0
+                if (adapter != null) {
+                    adapter.b.clear()
+                    @Suppress("UNCHECKED_CAST")
+                    adapter.b.addAll(obj as List<FavoriteFolderModel>)
+                    adapter.notifyDataSetChanged()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    override fun Y() {
+        j0()
+    }
+
+    override fun i0(view: View) {
+        val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
+        G0 = recyclerView
+        recyclerView?.layoutManager = GridLayoutManager(view.context, 4)
+        val adapter = FolderAdapter(1)
+        H0 = adapter
+        G0?.adapter = adapter
+        j0()
+    }
+
+    /** Loads the folder list, or shows the sign-in panel when signed out. */
+    fun j0() {
+        if (J0.value.a) {
+            e0(true)
+            h0()
+            S().launch { fetch() }
+        } else {
+            f0(R.mipmap.empty, getString(R.string.need_sign_in))
+        }
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onMessageEvent(str: String) {
+        if ((str == "signIn" || str == "updateUserInfo" || str == "clickTab4" ||
+                str == "clickTopTab0" || str == "keyMenuPress") &&
+            !isHidden
+        ) {
+            j0()
+        }
+    }
+
+    /** Requests the folder list on the IO scope. */
+    private suspend fun fetch() {
+        I0.value.getFavoriteFolders(
+            J0.value.e,
+            object : NetResultCallback<BaseResponse<FavoriteFoldersWrapper>> {
+                override fun onResponse(
+                    response: BaseResponse<FavoriteFoldersWrapper>?,
+                ) {
+                    D0.launch { handleResponse(response) }
+                }
+
+                override fun onFailure(throwable: Throwable?) {
+                    D0.launch { handleFailure() }
+                }
+            },
+        )
+    }
+
+    /**
+     * Success path: overlays the saved covers, replaces the grid contents and
+     * caches the raw folder list.
+     */
+    private fun handleResponse(response: BaseResponse<FavoriteFoldersWrapper>?) {
+        e0(false)
+        val list = response?.data?.list ?: return
+        for (folder in list) {
+            val key = "fav" + folder.id
+            val stored = AppController.a.a()
+                .getSharedPreferences("BLBL", 0)
+                .getString(key, "")
+                ?: ""
+            if (!TextUtils.isEmpty(stored)) {
+                folder.imageUrl = stored
+            }
+        }
+        val adapter = H0
+        if (adapter != null) {
+            adapter.b.clear()
+            adapter.b.addAll(list)
+            adapter.notifyDataSetChanged()
+        }
+        @Suppress("UNCHECKED_CAST")
+        Z(list as Serializable)
+    }
+
+    /** Failure path: stops the spinner and shows the network error panel. */
+    private fun handleFailure() {
+        e0(false)
+        c0()
+    }
+}

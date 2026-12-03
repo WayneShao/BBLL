@@ -1,0 +1,20 @@
+dependencies { api project(':tv-models') }
+
+sourceSets.main.java {
+    setSrcDirs([rootProject.file('src/tvcore/java')])
+    include 'com/xx/blbl/playback/**'
+}
+sourceSets.test.java.setSrcDirs([rootProject.file('tests/tvplayback')])
+
+def checks = ['PlaybackCdnCheck', 'DashAudioCheck', 'com.xx.blbl.playback.DashVideoCheck',
+              'com.xx.blbl.playback.DashPlaybackFlowCheck', 'com.xx.blbl.playback.PlaybackHeadersCheck',
+               'com.xx.blbl.playback.PlaybackTimeCheck', 'com.xx.blbl.playback.VideoIdCheck',
+               'com.xx.blbl.playback.WbiPlayInfoCheck', 'com.xx.blbl.playback.PreviousEpisodeCheck'].collect { entry ->
+    tasks.register('verify' + entry.tokenize('.').last(), JavaExec) {
+        dependsOn tasks.named('testClasses')
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entry
+    }
+}
+tasks.register('verifyPlayback') { dependsOn checks }
+tasks.named('check') { dependsOn tasks.named('verifyPlayback') }

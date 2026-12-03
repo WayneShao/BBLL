@@ -1,0 +1,40 @@
+package com.xx.blbl.model.common;
+
+import java.io.Serializable;
+import java.util.Objects;
+import com.google.gson.annotations.SerializedName;
+
+/* JADX INFO: loaded from: classes.dex */
+public final class TabModel implements Serializable {
+
+    @SerializedName("type")
+    private String type = "";
+
+    @SerializedName("name")
+    private String name = "";
+
+    public final String getName() {
+        return this.name;
+    }
+
+    public final String getType() {
+        return this.type;
+    }
+
+    public final void setName(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.name = str;
+    }
+
+    public final void setType(String str) {
+        Objects.requireNonNull(str, "<set-?>");
+        this.type = str;
+    }
+
+    public String toString() {
+        StringBuilder sb = new StringBuilder("TabModel(type='");
+        sb.append(this.type);
+        sb.append("', name='");
+        return sb.append(this.name).append("')").toString();
+    }
+}

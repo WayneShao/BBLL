@@ -1,0 +1,15 @@
+sourceSets.main.java {
+    setSrcDirs([rootProject.file('src/tvcore/java')])
+    include 'com/xx/blbl/model/**', 'com/xx/blbl/ui/adapter/search/SearchLiveWatchedStat.java'
+    exclude 'com/xx/blbl/model/proto/**'
+}
+
+dependencies { implementation 'com.google.code.gson:gson:2.11.0' }
+
+sourceSets.test.java.setSrcDirs([rootProject.file('tests/tvmodels')])
+tasks.register('verifyModels', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ModelRegressionCheck'
+}
+tasks.named('check') { dependsOn tasks.named('verifyModels') }

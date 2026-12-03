@@ -1,0 +1,12 @@
+// Set ANDROID_HOME or pass -PandroidSdk=/path/to/sdk. Never use APK-derived jars.
+def sdk = providers.gradleProperty('androidSdk').orElse(providers.environmentVariable('ANDROID_HOME'))
+        .orElse(providers.environmentVariable('ANDROID_SDK_ROOT'))
+def api = sdk.map { new File(it, 'platforms/android-35/android.jar') }
+dependencies { compileOnly files(api) }
+tasks.named('compileJava') {
+    doFirst {
+        if (!api.isPresent() || !api.get().isFile()) {
+            throw new GradleException('Android SDK Platform 35 required; set ANDROID_HOME or -PandroidSdk.')
+        }
+    }
+}

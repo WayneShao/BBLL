@@ -1,5 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.wayneshao.bbll.rayneo.tests">
-    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
-    <application android:label="BBLL RayNeo verification" android:debuggable="true" />
-    <instrumentation android:name="com.xx.blbl.rayneo.tests.WindowTests" android:targetPackage="com.wayneshao.bbll" android:functionalTest="true" />
-</manifest>

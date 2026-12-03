@@ -1,0 +1,253 @@
+package com.xx.blbl.ui.fragment.main.home
+
+import android.os.Bundle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.xx.blbl.model.lane.LaneInfoModel
+import com.xx.blbl.model.series.timeline.SeriesTimeLineModel
+import com.xx.blbl.model.series.timeline.TimeLineADayModel
+import com.xx.blbl.network.NetResultCallback
+import com.xx.blbl.network.NetworkManager
+import com.xx.blbl.network.response.BaseResponse
+import com.xx.blbl.network.response.GetLaneWrapper
+import com.xx.blbl.network.response.GetTimeLineWrapper
+import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.fragment.b as BaseListFragment
+import e5.e as LaneAdapter
+import kotlinx.coroutines.launch
+import org.greenrobot.eventbus.EventBus
+import org.greenrobot.eventbus.Subscribe
+import org.greenrobot.eventbus.ThreadMode
+import org.koin.java.KoinJavaComponent
+
+/**
+ * Home tab that lists one category feed (anime or domestic anime).
+ *
+ * <p>The fragment is created twice by the pager: position 2 passes
+ * {@code type=1} (anime) and position 3 passes {@code type=2} (domestic
+ * anime). Both instances run the same lane request with the type as the lane
+ * id, and page one of the anime lane additionally loads the weekly series
+ * timeline, which is inserted as the second row of the list.</p>
+ *
+ * <p>Paging mirrors the shipped fragment: page one replaces the adapter and
+ * writes the filtered page to the screen cache, later pages append, and a short
+ * raw page marks the list complete. The cursor is the response
+ * {@code next_cursor}, not the page number.</p>
+ */
+class i : BaseListFragment<LaneInfoModel>() {
+
+    /** Lane adapter, created by [j0]. */
+    @JvmField
+    var O0: LaneAdapter? = null
+
+    /** Lazily resolved network service. */
+    @JvmField
+    val P0: Lazy<NetworkManager> =
+        lazy { KoinJavaComponent.get(NetworkManager::class.java) }
+
+    /** Number of lane modules requested per page. */
+    @JvmField
+    val Q0: Int = 20
+
+    /** Paging cursor returned by the previous response. */
+    @JvmField
+    var R0: Long = 0L
+
+    /** Lane id: 1 anime, 2 domestic anime (from the fragment arguments). */
+    @JvmField
+    var S0: Int = 1
+
+    override fun onStart() {
+        super.onStart()
+        EventBus.getDefault().register(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        EventBus.getDefault().unregister(this)
+    }
+
+    override fun T(): String = "laneCacheList$S0"
+
+    override fun X(obj: Any) {
+        if (obj is List<*>) {
+            try {
+                adapter().e(obj)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    override fun j0(): BaseListAdapter {
+        val adapter = LaneAdapter()
+        O0 = adapter
+        return adapter
+    }
+
+    override fun l0(): LinearLayoutManager = LinearLayoutManager(requireContext())
+
+    override fun n0(page: Int) {
+        if (page == 1) {
+            R0 = 0L
+        }
+        N0 = true
+        if (page == 1) {
+            h0()
+        }
+        S().launch { fetch(page) }
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onMessageEvent(str: String) {
+        if ((str == "clickTab0" ||
+                (str == "clickTopTab2" && S0 == 1) ||
+                (str == "clickTopTab3" && S0 == 2)) &&
+            !isHidden
+        ) {
+            m0()
+        } else {
+            if (str != "backPressed" || isHidden) {
+                return
+            }
+            o0()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        arguments?.let { S0 = it.getInt("type") }
+    }
+
+    /** Requests one lane page on the IO scope. */
+    private suspend fun fetch(page: Int) {
+        P0.value.getLane(
+            S0,
+            if (page == 1) 0 else 1,
+            R0,
+            object : NetResultCallback<BaseResponse<GetLaneWrapper>> {
+                override fun onResponse(response: BaseResponse<GetLaneWrapper>?) {
+                    N0 = false
+                    D0.launch { handleResponse(page, response) }
+                    val data = response?.data
+                    if (data != null) {
+                        R0 = data.next_cursor
+                    }
+                    if (S0 == 1) {
+                        fetchTimeline()
+                    }
+                }
+
+                override fun onFailure(throwable: Throwable?) {
+                    N0 = false
+                    D0.launch { handleFailure(page) }
+                }
+            },
+        )
+    }
+
+    /**
+     * Success path.
+     *
+     * <p>Lanes without items are dropped before reaching the adapter, but the
+     * raw module count still drives the end-of-list check. An empty page is
+     * ignored; the shipped screen has no empty panel for this feed.</p>
+     */
+    private fun handleResponse(page: Int, response: BaseResponse<GetLaneWrapper>?) {
+        e0(false)
+        val modules = response?.data?.modules ?: return
+        if (modules.isEmpty()) {
+            return
+        }
+        val filtered = ArrayList<LaneInfoModel>()
+        for (module in modules) {
+            if (!module.items.isNullOrEmpty()) {
+                filtered.add(module)
+            }
+        }
+        W()
+        if (page == 1) {
+            p0(true)
+            adapter().e(filtered)
+            Z(filtered)
+        } else {
+            adapter().a(filtered)
+        }
+        if (modules.size < Q0) {
+            p0(false)
+        }
+    }
+
+    /** Failure path: page one shows the network error panel. */
+    private fun handleFailure(page: Int) {
+        if (page == 1) {
+            c0()
+        }
+        e0(false)
+    }
+
+    /**
+     * Anime-only weekly timeline.
+     *
+     * <p>The response is rejected when it has fewer than ten days. Each
+     * episode inherits its day's weekday, the day flagged as today becomes the
+     * anchor, and the anchor plus the three days before it are merged into the
+     * synthetic first day. The resulting lane is inserted at index 1, right
+     * under the first real lane.</p>
+     */
+    private fun fetchTimeline() {
+        P0.value.getSeriesTimeLine(
+            object : NetResultCallback<GetTimeLineWrapper> {
+                override fun onResponse(response: GetTimeLineWrapper?) {
+                    D0.launch { insertTimeline(response) }
+                }
+
+                override fun onFailure(throwable: Throwable?) {
+                }
+            },
+        )
+    }
+
+    private fun insertTimeline(response: GetTimeLineWrapper?) {
+        val result = response?.result ?: return
+        if (result.isEmpty() || result.size < 10) {
+            return
+        }
+        var today = 6
+        result.forEachIndexed { index, day ->
+            day.episodes?.forEach { it.dayOfWeek = day.day_of_week }
+            if (day.is_today() == 1) {
+                today = index
+            }
+        }
+        val merged = ArrayList<SeriesTimeLineModel>()
+        val first = TimeLineADayModel()
+        for (index in today downTo maxOf(today - 3, 0)) {
+            result[index].episodes?.let { merged.addAll(it) }
+        }
+        first.episodes = merged
+        val days = ArrayList<TimeLineADayModel>()
+        days.add(first)
+        days.addAll(result)
+        val lane = LaneInfoModel()
+        lane.timelineDay = days
+        insertLaneHeader(lane)
+    }
+
+    /** Inserts [lane] at index 1 when the adapter already holds a lane. */
+    private fun insertLaneHeader(lane: LaneInfoModel) {
+        val adapter = adapter()
+        if (1 <= adapter.b.size) {
+            if (1 < adapter.b.size) {
+                adapter.b.add(1, lane)
+            } else {
+                adapter.b.add(lane)
+            }
+            adapter.notifyItemInserted(1)
+        }
+    }
+
+    private fun adapter(): LaneAdapter =
+        O0 ?: throw UninitializedPropertyAccessException(
+            "lateinit property adapter has not been initialized",
+        )
+}

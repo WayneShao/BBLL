@@ -1,0 +1,186 @@
+package e5;
+
+import android.content.Context;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import androidx.recyclerview.widget.RecyclerView;
+import com.xx.blbl.R;
+import com.xx.blbl.model.ContinuationPlayEnum;
+import com.xx.blbl.model.search.SearchItemModel;
+import com.xx.blbl.model.video.HistoryModel;
+import com.xx.blbl.model.video.HistoryVideoModel;
+import com.xx.blbl.model.video.VideoModel;
+import com.xx.blbl.platform.Presentation;
+import com.xx.blbl.ui.adapter.video.HistoryCardHolder;
+import com.xx.blbl.ui.adapter.video.ItemClick;
+import com.xx.blbl.ui.adapter.video.ItemFocus;
+import com.xx.blbl.ui.adapter.video.VideoAdapterNavigator;
+import com.xx.blbl.ui.adapter.video.VideoCardHolder;
+import com.xx.blbl.ui.adapter.video.VideoModels;
+import java.util.ArrayList;
+import java.util.List;
+import kotlin.Lazy;
+import org.koin.java.KoinJavaComponent;
+
+/* JADX INFO: loaded from: classes.dex */
+public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
+
+    /* JADX INFO: renamed from: e, reason: collision with root package name */
+    public final int e;
+
+    /* JADX INFO: renamed from: f, reason: collision with root package name */
+    private final Lazy<c5.d> session;
+
+    public b(int i4) {
+        this.e = i4;
+        this.session = KoinJavaComponent.inject(c5.d.class, null, null);
+    }
+
+    @Override // com.xx.blbl.ui.b
+    public final RecyclerView.ViewHolder d(ViewGroup viewGroup, int i4) {
+        View view = LayoutInflater.from(viewGroup.getContext())
+                .inflate(R.layout.cell_video, viewGroup, false);
+        if (this.e == 1) {
+            return new HistoryCardHolder(view, this, this);
+        }
+        return new VideoCardHolder(view, this, false, this);
+    }
+
+    @Override // com.xx.blbl.ui.b
+    public void e(List data) {
+        if (this.e == 2) {
+            for (Object item : data) {
+                SearchItemModel searchItemModel = (SearchItemModel) item;
+                VideoModels.applyLiveRedirect(searchItemModel);
+            }
+        }
+        super.e(data);
+    }
+
+    public void f(long j7, long j8, long j9) {
+        ArrayList<HistoryVideoModel> arrayList = this.b;
+        int i4 = 0;
+        for (HistoryVideoModel historyVideoModel : arrayList) {
+            int i7 = i4 + 1;
+            HistoryModel history = historyVideoModel.getHistory();
+            if (history != null && history.getOid() == j7) {
+                HistoryModel history2 = historyVideoModel.getHistory();
+                if (history2 != null) {
+                    history2.setCid(j8);
+                }
+                historyVideoModel.setProgress(j9 / ((long) 1000));
+                arrayList.remove(i4);
+                arrayList.add(0, historyVideoModel);
+                notifyItemMoved(i4, 0);
+                notifyItemChanged(0);
+                return;
+            }
+            i4 = i7;
+        }
+    }
+
+    @Override // androidx.recyclerview.widget.RecyclerView.Adapter
+    public final void onBindViewHolder(RecyclerView.ViewHolder holder, int i4) {
+        Presentation.bound(holder.itemView);
+        Object item;
+        switch (this.e) {
+            case 0:
+                if ((holder instanceof VideoCardHolder) && (item = c(i4)) != null) {
+                    ((VideoCardHolder) holder).bindVideo((VideoModel) item);
+                }
+                break;
+            case 1:
+                if ((holder instanceof HistoryCardHolder) && (item = c(i4)) != null) {
+                    ((HistoryCardHolder) holder).bind((HistoryVideoModel) item);
+                }
+                break;
+            default:
+                if ((holder instanceof VideoCardHolder) && (item = c(i4)) != null) {
+                    ((VideoCardHolder) holder).bindSearch((SearchItemModel) item);
+                }
+                break;
+        }
+    }
+
+    @Override // com.xx.blbl.ui.adapter.video.ItemClick
+    public void onClick(View view, int position) {
+        Context context = view.getContext();
+        switch (this.e) {
+            case 1: {
+                HistoryVideoModel historyVideoModel = (HistoryVideoModel) c(position);
+                if (historyVideoModel == null) {
+                    return;
+                }
+                if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+                    int i10 = position + 1;
+                    if (i10 < this.b.size()) {
+                        List<HistoryVideoModel> list =
+                                (List<HistoryVideoModel>) this.b.subList(i10, this.b.size());
+                        VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel,
+                                new ArrayList<>(list));
+                        // Shipped pswitch_15: the list route jumps to the method tail,
+                        // so the plain route must not run as well.
+                        return;
+                    }
+                }
+                VideoAdapterNavigator.openHistoryDetailOrPlayer(context, historyVideoModel);
+                return;
+            }
+            case 2: {
+                SearchItemModel searchItemModel = (SearchItemModel) c(position);
+                if (searchItemModel == null) {
+                    return;
+                }
+                if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+                    int i9 = position + 1;
+                    if (i9 < this.b.size()) {
+                        List<SearchItemModel> list =
+                                (List<SearchItemModel>) this.b.subList(i9, this.b.size());
+                        ArrayList<VideoModel> arrayList = new ArrayList<>();
+                        for (SearchItemModel item : list) {
+                            arrayList.add(VideoModels.fromSearch(item));
+                        }
+                        VideoAdapterNavigator.openVideoDetailOrPlayer(context,
+                                VideoModels.fromSearch(searchItemModel),
+                                new ArrayList<>(arrayList), true);
+                        // Shipped e5.k pswitch_ec: list route returns at the tail.
+                        return;
+                    }
+                }
+                VideoAdapterNavigator.openVideoDetailOrPlayer(context,
+                        VideoModels.fromSearch(searchItemModel), true);
+                return;
+            }
+            default: {
+                VideoModel videoModel = (VideoModel) c(position);
+                if (videoModel == null) {
+                    return;
+                }
+                if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+                    int i7 = position + 1;
+                    if (i7 < this.b.size()) {
+                        List<VideoModel> list =
+                                (List<VideoModel>) this.b.subList(i7, this.b.size());
+                        VideoAdapterNavigator.openVideoDetailOrPlayer(context, videoModel,
+                                new ArrayList<>(list), true);
+                        // Shipped pswitch_98: the list route jumps to the method tail,
+                        // so the plain route must not run as well.
+                        return;
+                    }
+                }
+                VideoAdapterNavigator.openVideoDetailOrPlayer(context, videoModel, true);
+                return;
+            }
+        }
+    }
+
+    @Override // com.xx.blbl.ui.adapter.video.ItemFocus
+    public void onFocus(View view, int position) {
+        this.d = view;
+    }
+
+    private c5.d session() {
+        return this.session.getValue();
+    }
+}

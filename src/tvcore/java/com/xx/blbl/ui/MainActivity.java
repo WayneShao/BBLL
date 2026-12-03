@@ -1,0 +1,621 @@
+package com.xx.blbl.ui;
+
+import android.graphics.Point;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.animation.Animation;
+import android.view.animation.AnimationUtils;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.AppCompatEditText;
+import androidx.appcompat.widget.AppCompatImageView;
+import androidx.appcompat.widget.LinearLayoutCompat;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.recyclerview.widget.RecyclerView;
+import com.microsoft.appcenter.analytics.Analytics;
+import com.microsoft.appcenter.crashes.Crashes;
+import com.microsoft.appcenter.distribute.Distribute;
+import com.xx.blbl.AppController;
+import com.xx.blbl.analytics.AppAnalytics;
+import com.xx.blbl.network.NetworkManager;
+import com.xx.blbl.platform.Presentation;
+import com.xx.blbl.ui.fragment.main.B;
+import com.xx.blbl.ui.fragment.main.J;
+import com.xx.blbl.ui.fragment.main.RecentSearches;
+import com.xx.blbl.ui.fragment.u;
+import com.xx.blbl.ui.view.TabBarView;
+import java.io.PrintStream;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import kotlin.Lazy;
+import kotlin.collections.CollectionsKt;
+import kotlin.jvm.internal.Intrinsics;
+import org.koin.java.KoinJavaComponent;
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
+
+/* JADX INFO: loaded from: classes.dex */
+public final class MainActivity extends FragmentActivity {
+
+    /* JADX INFO: renamed from: b0, reason: collision with root package name */
+    public static final /* synthetic */ int b0 = 0;
+
+    /* JADX INFO: renamed from: S, reason: collision with root package name */
+    public TabBarView S;
+
+    /* JADX INFO: renamed from: T, reason: collision with root package name */
+    public View T;
+
+    /* JADX INFO: renamed from: U, reason: collision with root package name */
+    public final ArrayList<Fragment> U;
+
+    /* JADX INFO: renamed from: V, reason: collision with root package name */
+    public int V;
+
+    /* JADX INFO: renamed from: W, reason: collision with root package name */
+    public long W;
+
+    /* JADX INFO: renamed from: X, reason: collision with root package name */
+    public final Lazy<NetworkManager> X;
+
+    /* JADX INFO: renamed from: Y, reason: collision with root package name */
+    private final Lazy<c5.d> session;
+
+    private int themePreference;
+
+    /* JADX INFO: renamed from: a0, reason: collision with root package name */
+    public final WeakReference<MainActivity> a0;
+
+    public MainActivity() {
+        this.U = new ArrayList<>();
+        this.X = KoinJavaComponent.inject(NetworkManager.class, null, null);
+        this.session = KoinJavaComponent.inject(c5.d.class, null, null);
+        this.themePreference = AppController.getInstance().getSharedPreferences("BLBL", MODE_PRIVATE).getInt("theme", 1);
+        this.a0 = new WeakReference<>(this);
+    }
+
+    /* JADX WARN: Type inference failed for: r0v0, types: [O5.c, java.lang.Object] */
+    public final c5.d l() {
+        return session.getValue();
+    }
+
+    public void selectTheme(int theme) {
+        if (theme != themePreference) {
+            themePreference = theme;
+            getSharedPreferences("BLBL", MODE_PRIVATE).edit().putInt("theme", theme).apply();
+            recreate();
+        }
+    }
+
+    @Override // androidx.activity.ComponentActivity, android.app.Activity
+    public final void onBackPressed() {
+        View view;
+        Fragment componentCallbacksC0311xF = getSupportFragmentManager().findFragmentByTag("videoPlayer");
+        if (componentCallbacksC0311xF != null && (componentCallbacksC0311xF instanceof u) && ((u) componentCallbacksC0311xF).isVisible()) {
+            try {
+                if (((u) componentCallbacksC0311xF).b0()) {
+                    return;
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        Fragment componentCallbacksC0311xF2 = getSupportFragmentManager().findFragmentByTag("search");
+        if (componentCallbacksC0311xF2 != null && (componentCallbacksC0311xF2 instanceof B)) {
+            B b5 = (B) componentCallbacksC0311xF2;
+            if (b5.isVisible()) {
+                ConstraintLayout constraintLayout = b5.O0;
+                if (constraintLayout != null && constraintLayout.getVisibility() == 0) {
+                    ConstraintLayout constraintLayout2 = b5.O0;
+                    if (constraintLayout2 != null) {
+                        constraintLayout2.setVisibility(8);
+                    }
+                    LinearLayoutCompat linearLayoutCompat = b5.L0;
+                    if (linearLayoutCompat != null) {
+                        linearLayoutCompat.setVisibility(0);
+                    }
+                    RecentSearches.restoreRecentSearches(b5);
+                    return;
+                }
+                RecyclerView recyclerView = b5.H0;
+                if (recyclerView != null && recyclerView.getVisibility() == 0) {
+                    RecyclerView recyclerView2 = b5.H0;
+                    if (recyclerView2 != null) {
+                        recyclerView2.setVisibility(8);
+                    }
+                    LinearLayoutCompat linearLayoutCompat2 = b5.L0;
+                    if (linearLayoutCompat2 == null) {
+                        return;
+                    }
+                    linearLayoutCompat2.setVisibility(0);
+                    return;
+                }
+            }
+        }
+        Fragment componentCallbacksC0311xF3 = getSupportFragmentManager().findFragmentByTag("tab5");
+        if (componentCallbacksC0311xF3 != null && (componentCallbacksC0311xF3 instanceof J)) {
+            J j7 = (J) componentCallbacksC0311xF3;
+            if (j7.isVisible()) {
+                ConstraintLayout constraintLayout3 = j7.M0;
+                if (constraintLayout3 != null && constraintLayout3.getVisibility() == 0) {
+                    j7.n0(false);
+                    AppCompatEditText appCompatEditText = j7.G0;
+                    if (appCompatEditText != null) {
+                        appCompatEditText.setText("");
+                    }
+                    j7.k0();
+                    return;
+                }
+                TabBarView tabBarView = this.S;
+                if (tabBarView == null) {
+                    Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                    throw null;
+                }
+                tabBarView.a(0);
+                t(0);
+                return;
+            }
+        }
+        Fragment componentCallbacksC0311xF4 = getSupportFragmentManager().findFragmentByTag("allSeries");
+        if (componentCallbacksC0311xF4 != null && (componentCallbacksC0311xF4 instanceof com.xx.blbl.ui.fragment.detail.c)) {
+            com.xx.blbl.ui.fragment.detail.c cVar = (com.xx.blbl.ui.fragment.detail.c) componentCallbacksC0311xF4;
+            if (cVar.isVisible() && cVar.S0) {
+                cVar.l0(false);
+                return;
+            }
+        }
+        List listP = getSupportFragmentManager().getFragments();
+        Intrinsics.checkNotNullExpressionValue(listP, "getFragments(...)");
+        Fragment componentCallbacksC0311x = (Fragment) CollectionsKt.last(listP);
+        j jVar = componentCallbacksC0311x instanceof j ? (j) componentCallbacksC0311x : null;
+        if (jVar != null && (view = jVar.s0) != null) {
+            view.requestFocus();
+        }
+        if (getSupportFragmentManager().getBackStackEntryCount() <= 1) {
+            u(true);
+        }
+        if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
+            super.onBackPressed();
+        } else {
+            if (System.currentTimeMillis() - this.W <= 2000) {
+                finish();
+                return;
+            }
+            if (!isFinishing()) {
+                com.xx.blbl.ui.view.InAppToast.show(this, getString(com.xx.blbl.R.string.app_exit), 0);
+            }
+            this.W = System.currentTimeMillis();
+        }
+    }
+
+    /* JADX WARN: Code duplicated, block: B:5:0x0027  */
+    /* JADX WARN: Code duplicated, block: B:67:0x0181  */
+    /* JADX WARN: Type inference failed for: r13v8, types: [O5.c, java.lang.Object] */
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
+    public final void onCreate(Bundle bundle) {
+        // The DEX falls through to the shared :cond_181 label (index 0) when the
+        // SharedPreferences read throws, so the default for both paths is 0.
+        int i4 = 0;
+        PrintStream printStream = System.out;
+        printStream.println((Object) ("onCreate:" + bundle));
+        int i9 = themePreference;
+        int i10 = com.xx.blbl.R.style.LightTheme;
+        if (i9 != 0) {
+            switch (i9) {
+                case 2:
+                    break;
+                case 3:
+                    i10 = com.xx.blbl.R.style.ClassicsTheme;
+                    break;
+                case 4:
+                    i10 = com.xx.blbl.R.style.PinkTheme;
+                    break;
+                case 5:
+                    i10 = com.xx.blbl.R.style.BlueTheme;
+                    break;
+                case 6:
+                    i10 = com.xx.blbl.R.style.PurpleTheme;
+                    break;
+                case 7:
+                    i10 = com.xx.blbl.R.style.RedTheme;
+                    break;
+                case 8:
+                    i10 = com.xx.blbl.R.style.PureBlackTheme;
+                    break;
+                default:
+                    i10 = com.xx.blbl.R.style.DarkTheme;
+                    break;
+            }
+        } else {
+            int i11 = Calendar.getInstance().get(11);
+            if (6 > i11 || i11 >= 18) {
+                i10 = com.xx.blbl.R.style.DarkTheme;
+            }
+        }
+        setTheme(i10);
+        super.onCreate(bundle);
+        setContentView(com.xx.blbl.R.layout.activity_main);
+        Presentation.attach(this);
+        boolean fullscreen = getSharedPreferences("BLBL", 0).getBoolean("fullscreenEnable", true);
+        if (fullscreen) {
+            WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        }
+        View viewFindViewById = findViewById(com.xx.blbl.R.id.myTabView);
+        Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
+        TabBarView tabBarView = (TabBarView) viewFindViewById;
+        this.S = tabBarView;
+        tabBarView.setOnTabClick(new n(this));
+        View viewFindViewById2 = findViewById(com.xx.blbl.R.id.divide);
+        Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
+        this.T = viewFindViewById2;
+        View viewFindViewById3 = findViewById(com.xx.blbl.R.id.mainBackgroundImage);
+        Intrinsics.checkNotNullExpressionValue(viewFindViewById3, "findViewById(...)");
+        ((AppCompatImageView) viewFindViewById3).setVisibility(themePreference == 3 ? View.VISIBLE : View.GONE);
+        Fragment componentCallbacksC0311xF = getSupportFragmentManager().findFragmentByTag("tab0");
+        boolean z8 = componentCallbacksC0311xF instanceof com.xx.blbl.ui.fragment.main.n;
+        ArrayList<Fragment> arrayList = this.U;
+        if (z8) {
+            arrayList.add(componentCallbacksC0311xF);
+        } else {
+            arrayList.add(new com.xx.blbl.ui.fragment.main.n());
+        }
+        printStream.println(componentCallbacksC0311xF);
+        Fragment componentCallbacksC0311xF2 = getSupportFragmentManager().findFragmentByTag("tab1");
+        if (componentCallbacksC0311xF2 instanceof com.xx.blbl.ui.fragment.main.a) {
+            arrayList.add(componentCallbacksC0311xF2);
+        } else {
+            arrayList.add(new com.xx.blbl.ui.fragment.main.a());
+        }
+        Fragment componentCallbacksC0311xF3 = getSupportFragmentManager().findFragmentByTag("tab2");
+        if (componentCallbacksC0311xF3 instanceof com.xx.blbl.ui.fragment.main.l) {
+            arrayList.add(componentCallbacksC0311xF3);
+        } else {
+            arrayList.add(new com.xx.blbl.ui.fragment.main.l());
+        }
+        Fragment componentCallbacksC0311xF4 = getSupportFragmentManager().findFragmentByTag("tab3");
+        if (componentCallbacksC0311xF4 instanceof com.xx.blbl.ui.fragment.main.o) {
+            arrayList.add(componentCallbacksC0311xF4);
+        } else {
+            arrayList.add(new com.xx.blbl.ui.fragment.main.o());
+        }
+        Fragment componentCallbacksC0311xF5 = getSupportFragmentManager().findFragmentByTag("tab4");
+        if (componentCallbacksC0311xF5 instanceof com.xx.blbl.ui.fragment.main.p) {
+            arrayList.add(componentCallbacksC0311xF5);
+        } else {
+            arrayList.add(new com.xx.blbl.ui.fragment.main.p());
+        }
+        Fragment componentCallbacksC0311xF6 = getSupportFragmentManager().findFragmentByTag("tab5");
+        if (componentCallbacksC0311xF6 instanceof J) {
+            arrayList.add(componentCallbacksC0311xF6);
+        } else {
+            arrayList.add(new J());
+        }
+        try {
+            int i12 = getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1);
+            if (i12 >= 0 && i12 < 2) {
+                i4 = 0;
+            } else if (i12 == 2) {
+                i4 = 1;
+            } else if (i12 == 3) {
+                i4 = 2;
+            } else if (4 > i12 || i12 >= 9) {
+                i4 = 0;
+            } else {
+                i4 = 4;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        TabBarView tabBarView2 = this.S;
+        if (tabBarView2 == null) {
+            Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+            throw null;
+        }
+        tabBarView2.a(i4);
+        t(i4);
+        List listP = getSupportFragmentManager().getFragments();
+        Intrinsics.checkNotNullExpressionValue(listP, "getFragments(...)");
+        if (!listP.isEmpty()) {
+            List listP2 = getSupportFragmentManager().getFragments();
+            Intrinsics.checkNotNullExpressionValue(listP2, "getFragments(...)");
+            com.xx.blbl.ui.fragment.l lVar = null;
+            for (int iC = listP2.size() - 1; -1 < iC; iC--) {
+                if (getSupportFragmentManager().getFragments().get(iC) instanceof com.xx.blbl.ui.fragment.l) {
+                    lVar = (com.xx.blbl.ui.fragment.l) getSupportFragmentManager().getFragments().get(iC);
+                }
+            }
+            if (lVar != null) {
+                if (lVar instanceof com.xx.blbl.ui.fragment.main.n) {
+                    TabBarView tabBarView3 = this.S;
+                    if (tabBarView3 == null) {
+                        Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                        throw null;
+                    }
+                    tabBarView3.a(0);
+                    this.V = 0;
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.a) {
+                    TabBarView tabBarView4 = this.S;
+                    if (tabBarView4 == null) {
+                        Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                        throw null;
+                    }
+                    tabBarView4.a(1);
+                    this.V = 1;
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.l) {
+                    TabBarView tabBarView5 = this.S;
+                    if (tabBarView5 == null) {
+                        Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                        throw null;
+                    }
+                    tabBarView5.a(2);
+                    this.V = 2;
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.o) {
+                    TabBarView tabBarView6 = this.S;
+                    if (tabBarView6 == null) {
+                        Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                        throw null;
+                    }
+                    tabBarView6.a(3);
+                    this.V = 3;
+                } else if (lVar instanceof com.xx.blbl.ui.fragment.main.p) {
+                    TabBarView tabBarView7 = this.S;
+                    if (tabBarView7 == null) {
+                        Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                        throw null;
+                    }
+                    tabBarView7.a(4);
+                    this.V = 4;
+                } else if (lVar instanceof J) {
+                    TabBarView tabBarView8 = this.S;
+                    if (tabBarView8 == null) {
+                        Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                        throw null;
+                    }
+                    tabBarView8.a(5);
+                    this.V = 5;
+                }
+            }
+            List listP3 = getSupportFragmentManager().getFragments();
+            Intrinsics.checkNotNullExpressionValue(listP3, "getFragments(...)");
+            if (!(CollectionsKt.last(listP3) instanceof com.xx.blbl.ui.fragment.l)) {
+                u(false);
+            }
+        }
+        // The shipped build's update-track setup was inert: it only logged when
+        // Distribute had already started and never applied a track, so no track
+        // is set here (calling setUpdateTrack would change behavior).
+        Distribute.setListener(new com.microsoft.appcenter.distribute.DistributeListener() {
+            @Override
+            public boolean onReleaseAvailable(android.app.Activity activity, com.microsoft.appcenter.distribute.ReleaseDetails releaseDetails) {
+                com.xx.blbl.ui.view.InAppToast.show(activity, activity.getString(com.xx.blbl.R.string.has_update), 0);
+                return false;
+            }
+
+            @Override
+            public void onNoReleaseAvailable(android.app.Activity activity) {
+                com.xx.blbl.ui.view.InAppToast.show(activity, activity.getString(com.xx.blbl.R.string.no_update), 0);
+            }
+        });
+        com.microsoft.appcenter.AppCenter.setMaxStorageSize(5242880L);
+        com.microsoft.appcenter.AppCenter.start(getApplication(), "69850fa6-00c1-43b3-9fd2-f5b1ee69068e", Analytics.class, Crashes.class, Distribute.class);
+        Distribute.setEnabled(true);
+        Distribute.disableAutomaticCheckForUpdate();
+        try {
+            Point viewport = PlaybackViewport.measure(this);
+            l().j = viewport.x;
+            l().k = viewport.y;
+            AppAnalytics.displayProperties(viewport.x, viewport.y);
+            if (fullscreen) {
+                Window window = getWindow();
+                WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+                controller.hide(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            }
+        } catch (Exception e2) {
+            e2.printStackTrace();
+        }
+        if (!getSharedPreferences("BLBL", 0).getBoolean("userAgree", false)) {
+            AlertDialog agreement = new AlertDialog.Builder(this)
+                    .setTitle(com.xx.blbl.R.string.user_agree_title)
+                    .setMessage(com.xx.blbl.R.string.user_agree)
+                    .setCancelable(false)
+                    .setNegativeButton(com.xx.blbl.R.string.reject, (dialog, which) -> finish())
+                    .setPositiveButton(com.xx.blbl.R.string.accept, (dialog, which) -> {
+                        getSharedPreferences("BLBL", MODE_PRIVATE).edit().putBoolean("userAgree", true).apply();
+                        dialog.dismiss();
+                    }).create();
+            Presentation.show(agreement);
+        }
+        refreshProfile();
+        com.xx.blbl.storage.CacheStartup.launch(com.xx.blbl.ui.d.c.invoke());
+    }
+
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
+    public final void onDestroy() {
+        Presentation.destroy(this);
+        this.U.clear();
+        super.onDestroy();
+    }
+
+    @Override // android.app.Activity, android.view.KeyEvent.Callback
+    public final boolean onKeyDown(int i4, KeyEvent keyEvent) {
+        if (keyEvent != null && keyEvent.getAction() == 0 && i4 == 82) {
+            EventBus.getDefault().post("keyMenuPress");
+        }
+        return super.onKeyDown(i4, keyEvent);
+    }
+
+    /* JADX WARN: Type inference failed for: r3v2, types: [O5.c, java.lang.Object] */
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public final void onMessageEvent(String str) {
+        if ("signIn".equals(str)) {
+            refreshProfile();
+        }
+    }
+
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
+    public final void onPause() {
+        Presentation.pause(this, true);
+        super.onPause();
+        Analytics.pause();
+    }
+
+    /* JADX WARN: Type inference failed for: r0v0, types: [O5.c, java.lang.Object] */
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
+    public final void onResume() {
+        Presentation.pause(this, false);
+        super.onResume();
+        refreshProfile();
+        Analytics.resume();
+    }
+
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
+    public final void onStart() {
+        super.onStart();
+        EventBus.getDefault().register(this);
+    }
+
+    private void refreshProfile() {
+        X.getValue().getUserDetailInfo(new AccountProfileCallback(this));
+    }
+
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
+    public final void onStop() {
+        super.onStop();
+        EventBus.getDefault().unregister(this);
+    }
+
+    public final void t(int i4) {
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        Intrinsics.checkNotNullExpressionValue(fragmentManager, "getSupportFragmentManager(...)");
+        FragmentTransaction transaction = fragmentManager.beginTransaction();
+        transaction.setCustomAnimations(com.xx.blbl.R.anim.nav_default_enter_anim, com.xx.blbl.R.anim.nav_default_exit_anim, com.xx.blbl.R.anim.nav_default_pop_enter_anim, com.xx.blbl.R.anim.nav_default_pop_exit_anim);
+        Fragment fragment = U.get(i4);
+        Fragment previous = U.get(this.V);
+        this.V = i4;
+        transaction.hide(previous);
+        if (!fragment.isAdded()) {
+            String str = "tab" + i4;
+            if (fragmentManager.findFragmentByTag(str) == null) {
+                transaction.add(com.xx.blbl.R.id.container, fragment, str);
+            }
+        }
+        transaction.show(fragment);
+        transaction.commit();
+        AppAnalytics.event("clickTab" + i4, "tab" + i4);
+    }
+
+    public final void u(boolean z7) {
+        if (z7) {
+            Animation animationLoadAnimation = AnimationUtils.loadAnimation(this, com.xx.blbl.R.anim.slide_in_to_left);
+            Intrinsics.checkNotNullExpressionValue(animationLoadAnimation, "loadAnimation(...)");
+            TabBarView tabBarView = this.S;
+            if (tabBarView == null) {
+                Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                throw null;
+            }
+            if (tabBarView.getVisibility() == 8) {
+                TabBarView tabBarView2 = this.S;
+                if (tabBarView2 == null) {
+                    Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                    throw null;
+                }
+                tabBarView2.setVisibility(0);
+                View view = this.T;
+                if (view == null) {
+                    Intrinsics.throwUninitializedPropertyAccessException("divide");
+                    throw null;
+                }
+                view.setVisibility(0);
+                TabBarView tabBarView3 = this.S;
+                if (tabBarView3 != null) {
+                    tabBarView3.startAnimation(animationLoadAnimation);
+                    return;
+                } else {
+                    Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                    throw null;
+                }
+            }
+            return;
+        }
+        Animation animationLoadAnimation2 = AnimationUtils.loadAnimation(this, com.xx.blbl.R.anim.slide_out_to_left);
+        Intrinsics.checkNotNullExpressionValue(animationLoadAnimation2, "loadAnimation(...)");
+        TabBarView tabBarView4 = this.S;
+        if (tabBarView4 == null) {
+            Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+            throw null;
+        }
+        if (tabBarView4.getVisibility() == 0) {
+            TabBarView tabBarView5 = this.S;
+            if (tabBarView5 == null) {
+                Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                throw null;
+            }
+            tabBarView5.setVisibility(8);
+            View view2 = this.T;
+            if (view2 == null) {
+                Intrinsics.throwUninitializedPropertyAccessException("divide");
+                throw null;
+            }
+            view2.setVisibility(8);
+            TabBarView tabBarView6 = this.S;
+            if (tabBarView6 != null) {
+                tabBarView6.startAnimation(animationLoadAnimation2);
+            } else {
+                Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
+                throw null;
+            }
+        }
+    }
+
+    public final void v() {
+        w(new com.xx.blbl.ui.fragment.user.i(), "signIn");
+    }
+
+    public final void w(Fragment fragment, String str) {
+        View view;
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        Intrinsics.checkNotNullExpressionValue(fragmentManager, "getSupportFragmentManager(...)");
+        FragmentTransaction transaction = fragmentManager.beginTransaction();
+        Fragment current = U.get(V);
+        if (current.isVisible()) {
+            transaction.hide(current);
+        }
+        List listP = fragmentManager.getFragments();
+        Intrinsics.checkNotNullExpressionValue(listP, "getFragments(...)");
+        if (!listP.isEmpty()) {
+            List listP2 = fragmentManager.getFragments();
+            Intrinsics.checkNotNullExpressionValue(listP2, "getFragments(...)");
+            Fragment lastFragment = (Fragment) CollectionsKt.last(listP2);
+            j jVar = lastFragment instanceof j ? (j) lastFragment : null;
+            if (jVar != null && (view = jVar.s0) != null) {
+                view.clearFocus();
+            }
+            for (Fragment item : (List<Fragment>) fragmentManager.getFragments()) {
+                if (item.isVisible()) {
+                    transaction.hide(item);
+                }
+            }
+        }
+        transaction.setTransition(4099);
+        transaction.add(com.xx.blbl.R.id.container, fragment, str);
+        transaction.addToBackStack(str);
+        transaction.show(fragment);
+        transaction.commit();
+        u(false);
+        AppAnalytics.event("startFragment", str);
+    }
+}

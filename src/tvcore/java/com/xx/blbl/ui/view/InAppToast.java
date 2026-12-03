@@ -1,0 +1,80 @@
+package com.xx.blbl.ui.view;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.AlphaAnimation;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+/* JADX INFO: loaded from: classes2.dex */
+public class InAppToast {
+    private static View currentToast;
+    private static final Handler handler = new Handler(Looper.getMainLooper());
+
+    public static void show(final Context context, final CharSequence charSequence, final int i4) {
+        ViewGroup viewGroup;
+        if (!(context instanceof Activity) || (viewGroup = ((Activity) context).findViewById(android.R.id.content)) == null || viewGroup.getChildCount() == 0) {
+            return;
+        }
+        View childAt = viewGroup.getChildAt(0);
+        if (childAt instanceof ViewGroup) {
+            final ViewGroup viewGroup2 = (ViewGroup) childAt;
+            handler.post(new Runnable() { // from class: com.xx.blbl.ui.view.InAppToast.1
+                @Override // java.lang.Runnable
+                public void run() {
+                    if (InAppToast.currentToast != null && InAppToast.currentToast.getParent() != null) {
+                        ((ViewGroup) InAppToast.currentToast.getParent()).removeView(InAppToast.currentToast);
+                    }
+                    final FrameLayout frameLayout = new FrameLayout(context);
+                    ViewGroup.LayoutParams layoutParams = new ViewGroup.LayoutParams(-1, -1);
+                    TextView textView = new TextView(context);
+                    textView.setText(charSequence);
+                    textView.setTextColor(-1);
+                    textView.setTextSize(2, 16.0f);
+                    textView.setPadding(32, 14, 32, 14);
+                    textView.setMaxWidth(500);
+                    GradientDrawable gradientDrawable = new GradientDrawable();
+                    gradientDrawable.setColor(-1157627904);
+                    gradientDrawable.setCornerRadius(20.0f);
+                    textView.setBackground(gradientDrawable);
+                    FrameLayout.LayoutParams layoutParams2 = new FrameLayout.LayoutParams(-2, -2);
+                    layoutParams2.gravity = 49;
+                    layoutParams2.topMargin = 80;
+                    frameLayout.addView(textView, layoutParams2);
+                    frameLayout.setElevation(100.0f);
+                    viewGroup2.addView(frameLayout, layoutParams);
+                    InAppToast.currentToast = frameLayout;
+                    AlphaAnimation alphaAnimation = new AlphaAnimation(0.0f, 1.0f);
+                    alphaAnimation.setDuration(200L);
+                    frameLayout.startAnimation(alphaAnimation);
+                    InAppToast.handler.postDelayed(new Runnable() { // from class: com.xx.blbl.ui.view.InAppToast.1.1
+                        @Override // java.lang.Runnable
+                        public void run() {
+                            AlphaAnimation alphaAnimation2 = new AlphaAnimation(1.0f, 0.0f);
+                            alphaAnimation2.setDuration(300L);
+                            frameLayout.startAnimation(alphaAnimation2);
+                            Handler handler2 = InAppToast.handler;
+                            final FrameLayout frameLayout2 = frameLayout;
+                            handler2.postDelayed(new Runnable() { // from class: com.xx.blbl.ui.view.InAppToast.1.1.1
+                                @Override // java.lang.Runnable
+                                public void run() {
+                                    if (frameLayout2.getParent() != null) {
+                                        ((ViewGroup) frameLayout2.getParent()).removeView(frameLayout2);
+                                    }
+                                    if (InAppToast.currentToast == frameLayout2) {
+                                        InAppToast.currentToast = null;
+                                    }
+                                }
+                            }, 300L);
+                        }
+                    }, i4 == 1 ? 3500 : 2000);
+                }
+            });
+        }
+    }
+}

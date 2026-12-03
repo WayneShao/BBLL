@@ -46,7 +46,7 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     public RecyclerView H0;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public e5.d I0;
+    public com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter I0;
     public DynamicVideoAdapter J0;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
@@ -95,8 +95,8 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     public final int X0 = 12;
 
     public static final void j0(l lVar) {
-        e5.d dVar = lVar.I0;
-        if (dVar != null && dVar.c == 0) {
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.I0;
+        if (dVar != null && dVar.selectedPosition == 0) {
             lVar.T0 = true;
             if (lVar.O0 == 1) {
                 lVar.e0(true);
@@ -109,14 +109,14 @@ public final class l extends com.xx.blbl.ui.fragment.l {
         if (lVar.O0 == 1) {
             lVar.e0(true);
         }
-        e5.d dVar2 = lVar.I0;
-        if (dVar2 == null || TextUtils.isEmpty(dVar2.a())) {
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = lVar.I0;
+        if (dVar2 == null || TextUtils.isEmpty(dVar2.getSelectedUid())) {
             return;
         }
         NetworkManager networkManager = lVar.M0.getValue();
-        e5.d dVar3 = lVar.I0;
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar3 = lVar.I0;
         Intrinsics.checkNotNull(dVar3);
-        networkManager.getUserDynamic(dVar3.a(), lVar.O0, 20, new DynamicTabCallback(lVar, 1));
+        networkManager.getUserDynamic(dVar3.getSelectedUid(), lVar.O0, 20, new DynamicTabCallback(lVar, 1));
     }
 
     @Override // androidx.fragment.app.Fragment
@@ -181,7 +181,7 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     public final void i0(View view) {
         this.G0 = (RecyclerView) view.findViewById(R.id.recyclerViewLeft);
         this.H0 = (RecyclerView) view.findViewById(R.id.recyclerViewRight);
-        e5.d dVar = new e5.d(0);
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = new com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter(0);
         this.I0 = dVar;
         RecyclerView recyclerView = this.G0;
         if (recyclerView != null) {
@@ -205,9 +205,9 @@ public final class l extends com.xx.blbl.ui.fragment.l {
         if (recyclerView4 != null) {
             recyclerView4.setLayoutManager(wrapContentGirdLayoutManager);
         }
-        e5.d dVar2 = this.I0;
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = this.I0;
         if (dVar2 != null) {
-            dVar2.d = new DynamicTabCallback(this, 2);
+            dVar2.itemClickListener = new DynamicTabCallback(this, 2);
         }
         RecyclerView recyclerView5 = this.G0;
         if (recyclerView5 != null) {

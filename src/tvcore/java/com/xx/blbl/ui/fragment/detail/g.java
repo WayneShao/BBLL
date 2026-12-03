@@ -9,7 +9,7 @@ import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
-    public e5.a O0;
+    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter O0;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
     public long S0;
@@ -30,7 +30,7 @@ public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
         if (z7) {
             return;
         }
-        e5.a aVar = this.O0;
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = this.O0;
         if (aVar != null) {
             aVar.restoreLastFocus();
         }
@@ -54,7 +54,7 @@ public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
 
     @Override // com.xx.blbl.ui.fragment.b
     public final com.xx.blbl.ui.BaseListAdapter j0() {
-        e5.a aVar = new e5.a(1);
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(1);
         this.O0 = aVar;
         return aVar;
     }

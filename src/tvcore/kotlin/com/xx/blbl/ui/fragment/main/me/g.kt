@@ -13,7 +13,7 @@ import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.FavoriteFoldersWrapper
 import com.xx.blbl.ui.j as BaseFragment
 import com.xx.blbl.session.SessionState
-import e5.f as FolderAdapter
+import com.xx.blbl.ui.adapter.video.LaneGridAdapter as FolderAdapter
 import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
@@ -68,9 +68,9 @@ class g : BaseFragment() {
             try {
                 val adapter = H0
                 if (adapter != null) {
-                    adapter.b.clear()
+                    adapter.items.clear()
                     @Suppress("UNCHECKED_CAST")
-                    adapter.b.addAll(obj as List<FavoriteFolderModel>)
+                    adapter.items.addAll(obj as List<FavoriteFolderModel>)
                     adapter.notifyDataSetChanged()
                 }
             } catch (e: Exception) {
@@ -151,8 +151,8 @@ class g : BaseFragment() {
         }
         val adapter = H0
         if (adapter != null) {
-            adapter.b.clear()
-            adapter.b.addAll(list)
+            adapter.items.clear()
+            adapter.items.addAll(list)
             adapter.notifyDataSetChanged()
         }
         @Suppress("UNCHECKED_CAST")

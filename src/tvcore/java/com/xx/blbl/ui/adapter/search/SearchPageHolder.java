@@ -60,11 +60,11 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
 
     private WrapContentGirdLayoutManager layoutManager;
 
-    private e5.b videoAdapter;
+    private com.xx.blbl.ui.adapter.video.VideoCardAdapter videoAdapter;
 
-    private e5.a movieAdapter;
+    private com.xx.blbl.ui.adapter.video.SeriesCardAdapter movieAdapter;
 
-    private e5.a userAdapter;
+    private com.xx.blbl.ui.adapter.video.SeriesCardAdapter userAdapter;
 
     private int page = 1;
 
@@ -112,7 +112,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.type = type;
         this.page = 1;
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(), spanFor(type));
-        this.videoAdapter = new e5.b(adapterModeFor(type));
+        this.videoAdapter = new com.xx.blbl.ui.adapter.video.VideoCardAdapter(adapterModeFor(type));
         this.recyclerView.setAdapter(this.videoAdapter);
         this.recyclerView.setLayoutManager(this.layoutManager);
         if (list != null) {
@@ -129,7 +129,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.page = 1;
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(), spanFor(type));
         this.recyclerView.setLayoutManager(this.layoutManager);
-        this.movieAdapter = new e5.a(adapterModeFor(type));
+        this.movieAdapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(adapterModeFor(type));
         this.movieAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.movieAdapter);
         this.movieAdapter.replaceItems(list);
@@ -145,7 +145,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(),
                 spanFor(SearchType.User));
         this.recyclerView.setLayoutManager(this.layoutManager);
-        this.userAdapter = new e5.a(adapterModeFor(SearchType.User));
+        this.userAdapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(adapterModeFor(SearchType.User));
         this.userAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.userAdapter);
         load();

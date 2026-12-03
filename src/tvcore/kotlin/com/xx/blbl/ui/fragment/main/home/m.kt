@@ -11,7 +11,7 @@ import com.xx.blbl.network.response.RecommendListDataModel
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import com.xx.blbl.session.SessionState
-import e5.b as VideoAdapter
+import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe

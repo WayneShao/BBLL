@@ -12,7 +12,7 @@ import com.xx.blbl.network.response.GetLaneWrapper
 import com.xx.blbl.network.response.GetTimeLineWrapper
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import e5.e as LaneAdapter
+import com.xx.blbl.ui.adapter.video.CategoryLaneAdapter as LaneAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe

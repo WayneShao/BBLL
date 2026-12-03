@@ -1,4 +1,4 @@
-package h5;
+package com.xx.blbl.ui.adapter.search;
 
 import android.view.View;
 import androidx.appcompat.widget.AppCompatTextView;
@@ -17,21 +17,21 @@ import com.xx.blbl.ui.adapter.OnItemClickListener;
  * forwards taps with the adapter position. Focus toggles the selected state of
  * the title so the row background reacts to the remote's focus.</p>
  */
-public final class b extends RecyclerView.ViewHolder {
+public final class HotWordViewHolder extends RecyclerView.ViewHolder {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final AppCompatTextView a;
+    public final AppCompatTextView title;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final LinearLayoutCompat b;
+    public final LinearLayoutCompat clickView;
 
-    public b(View view, OnItemClickListener onItemClick) {
+    public HotWordViewHolder(View view, OnItemClickListener onItemClick) {
         super(view);
         Intrinsics.checkNotNullParameter(onItemClick, "onItemClick");
-        this.a = (AppCompatTextView) view.findViewById(R.id.text_title);
+        this.title = (AppCompatTextView) view.findViewById(R.id.text_title);
         LinearLayoutCompat clickView = (LinearLayoutCompat) view.findViewById(R.id.click_view);
-        this.b = clickView;
+        this.clickView = clickView;
         clickView.setOnClickListener(v -> onItemClick.onClick(v, getBindingAdapterPosition()));
-        clickView.setOnFocusChangeListener((v, hasFocus) -> this.a.setSelected(hasFocus));
+        clickView.setOnFocusChangeListener((v, hasFocus) -> this.title.setSelected(hasFocus));
     }
 }

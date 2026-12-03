@@ -71,9 +71,9 @@ public final class FollowingFirstPageHop extends SuspendLambda implements Functi
         boolean restored = false;
         if (baseResponse != null && (data = baseResponse.getData()) != null && (items = data.getItems()) != null) {
             l lVar = this.this$0;
-            e5.d dVar = lVar.I0;
+            com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.I0;
             if (dVar != null) {
-                dVar.b(items);
+                dVar.submitUploaders(items);
             }
             ArrayList arrayList = lVar.V0;
             arrayList.clear();

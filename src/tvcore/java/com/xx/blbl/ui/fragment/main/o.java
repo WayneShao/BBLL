@@ -23,7 +23,7 @@ public final class o extends com.xx.blbl.ui.fragment.l {
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
     public ViewPager I0;
-    public j5.a J0;
+    public com.xx.blbl.ui.adapter.MainTabPagerAdapter J0;
 
     @Override // com.xx.blbl.ui.j
     public final int U() {
@@ -35,8 +35,8 @@ public final class o extends com.xx.blbl.ui.fragment.l {
         this.H0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
         this.I0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
-        j5.a aVar = new j5.a(qI, 2);
-        aVar.k = new ArrayList();
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = new com.xx.blbl.ui.adapter.MainTabPagerAdapter(qI, 2);
+        aVar.pageModels = new ArrayList();
         this.J0 = aVar;
         ViewPager viewPager = this.I0;
         if (viewPager != null) {
@@ -61,10 +61,10 @@ public final class o extends com.xx.blbl.ui.fragment.l {
                 if (response != null && response.getData() != null) {
                     categories.addAll(response.getData());
                 }
-                j5.a pager = J0;
+                com.xx.blbl.ui.adapter.MainTabPagerAdapter pager = J0;
                 if (pager != null) {
-                    pager.k.clear();
-                    pager.k.addAll(categories);
+                    pager.pageModels.clear();
+                    pager.pageModels.addAll(categories);
                     pager.notifyDataSetChanged();
                 }
             }

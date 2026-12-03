@@ -1,4 +1,4 @@
-package g5;
+package com.xx.blbl.ui.adapter.live;
 
 import android.view.LayoutInflater;
 import android.view.View;
@@ -12,7 +12,6 @@ import com.xx.blbl.network.response.LiveListWrapper;
 import com.xx.blbl.platform.Presentation;
 import java.util.List;
 import kotlin.jvm.internal.Intrinsics;
-import w5.c;
 
 /**
  * Adapter for the live tab's first page.
@@ -22,14 +21,14 @@ import w5.c;
  * the remaining rows are the section lanes of
  * {@link LiveListWrapper#getRoom_list()}. Each row is a {@link w5.c} holder.</p>
  */
-public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class LiveHomeLaneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public LiveListWrapper a;
+    public LiveListWrapper liveList;
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
-        LiveListWrapper liveListWrapper = this.a;
+        LiveListWrapper liveListWrapper = this.liveList;
         if (liveListWrapper == null) {
             return 0;
         }
@@ -43,20 +42,20 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public final void onBindViewHolder(RecyclerView.ViewHolder holder, int i4) {
         Presentation.bound(holder.itemView);
         Intrinsics.checkNotNullParameter(holder, "holder");
-        if (!(holder instanceof c)) {
+        if (!(holder instanceof LiveLaneViewHolder)) {
             return;
         }
-        c row = (c) holder;
-        LiveListWrapper liveListWrapper = this.a;
+        LiveLaneViewHolder row = (LiveLaneViewHolder) holder;
+        LiveListWrapper liveListWrapper = this.liveList;
         if (i4 == 0 && liveListWrapper != null) {
             List<LiveRoomItem> recommend_room_list = liveListWrapper.getRecommend_room_list();
             if (recommend_room_list != null && !recommend_room_list.isEmpty()) {
                 String string = row.itemView.getContext().getString(R.string.hot_live);
                 Intrinsics.checkNotNullExpressionValue(string, "getString(...)");
-                row.a(string, recommend_room_list);
+                row.bindLane(string, recommend_room_list);
             }
         }
-        LiveListWrapper liveListWrapper2 = this.a;
+        LiveListWrapper liveListWrapper2 = this.liveList;
         if (liveListWrapper2 == null) {
             return;
         }
@@ -70,7 +69,7 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         LiveRoomWrapper liveRoomWrapper = room_list.get(i7);
         LiveRoomModule module_info = liveRoomWrapper.getModule_info();
-        row.a(String.valueOf(module_info != null ? module_info.getTitle() : null),
+        row.bindLane(String.valueOf(module_info != null ? module_info.getTitle() : null),
                 liveRoomWrapper.getList());
     }
 
@@ -79,6 +78,6 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         View view = LayoutInflater.from(viewGroup.getContext())
                 .inflate(R.layout.cell_lane_scrollable, viewGroup, false);
         Intrinsics.checkNotNull(view);
-        return new c(view);
+        return new LiveLaneViewHolder(view);
     }
 }

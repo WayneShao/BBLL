@@ -101,7 +101,7 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
         if (list != null) {
             if (!list.isEmpty()) {
                 if (cVar.U0 == 1) {
-                    e5.a adapter = cVar.I0;
+                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter = cVar.I0;
                     if (adapter == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
@@ -116,7 +116,7 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
                     }
                     recyclerView.smoothScrollToPosition(0);
                 } else {
-                    e5.a adapter2 = cVar.I0;
+                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter2 = cVar.I0;
                     if (adapter2 == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
@@ -124,7 +124,7 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
                     adapter2.appendItems(list);
                 }
                 if (list.size() < 24) {
-                    e5.a adapter3 = cVar.I0;
+                    com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter3 = cVar.I0;
                     if (adapter3 == null) {
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;

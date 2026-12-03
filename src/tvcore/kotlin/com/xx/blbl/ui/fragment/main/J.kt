@@ -18,7 +18,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.ui.adapter.search.SearchResultsPager
 import com.xx.blbl.ui.view.InAppToast
 import com.xx.blbl.ui.view.keyboard.KeyboardView
-import h5.a as HotWordAdapter
+import com.xx.blbl.ui.adapter.search.SearchKeywordAdapter as HotWordAdapter
 import kotlinx.coroutines.launch
 import org.koin.java.KoinJavaComponent
 
@@ -42,7 +42,7 @@ import org.koin.java.KoinJavaComponent
  * classes and still read [G0], [I0], [K0], [L0], [R0], [T0], [U0] and [V0]
  * directly, so those fields stay Java-visible.</p>
  */
-class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
+class J : com.xx.blbl.ui.fragment.l(), com.xx.blbl.ui.view.keyboard.SearchKeyboardListener, View.OnClickListener {
 
     /** Search box. The keyboard and the IME action both write through it. */
     @JvmField
@@ -135,7 +135,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
         }
         U0 = keyword
         G0?.setText(keyword)
-        o0()
+        onSubmitSearch()
     }
 
     override fun U(): Int = R.layout.fragment_search_new
@@ -179,9 +179,9 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
         }
 
         S0.value.getSearchHotWord(W0)
-        k0()
-        L0?.c = W0
-        K0?.c = W0
+        onClearInput()
+        L0?.itemClickListener = W0
+        K0?.itemClickListener = W0
         G0?.setOnEditorActionListener { _, _, _ ->
             submitSearchInput()
             false
@@ -198,7 +198,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
      * keyboard. The rebuild itself runs on the main scope because it touches
      * the adapters.</p>
      */
-    override fun k0() {
+    override fun onClearInput() {
         S().launch {
             if (V0.isNotEmpty()) {
                 publishRecentSearches()
@@ -222,7 +222,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
      * Deletes the last character. The shipped page trimmed the input first, so
      * a trailing space is removed by the backspace instead of surviving it.
      */
-    override fun l0() {
+    override fun onBackspace() {
         val input = currentInput()
         if (input.isEmpty()) {
             return
@@ -230,7 +230,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
         val shortened = input.dropLast(1)
         G0?.setText(shortened)
         if (shortened.isEmpty()) {
-            k0()
+            onClearInput()
         }
     }
 
@@ -239,7 +239,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
      * not part of the query, and suggestions are only requested once the
      * input is longer than a single character.
      */
-    override fun m0(str: String) {
+    override fun onAppendText(str: String) {
         var input = currentInput()
         if (input == getString(R.string.search)) {
             input = ""
@@ -261,7 +261,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
     }
 
     /** Submits [U0] to the search endpoint, or reports the missing keyword. */
-    override fun o0() {
+    override fun onSubmitSearch() {
         if (U0.isNotEmpty()) {
             S0.value.searchAll(U0, G(this, 1).asCallback())
             return
@@ -278,7 +278,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
      */
     override fun clearSearchInput() {
         G0?.setText("")
-        k0()
+        onClearInput()
     }
 
     /**
@@ -291,7 +291,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
      */
     override fun submitSearchInput() {
         U0 = currentInput()
-        o0()
+        onSubmitSearch()
     }
 
     override fun onClick(view: View) {
@@ -329,7 +329,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
             }
         }
         D0.launch {
-            K0?.a(rows)
+            K0?.submitItems(rows)
             I0?.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
         }
     }

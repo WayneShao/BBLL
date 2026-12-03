@@ -39,7 +39,7 @@ public final class l extends com.xx.blbl.ui.j {
     public RecyclerView H0;
 
     /** Shipped {@code I0}: the header + video adapter. */
-    public k5.a I0;
+    public com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter I0;
 
     /** Shipped {@code J0}: the four-span grid layout manager. */
     public WrapContentGirdLayoutManager J0;
@@ -70,9 +70,9 @@ public final class l extends com.xx.blbl.ui.j {
 
     @Override // androidx.fragment.app.Fragment
     public void onHiddenChanged(boolean hidden) {
-        k5.a adapter;
+        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter;
         View view;
-        if (!hidden && (adapter = this.I0) != null && (view = adapter.f) != null) {
+        if (!hidden && (adapter = this.I0) != null && (view = adapter.lastFocusedView) != null) {
             view.requestFocus();
         }
     }
@@ -109,17 +109,17 @@ public final class l extends com.xx.blbl.ui.j {
         if (grid != null) {
             grid.setLayoutManager(this.J0);
         }
-        k5.a adapter = new k5.a();
+        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = new com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter();
         this.I0 = adapter;
         RecyclerView grid2 = this.H0;
         if (grid2 != null) {
             grid2.setAdapter(adapter);
         }
-        k5.a adapter2 = this.I0;
+        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter2 = this.I0;
         if (adapter2 != null) {
-            adapter2.c = this.K0;
-            adapter2.d = this.L0;
-            adapter2.e = this.M0;
+            adapter2.userMid = this.K0;
+            adapter2.userName = this.L0;
+            adapter2.userAvatar = this.M0;
             adapter2.notifyItemChanged(0);
         }
         RecyclerView grid3 = this.H0;
@@ -150,11 +150,11 @@ public final class l extends com.xx.blbl.ui.j {
                 }
             });
         }
-        k5.a adapter3 = this.I0;
+        com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter3 = this.I0;
         if (adapter3 == null) {
             return;
         }
-        adapter3.p = new ItemFocus() {
+        adapter3.itemFocusListener = new ItemFocus() {
             @Override
             public void onFocus(View focused, int position) {
                 if (!"follow".equals(focused != null ? focused.getTag() : null)) {
@@ -195,10 +195,10 @@ public final class l extends com.xx.blbl.ui.j {
                                 l.this.O0 = false;
                             } else if (l.this.N0 == 1) {
                                 l.this.O0 = true;
-                                k5.a adapter = l.this.I0;
+                                com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = l.this.I0;
                                 if (adapter != null) {
-                                    adapter.f = null;
-                                    ArrayList<VideoModel> items = adapter.a;
+                                    adapter.lastFocusedView = null;
+                                    ArrayList<VideoModel> items = adapter.items;
                                     int size = items.size();
                                     items.clear();
                                     adapter.notifyItemRangeRemoved(1, size + 1);
@@ -206,9 +206,9 @@ public final class l extends com.xx.blbl.ui.j {
                                     adapter.notifyItemRangeChanged(1, items.size() + 1);
                                 }
                             } else {
-                                k5.a adapter = l.this.I0;
+                                com.xx.blbl.ui.adapter.user.UserSpaceVideoAdapter adapter = l.this.I0;
                                 if (adapter != null) {
-                                    ArrayList<VideoModel> items = adapter.a;
+                                    ArrayList<VideoModel> items = adapter.items;
                                     int size = items.size();
                                     items.addAll(archives);
                                     if (archives.size() == 1) {

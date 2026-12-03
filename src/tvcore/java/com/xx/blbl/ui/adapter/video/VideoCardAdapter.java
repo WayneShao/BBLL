@@ -1,4 +1,4 @@
-package e5;
+package com.xx.blbl.ui.adapter.video;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -24,16 +24,16 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick, ItemFocus {
+public final class VideoCardAdapter extends com.xx.blbl.ui.BaseListAdapter implements ItemClick, ItemFocus {
 
     /* JADX INFO: renamed from: e, reason: collision with root package name */
-    public final int e;
+    public final int mode;
 
     /* JADX INFO: renamed from: f, reason: collision with root package name */
     private final Lazy<com.xx.blbl.session.SessionState> session;
 
-    public b(int i4) {
-        this.e = i4;
+    public VideoCardAdapter(int i4) {
+        this.mode = i4;
         this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     }
 
@@ -41,7 +41,7 @@ public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick
     public final RecyclerView.ViewHolder onCreateItemViewHolder(ViewGroup viewGroup, int i4) {
         View view = LayoutInflater.from(viewGroup.getContext())
                 .inflate(R.layout.cell_video, viewGroup, false);
-        if (this.e == 1) {
+        if (this.mode == 1) {
             return new HistoryCardHolder(view, this, this);
         }
         return new VideoCardHolder(view, this, false, this);
@@ -49,7 +49,7 @@ public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick
 
     @Override // com.xx.blbl.ui.b
     public void replaceItems(List data) {
-        if (this.e == 2) {
+        if (this.mode == 2) {
             for (Object item : data) {
                 SearchItemModel searchItemModel = (SearchItemModel) item;
                 VideoModels.applyLiveRedirect(searchItemModel);
@@ -58,7 +58,7 @@ public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick
         super.replaceItems(data);
     }
 
-    public void f(long j7, long j8, long j9) {
+    public void updateHistoryProgress(long j7, long j8, long j9) {
         ArrayList<HistoryVideoModel> arrayList = this.items;
         int i4 = 0;
         for (HistoryVideoModel historyVideoModel : arrayList) {
@@ -84,7 +84,7 @@ public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick
     public final void onBindViewHolder(RecyclerView.ViewHolder holder, int i4) {
         Presentation.bound(holder.itemView);
         Object item;
-        switch (this.e) {
+        switch (this.mode) {
             case 0:
                 if ((holder instanceof VideoCardHolder) && (item = getItem(i4)) != null) {
                     ((VideoCardHolder) holder).bindVideo((VideoModel) item);
@@ -106,7 +106,7 @@ public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick
     @Override // com.xx.blbl.ui.adapter.video.ItemClick
     public void onClick(View view, int position) {
         Context context = view.getContext();
-        switch (this.e) {
+        switch (this.mode) {
             case 1: {
                 HistoryVideoModel historyVideoModel = (HistoryVideoModel) getItem(position);
                 if (historyVideoModel == null) {

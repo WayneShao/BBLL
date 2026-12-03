@@ -6,7 +6,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
 import com.xx.blbl.model.video.VideoModel;
-import e5.h;
+import com.xx.blbl.ui.adapter.video.RelatedVideoAdapter;
 import java.util.List;
 
 /**
@@ -19,27 +19,27 @@ import java.util.List;
  */
 final class VideoDetailRelatedHolder extends RecyclerView.ViewHolder {
 
-    private final h adapter;
+    private final RelatedVideoAdapter adapter;
 
     VideoDetailRelatedHolder(View view) {
         super(view);
         AppCompatTextView title = view.findViewById(R.id.top_title);
         RecyclerView list = view.findViewById(R.id.recyclerView);
-        this.adapter = new h();
+        this.adapter = new RelatedVideoAdapter();
         list.setLayoutManager(
                 new LinearLayoutManager(view.getContext(), RecyclerView.HORIZONTAL, false));
         list.setAdapter(this.adapter);
-        this.adapter.c = false;
-        this.adapter.b = (clicked, position) ->
+        this.adapter.useThemeTextColor = false;
+        this.adapter.itemClickListener = (clicked, position) ->
                 com.xx.blbl.ui.adapter.video.VideoAdapterNavigator
                         .openVideoDetailOrPlayer(clicked.getContext(),
-                                this.adapter.a.get(position), true);
+                                this.adapter.items.get(position), true);
         title.setText(title.getContext().getString(R.string.related_video));
     }
 
     void bind(List<VideoModel> related) {
-        this.adapter.a.clear();
-        this.adapter.a.addAll(related);
+        this.adapter.items.clear();
+        this.adapter.items.addAll(related);
         this.adapter.notifyDataSetChanged();
     }
 }

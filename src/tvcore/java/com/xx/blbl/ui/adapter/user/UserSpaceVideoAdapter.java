@@ -1,4 +1,4 @@
-package k5;
+package com.xx.blbl.ui.adapter.user;
 
 import android.content.Context;
 import android.text.TextUtils;
@@ -49,34 +49,34 @@ import org.koin.java.KoinJavaComponent;
  * sets the label from the server {@code attribute}, the space request fills the
  * banner, avatar, name and signature.</p>
  */
-public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class UserSpaceVideoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_VIDEO = 1;
 
     /** Shipped {@code f11502a}: the loaded videos, header excluded. */
-    public final ArrayList<VideoModel> a = new ArrayList<>();
+    public final ArrayList<VideoModel> items = new ArrayList<>();
 
     /** Shipped {@code f11503b}: the session state used for the play-order check. */
-    public final Lazy<com.xx.blbl.session.SessionState> b = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
+    public final Lazy<com.xx.blbl.session.SessionState> session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     /** Shipped {@code f11504c}: the user id of the header. */
-    public String c = "";
+    public String userMid = "";
 
     /** Shipped {@code d}: the user name of the header. */
-    public String d = "";
+    public String userName = "";
 
     /** Shipped {@code e}: the avatar of the header. */
-    public String e = "";
+    public String userAvatar = "";
 
     /** Shipped {@code f11505f}: the view that currently owns the focus. */
-    public View f;
+    public View lastFocusedView;
 
     /** Shipped {@code f11506p}: forwarded focus events. */
-    public ItemFocus p;
+    public ItemFocus itemFocusListener;
 
     /** Shipped {@code f11507v}: the card click trampoline. */
-    private final ItemClick v = new ItemClick() {
+    private final ItemClick cardClickListener = new ItemClick() {
         @Override
         public void onClick(View view, int position) {
             openVideo(view, position);
@@ -84,19 +84,19 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     };
 
     /** Shipped {@code f11508w}: the card focus trampoline. */
-    private final ItemFocus w = new ItemFocus() {
+    private final ItemFocus cardFocusListener = new ItemFocus() {
         @Override
         public void onFocus(View view, int position) {
-            a.this.f = view;
-            if (a.this.p != null) {
-                a.this.p.onFocus(view, position);
+            UserSpaceVideoAdapter.this.lastFocusedView = view;
+            if (UserSpaceVideoAdapter.this.itemFocusListener != null) {
+                UserSpaceVideoAdapter.this.itemFocusListener.onFocus(view, position);
             }
         }
     };
 
     @Override
     public int getItemCount() {
-        return this.a.size() + 1;
+        return this.items.size() + 1;
     }
 
     @Override
@@ -108,20 +108,20 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
         Presentation.bound(holder.itemView);
         int index = position - 1;
-        if (holder instanceof VideoCardHolder && index >= 0 && index < this.a.size()) {
-            ((VideoCardHolder) holder).bindVideo(this.a.get(index));
+        if (holder instanceof VideoCardHolder && index >= 0 && index < this.items.size()) {
+            ((VideoCardHolder) holder).bindVideo(this.items.get(index));
             return;
         }
         if (holder instanceof HeaderHolder) {
             HeaderHolder headerHolder = (HeaderHolder) holder;
-            headerHolder.title.setText(this.d);
-            if (TextUtils.isEmpty(this.c)) {
+            headerHolder.title.setText(this.userName);
+            if (TextUtils.isEmpty(this.userMid)) {
                 return;
             }
-            if (!TextUtils.isEmpty(this.e)) {
-                AvatarThumbnail.load(this.e, headerHolder.avatar);
+            if (!TextUtils.isEmpty(this.userAvatar)) {
+                AvatarThumbnail.load(this.userAvatar, headerHolder.avatar);
             }
-            headerHolder.mid = this.c;
+            headerHolder.mid = this.userMid;
             headerHolder.checkRelation();
         }
     }
@@ -131,25 +131,25 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         if (viewType != TYPE_HEADER) {
             return new VideoCardHolder(inflater.inflate(R.layout.cell_video, parent, false),
-                    this.v, false, this.w);
+                    this.cardClickListener, false, this.cardFocusListener);
         }
         return new HeaderHolder(inflater.inflate(R.layout.cell_user_space_top, parent, false),
-                this.w);
+                this.cardFocusListener);
     }
 
     /** Shipped {@code p031e5.i} case 21. */
     private void openVideo(View view, int position) {
         int index = position - 1;
-        if (index < 0 || index >= this.a.size()) {
+        if (index < 0 || index >= this.items.size()) {
             return;
         }
         Context context = view != null ? view.getContext() : null;
-        if (this.b.getValue().continuationPlayType != ContinuationPlayEnum.CurrentList.getOrder()) {
-            VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.a.get(index), true);
+        if (this.session.getValue().continuationPlayType != ContinuationPlayEnum.CurrentList.getOrder()) {
+            VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.items.get(index), true);
             return;
         }
-        ArrayList<VideoModel> rest = new ArrayList<>(this.a.subList(position, this.a.size()));
-        VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.a.get(index), rest, true);
+        ArrayList<VideoModel> rest = new ArrayList<>(this.items.subList(position, this.items.size()));
+        VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.items.get(index), rest, true);
     }
 
     /**

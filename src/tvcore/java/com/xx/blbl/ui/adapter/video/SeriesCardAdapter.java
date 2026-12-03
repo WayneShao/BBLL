@@ -1,4 +1,4 @@
-package e5;
+package com.xx.blbl.ui.adapter.video;
 
 import android.content.Context;
 import android.text.TextUtils;
@@ -49,12 +49,12 @@ import com.xx.blbl.ui.adapter.video.VideoThumbnail;
  * through the same current-position dispatch. All focus handlers reduce to
  * storing the focused view in {@code d}, which the base class exposes.</p>
  */
-public final class a extends com.xx.blbl.ui.BaseListAdapter implements ItemClick, ItemFocus {
+public final class SeriesCardAdapter extends com.xx.blbl.ui.BaseListAdapter implements ItemClick, ItemFocus {
 
     /* JADX INFO: renamed from: e, reason: collision with root package name */
     private final int mode;
 
-    public a(int mode) {
+    public SeriesCardAdapter(int mode) {
         this.mode = mode;
     }
 

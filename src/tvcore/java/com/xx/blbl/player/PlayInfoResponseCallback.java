@@ -21,7 +21,7 @@ import com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
-import e5.h;
+import com.xx.blbl.ui.adapter.video.RelatedVideoAdapter;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class PlayInfoResponseCallback implements NetResultCallback {
@@ -139,7 +139,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
         OwnerModel owner;
         List<UgcSectionModel> sections;
         List list;
-        h hVar;
+        RelatedVideoAdapter hVar;
         WatchingTotalNumberModel watchingTotalNumberModel;
         String total;
         switch (this.a) {
@@ -214,7 +214,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                             WeakReference weakReference2 = eVar5.fragmentRef;
                             VideoPlayerFragment uVar10 = (VideoPlayerFragment) weakReference2.get();
                             if (uVar10 != null && uVar10.isAdded() && (list = uVar10.controller.relatedVideos) != null && (hVar = uVar10.relatedAdapter) != null) {
-                                ArrayList arrayList = hVar.a;
+                                ArrayList arrayList = hVar.items;
                                 arrayList.clear();
                                 arrayList.addAll(list);
                                 hVar.notifyDataSetChanged();

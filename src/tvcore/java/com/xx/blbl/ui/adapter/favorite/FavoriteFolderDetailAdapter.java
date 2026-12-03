@@ -1,4 +1,4 @@
-package f5;
+package com.xx.blbl.ui.adapter.favorite;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -34,12 +34,12 @@ import org.koin.java.KoinJavaComponent;
  * item route runs. The shipped smali branches between the two routes, so the
  * list route must not also fire the single-item route.</p>
  */
-public final class a extends com.xx.blbl.ui.BaseListAdapter implements ItemClick {
+public final class FavoriteFolderDetailAdapter extends com.xx.blbl.ui.BaseListAdapter implements ItemClick {
 
     /** Session state, resolved lazily from Koin like the shipped lazy field. */
     private final Lazy<com.xx.blbl.session.SessionState> session;
 
-    public a() {
+    public FavoriteFolderDetailAdapter() {
         this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     }
 

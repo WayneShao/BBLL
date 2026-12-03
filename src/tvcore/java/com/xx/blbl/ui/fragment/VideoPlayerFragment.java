@@ -153,7 +153,7 @@ public final class VideoPlayerFragment extends Fragment {
     public ConstraintLayout relatedPanel;
 
     /* JADX INFO: renamed from: y0, reason: collision with root package name */
-    public e5.h relatedAdapter;
+    public com.xx.blbl.ui.adapter.video.RelatedVideoAdapter relatedAdapter;
 
     /* JADX INFO: renamed from: z0, reason: collision with root package name */
     public LinearLayoutCompat nextEpisodeBanner;
@@ -733,7 +733,7 @@ public final class VideoPlayerFragment extends Fragment {
             recyclerView.setLayoutManager(
                     new GridLayoutManager(view.getContext(), 1, 0, false));
         }
-        e5.h hVar = new e5.h();
+        com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar = new com.xx.blbl.ui.adapter.video.RelatedVideoAdapter();
         this.relatedAdapter = hVar;
         RecyclerView recyclerView2 = this.relatedRecyclerView;
         if (recyclerView2 != null) {
@@ -769,9 +769,9 @@ public final class VideoPlayerFragment extends Fragment {
         if (myPlayerView7 != null) {
             myPlayerView7.setOnPlayerSettingChange(new com.xx.blbl.ui.fragment.PlayerSettingHandler(this));
         }
-        e5.h hVar2 = this.relatedAdapter;
+        com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar2 = this.relatedAdapter;
         if (hVar2 != null) {
-            hVar2.b = new com.xx.blbl.ui.fragment.PlayerActionListener(this);
+            hVar2.itemClickListener = new com.xx.blbl.ui.fragment.PlayerActionListener(this);
         }
         eVar.startPlayback();
         LinearLayoutCompat linearLayoutCompat = this.debugOverlayContainer;
@@ -2160,9 +2160,9 @@ public final class VideoPlayerFragment extends Fragment {
             f7.removeListener(oVar);
         }
         this.mainHandler.removeCallbacks(this.progressUpdateTask);
-        e5.h hVar = this.relatedAdapter;
+        com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar = this.relatedAdapter;
         if (hVar != null) {
-            hVar.a.clear();
+            hVar.items.clear();
             hVar.notifyDataSetChanged();
         }
         LinearLayoutCompat linearLayoutCompat = this.nextEpisodeBanner;

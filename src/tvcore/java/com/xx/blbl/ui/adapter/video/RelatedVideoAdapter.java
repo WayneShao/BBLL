@@ -1,4 +1,4 @@
-package e5;
+package com.xx.blbl.ui.adapter.video;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -39,22 +39,22 @@ import org.koin.java.KoinJavaComponent;
  * resource fallback below that, so the rail also works at the project's
  * {@code minSdk 21}.</p>
  */
-public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class RelatedVideoAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final ArrayList<VideoModel> a = new ArrayList<>();
+    public final ArrayList<VideoModel> items = new ArrayList<>();
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.OnItemClickListener b;
+    public com.xx.blbl.ui.adapter.OnItemClickListener itemClickListener;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public boolean c = true;
+    public boolean useThemeTextColor = true;
 
     /** Shipped {@code C0217t(this, 27)}: forward the click to the current {@link #b}. */
-    public final ItemClick d = new ItemClick() {
+    public final ItemClick cardClickListener = new ItemClick() {
         @Override
         public void onClick(View view, int position) {
-            com.xx.blbl.ui.adapter.OnItemClickListener listener = h.this.b;
+            com.xx.blbl.ui.adapter.OnItemClickListener listener = RelatedVideoAdapter.this.itemClickListener;
             if (listener != null) {
                 listener.onClick(view, position);
             }
@@ -65,17 +65,17 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
-        return this.a.size();
+        return this.items.size();
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.cell_video, parent, false);
-        VideoCardHolder holder = new VideoCardHolder(view, this.d, false, null);
+        VideoCardHolder holder = new VideoCardHolder(view, this.cardClickListener, false, null);
         Context context = view.getContext();
         holder.clickView.getLayoutParams().width = session().videoWidth / 5;
-        if (this.c) {
+        if (this.useThemeTextColor) {
             holder.title.setTextColor(ContextCompat.getColor(context, R.color.textColor));
             holder.owner.setTextColor(ContextCompat.getColor(context, R.color.subTextColor));
             holder.avatar.setColorFilter(ContextCompat.getColor(context, R.color.subTextColor));
@@ -87,7 +87,7 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public final void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
         Presentation.bound(holder.itemView);
         if (holder instanceof VideoCardHolder) {
-            ((VideoCardHolder) holder).bindVideo(this.a.get(position));
+            ((VideoCardHolder) holder).bindVideo(this.items.get(position));
         }
     }
 

@@ -9,7 +9,7 @@ import com.xx.blbl.network.response.HistoryListResponse
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import com.xx.blbl.session.SessionState
-import e5.b as VideoAdapter
+import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -122,7 +122,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
         try {
             val parts = str.split("|")
             if (parts.size == 4) {
-                adapter().f(
+                adapter().updateHistoryProgress(
                     parts[1].toLong(),
                     parts[2].toLong(),
                     parts[3].toLong(),

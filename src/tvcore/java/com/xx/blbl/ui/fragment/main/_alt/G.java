@@ -59,9 +59,9 @@ public final class G implements NetResultCallback {
                         arrayList.add(hotWordModel);
                     }
                     J j7 = this.b;
-                    h5.a aVar = j7.K0;
+                    com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = j7.K0;
                     if (aVar != null) {
-                        aVar.a(arrayList);
+                        aVar.submitItems(arrayList);
                     }
                     if (arrayList.size() > 0 && (recyclerView = j7.I0) != null) {
                         recyclerView.setVisibility(0);

@@ -1,9 +1,8 @@
-package e5;
+package com.xx.blbl.ui.fragment.live;
 
 import com.xx.blbl.network.NetResultCallback;
 import com.xx.blbl.network.response.BaseResponse;
 import com.xx.blbl.network.response.LiveListWrapper;
-import n5.d;
 
 /**
  * Reload callback for the live tab's first page.
@@ -18,22 +17,22 @@ import n5.d;
  * {@code m5.j} screens, which are not part of this source tree; they are not
  * reproduced rather than being stubbed with guessed behaviour.</p>
  */
-public final class i implements NetResultCallback {
+public final class LiveListReloadCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final int a;
+    public final int requestType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final Object b;
+    public final Object target;
 
-    public i(d dVar, int i4) {
-        this.a = i4;
-        this.b = dVar;
+    public LiveListReloadCallback(LiveHomeFragment dVar, int i4) {
+        this.requestType = i4;
+        this.target = dVar;
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        d dVar = (d) this.b;
+        LiveHomeFragment dVar = (LiveHomeFragment) this.target;
         dVar.e0(false);
         dVar.d0(th != null ? th.getMessage() : null);
     }
@@ -41,15 +40,15 @@ public final class i implements NetResultCallback {
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onResponse(Object obj) {
         BaseResponse baseResponse = (BaseResponse) obj;
-        d dVar = (d) this.b;
+        LiveHomeFragment dVar = (LiveHomeFragment) this.target;
         dVar.e0(false);
         if (baseResponse == null) {
             return;
         }
         LiveListWrapper liveListWrapper = (LiveListWrapper) baseResponse.getData();
-        if (liveListWrapper != null && dVar.H0 != null) {
-            dVar.H0.a = liveListWrapper;
-            dVar.H0.notifyDataSetChanged();
+        if (liveListWrapper != null && dVar.laneAdapter != null) {
+            dVar.laneAdapter.liveList = liveListWrapper;
+            dVar.laneAdapter.notifyDataSetChanged();
         }
     }
 }

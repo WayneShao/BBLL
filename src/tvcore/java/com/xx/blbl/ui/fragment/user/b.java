@@ -22,7 +22,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
     public int Q0;
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public e5.a R0;
+    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter R0;
 
     public static final void q0(b bVar, int i4, GetFollowUserWrapper getFollowUserWrapper) {
         List<UserInfoModel> list;
@@ -31,7 +31,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
             return;
         }
         if (i4 == 1) {
-            e5.a aVar = bVar.R0;
+            com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = bVar.R0;
             if (aVar != null) {
                 aVar.replaceItems(list);
             }
@@ -42,7 +42,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
             bVar.p0(false);
             return;
         }
-        e5.a aVar2 = bVar.R0;
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar2 = bVar.R0;
         if (aVar2 != null) {
             aVar2.appendItems(list);
         }
@@ -62,7 +62,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
 
     @Override // com.xx.blbl.ui.fragment.b
     public final com.xx.blbl.ui.BaseListAdapter j0() {
-        e5.a aVar = new e5.a(6);
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(6);
         this.R0 = aVar;
         return aVar;
     }

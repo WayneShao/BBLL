@@ -1,4 +1,4 @@
-package n5;
+package com.xx.blbl.ui.fragment.live;
 
 import android.view.View;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -6,8 +6,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
 import com.xx.blbl.network.NetworkManager;
 import com.xx.blbl.ui.j;
-import e5.i;
-import g5.a;
+import com.xx.blbl.ui.adapter.live.LiveHomeLaneAdapter;
 import kotlin.Lazy;
 import kotlin.jvm.internal.Intrinsics;
 import org.greenrobot.eventbus.EventBus;
@@ -28,13 +27,13 @@ import org.koin.java.KoinJavaComponent;
  * {@code Fragment.isHidden()} to {@code r()}), so a page that is still hidden
  * does not fire a request.</p>
  */
-public final class d extends j {
+public final class LiveHomeFragment extends j {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public RecyclerView G0;
+    public RecyclerView recyclerView;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public a H0;
+    public LiveHomeLaneAdapter laneAdapter;
 
     private final Lazy<NetworkManager> network = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
@@ -58,18 +57,18 @@ public final class d extends j {
     @Override // com.xx.blbl.ui.j
     public final void i0(View view) {
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
-        this.G0 = recyclerView;
+        this.recyclerView = recyclerView;
         if (recyclerView != null) {
             recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext()));
         }
-        a aVar = new a();
-        this.H0 = aVar;
-        RecyclerView recyclerView2 = this.G0;
+        LiveHomeLaneAdapter aVar = new LiveHomeLaneAdapter();
+        this.laneAdapter = aVar;
+        RecyclerView recyclerView2 = this.recyclerView;
         if (recyclerView2 != null) {
             recyclerView2.setAdapter(aVar);
         }
         e0(true);
-        network.getValue().getLiveList(new i(this, 26));
+        network.getValue().getLiveList(new LiveListReloadCallback(this, 26));
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -78,7 +77,7 @@ public final class d extends j {
                 || Intrinsics.areEqual(str, "clickLiveTopTab0")
                 || Intrinsics.areEqual(str, "keyMenuPress")) && !isHidden()) {
             e0(true);
-            network.getValue().getLiveList(new i(this, 26));
+            network.getValue().getLiveList(new LiveListReloadCallback(this, 26));
         }
     }
 }

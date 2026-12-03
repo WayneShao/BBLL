@@ -1,4 +1,4 @@
-package e5;
+package com.xx.blbl.ui.adapter.dynamic;
 
 import android.os.Handler;
 import android.os.Looper;
@@ -53,29 +53,29 @@ import java.util.List;
  * ({@code com.xx.blbl.ui.fragment.main.FollowingPageCallback}). {@link #b(List)} is the page-level
  * replace path and always re-creates the header row.</p>
  */
-public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class FollowingUploaderAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /** Shipped {@code f10341a}: {@code 0} following rail, {@code 1} dialog list. */
-    public final int a;
+    public final int mode;
 
     /** Shipped {@code f10342b}: header plus profiles, or the dialog's videos. */
-    public final ArrayList b;
+    public final ArrayList items;
 
     /** Shipped {@code f10343c}: selected row, {@code 0} meaning the header. */
-    public int c;
+    public int selectedPosition;
 
     /** Shipped {@code d}: row click callback, swapped in by the owning page. */
-    public com.xx.blbl.ui.adapter.OnItemClickListener d;
+    public com.xx.blbl.ui.adapter.OnItemClickListener itemClickListener;
 
     /** Shipped {@code e}: holder trampoline, one shape per mode. */
-    public final ItemClick e;
+    public final ItemClick cardClickListener;
 
-    public d(int mode) {
-        this.a = mode;
+    public FollowingUploaderAdapter(int mode) {
+        this.mode = mode;
         if (mode == 1) {
-            this.b = new ArrayList();
-            this.e = (view, position) -> {
-                com.xx.blbl.ui.adapter.OnItemClickListener listener = d.this.d;
+            this.items = new ArrayList();
+            this.cardClickListener = (view, position) -> {
+                com.xx.blbl.ui.adapter.OnItemClickListener listener = FollowingUploaderAdapter.this.itemClickListener;
                 if (listener != null) {
                     listener.onClick(view, position);
                 }
@@ -85,8 +85,8 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             FollowingProfileModelWrapper header = new FollowingProfileModelWrapper();
             header.setDefaultItem(1);
             items.add(header);
-            this.b = items;
-            this.e = (view, position) -> select(view, position);
+            this.items = items;
+            this.cardClickListener = (view, position) -> select(view, position);
         }
     }
 
@@ -95,23 +95,23 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * then hand the click to the page callback.
      */
     private void select(View view, int position) {
-        int previous = this.c;
-        this.c = position;
+        int previous = this.selectedPosition;
+        this.selectedPosition = position;
         notifyItemChanged(previous);
-        notifyItemChanged(this.c);
-        com.xx.blbl.ui.adapter.OnItemClickListener listener = this.d;
+        notifyItemChanged(this.selectedPosition);
+        com.xx.blbl.ui.adapter.OnItemClickListener listener = this.itemClickListener;
         if (listener != null) {
             listener.onClick(view, position);
         }
     }
 
     /** Shipped {@code a()}: the selected uploader uid, or {@code ""}. */
-    public String a() {
-        ArrayList items = this.b;
-        if (items.isEmpty() || this.c >= items.size() || this.c <= 0) {
+    public String getSelectedUid() {
+        ArrayList items = this.items;
+        if (items.isEmpty() || this.selectedPosition >= items.size() || this.selectedPosition <= 0) {
             return "";
         }
-        Object item = items.get(this.c);
+        Object item = items.get(this.selectedPosition);
         if (!(item instanceof FollowingProfileModelWrapper)) {
             return "";
         }
@@ -128,45 +128,45 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     /** Shipped {@code b(List)}: replace every profile, keeping the header row. */
-    public void b(List list) {
+    public void submitUploaders(List list) {
         if (list == null) {
             throw new NullPointerException("list");
         }
-        int size = this.b.size();
-        this.b.clear();
+        int size = this.items.size();
+        this.items.clear();
         notifyItemRangeRemoved(0, size);
         FollowingProfileModelWrapper header = new FollowingProfileModelWrapper();
         header.setDefaultItem(1);
-        this.b.add(header);
-        this.b.addAll(list);
-        notifyItemRangeChanged(0, this.b.size());
+        this.items.add(header);
+        this.items.addAll(list);
+        notifyItemRangeChanged(0, this.items.size());
     }
 
     @Override
     public int getItemCount() {
-        return this.b.size();
+        return this.items.size();
     }
 
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-        if (this.a == 0) {
+        if (this.mode == 0) {
             View view = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.cell_following, parent, false);
-            return new FollowingHolder(view, this.e);
+            return new FollowingHolder(view, this.cardClickListener);
         }
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.cell_video, parent, false);
-        return new VideoCardHolder(view, this.e, true, null);
+        return new VideoCardHolder(view, this.cardClickListener, true, null);
     }
 
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
         Presentation.bound(holder.itemView);
-        if (this.a == 0) {
+        if (this.mode == 0) {
             FollowingHolder row = (FollowingHolder) holder;
             FollowingProfileModelWrapper wrapper =
-                    (FollowingProfileModelWrapper) this.b.get(position);
-            boolean selected = this.c == position;
+                    (FollowingProfileModelWrapper) this.items.get(position);
+            boolean selected = this.selectedPosition == position;
             if (wrapper.getDefaultItem() == 1) {
                 row.name.setText(row.name.getContext().getString(R.string.all_dynamic));
                 Glide.with(row.avatar.getContext().getApplicationContext())
@@ -187,7 +187,7 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             return;
         }
         if (holder instanceof VideoCardHolder) {
-            ((VideoCardHolder) holder).bindVideo((VideoModel) this.b.get(position));
+            ((VideoCardHolder) holder).bindVideo((VideoModel) this.items.get(position));
         }
     }
 
@@ -198,11 +198,11 @@ public final class d extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     @Override
     public void onViewAttachedToWindow(RecyclerView.ViewHolder holder) {
         super.onViewAttachedToWindow(holder);
-        if (this.a != 1) {
+        if (this.mode != 1) {
             return;
         }
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (holder.getBindingAdapterPosition() == d.this.c
+            if (holder.getBindingAdapterPosition() == FollowingUploaderAdapter.this.selectedPosition
                     && holder instanceof VideoCardHolder) {
                 ((VideoCardHolder) holder).clickView.requestFocus();
             }

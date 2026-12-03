@@ -28,7 +28,7 @@ import com.xx.blbl.network.response.UserDynamicResponse;
 import com.xx.blbl.platform.Presentation;
 import com.xx.blbl.ui.adapter.video.AvatarThumbnail;
 import com.xx.blbl.ui.view.InAppToast;
-import e5.d;
+import com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -103,7 +103,7 @@ public final class UploaderVideosDialog extends AppCompatDialog {
     private final ProgressBar progressBar;
     private final AppCompatImageView followIcon;
     private final AppCompatTextView followText;
-    private final d adapter;
+    private final FollowingUploaderAdapter adapter;
 
     /** Shipped {@code f12058K}. */
     private int page = 1;
@@ -139,8 +139,8 @@ public final class UploaderVideosDialog extends AppCompatDialog {
         ((LinearLayoutCompat) content.findViewById(R.id.button_follow))
                 .setOnClickListener(view -> toggleFollow());
 
-        this.adapter = new d(1);
-        this.adapter.d = (view, position) -> onCardClick(position);
+        this.adapter = new FollowingUploaderAdapter(1);
+        this.adapter.itemClickListener = (view, position) -> onCardClick(position);
         this.recyclerView.setAdapter(this.adapter);
 
         this.layoutManager = new GridLayoutManager(getContext(), SPAN_COUNT);
@@ -220,7 +220,7 @@ public final class UploaderVideosDialog extends AppCompatDialog {
      * clicked archive, report it, dismiss.
      */
     private void onCardClick(int position) {
-        ArrayList items = this.adapter.b;
+        ArrayList items = this.adapter.items;
         if (position < 0 || position >= items.size()) {
             return;
         }
@@ -276,7 +276,7 @@ public final class UploaderVideosDialog extends AppCompatDialog {
 
     /** Shipped {@code m5.g} page-1 branch: replace, then reveal the playing row. */
     private void applyFirstPage(List<VideoModel> archives) {
-        ArrayList items = this.adapter.b;
+        ArrayList items = this.adapter.items;
         int size = items.size();
         items.clear();
         this.adapter.notifyItemRangeRemoved(0, size);
@@ -302,13 +302,13 @@ public final class UploaderVideosDialog extends AppCompatDialog {
         final int target = found;
         this.recyclerView.post(() -> {
             layoutManager.scrollToPosition(target);
-            adapter.c = target;
+            adapter.selectedPosition = target;
         });
     }
 
     /** Shipped {@code m5.g} later-page branch: append. */
     private void appendPage(List<VideoModel> archives) {
-        ArrayList items = this.adapter.b;
+        ArrayList items = this.adapter.items;
         int start = items.size();
         items.addAll(archives);
         if (archives.size() == 1) {

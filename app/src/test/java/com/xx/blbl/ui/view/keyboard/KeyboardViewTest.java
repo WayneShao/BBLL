@@ -212,7 +212,7 @@ public class KeyboardViewTest {
     }
 
     /** Records what the keyboard asks the search page to do. */
-    private static final class RecordingListener implements s5.a {
+    private static final class RecordingListener implements com.xx.blbl.ui.view.keyboard.SearchKeyboardListener {
 
         private final List<String> typed = new ArrayList<>();
         private int deletes;
@@ -222,22 +222,22 @@ public class KeyboardViewTest {
         private int legacySubmits;
 
         @Override
-        public void k0() {
+        public void onClearInput() {
             legacyClears++;
         }
 
         @Override
-        public void l0() {
+        public void onBackspace() {
             deletes++;
         }
 
         @Override
-        public void m0(String str) {
+        public void onAppendText(String str) {
             typed.add(str);
         }
 
         @Override
-        public void o0() {
+        public void onSubmitSearch() {
             legacySubmits++;
         }
 

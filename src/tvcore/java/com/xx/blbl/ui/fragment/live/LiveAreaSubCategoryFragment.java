@@ -1,4 +1,4 @@
-package n5;
+package com.xx.blbl.ui.fragment.live;
 
 import android.os.Bundle;
 import android.view.View;
@@ -21,16 +21,16 @@ import java.util.List;
  * shipped payload runnable was {@code m5.a} case {@code 3}; it is inlined here
  * because it only forwards that one list.</p>
  */
-public final class c extends j {
+public final class LiveAreaSubCategoryFragment extends j {
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public RecyclerView G0;
+    public RecyclerView recyclerView;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public LiveAreaCategoryParent H0;
+    public LiveAreaCategoryParent categoryParent;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public LiveAreaCategoryGridAdapter I0;
+    public LiveAreaCategoryGridAdapter gridAdapter;
 
     @Override // com.xx.blbl.ui.j
     public final int U() {
@@ -40,18 +40,18 @@ public final class c extends j {
     @Override // com.xx.blbl.ui.j
     public final void i0(View view) {
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
-        this.G0 = recyclerView;
+        this.recyclerView = recyclerView;
         if (recyclerView != null) {
             recyclerView.setLayoutManager(
                     new WrapContentGirdLayoutManager(view.getContext(), 8));
         }
         LiveAreaCategoryGridAdapter adapter = new LiveAreaCategoryGridAdapter();
-        this.I0 = adapter;
-        RecyclerView grid = this.G0;
+        this.gridAdapter = adapter;
+        RecyclerView grid = this.recyclerView;
         if (grid != null) {
             grid.setAdapter(adapter);
         }
-        RecyclerView posted = this.G0;
+        RecyclerView posted = this.recyclerView;
         if (posted != null) {
             posted.post(this::bindCategories);
         }
@@ -59,12 +59,12 @@ public final class c extends j {
 
     /** Shipped {@code m5.a} case {@code 3}. */
     private void bindCategories() {
-        LiveAreaCategoryParent parent = this.H0;
+        LiveAreaCategoryParent parent = this.categoryParent;
         if (parent == null) {
             return;
         }
         List<com.xx.blbl.model.live.LiveAreaCategory> list = parent.getList();
-        LiveAreaCategoryGridAdapter adapter = this.I0;
+        LiveAreaCategoryGridAdapter adapter = this.gridAdapter;
         if (list == null || adapter == null) {
             return;
         }
@@ -80,7 +80,7 @@ public final class c extends j {
         }
         Serializable serializable = arguments.getSerializable("category");
         if (serializable instanceof LiveAreaCategoryParent) {
-            this.H0 = (LiveAreaCategoryParent) serializable;
+            this.categoryParent = (LiveAreaCategoryParent) serializable;
         }
     }
 }

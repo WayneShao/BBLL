@@ -55,7 +55,7 @@ public final class FollowingPageCallback implements NetResultCallback {
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onResponse(Object obj) {
-        e5.d dVar;
+        com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar;
         GetFollowUserWrapper getFollowUserWrapper;
         List<UserInfoModel> list;
         switch (this.a) {
@@ -89,7 +89,7 @@ public final class FollowingPageCallback implements NetResultCallback {
                     }
                 }
                 if (!arrayList.isEmpty() && (dVar = lVar2.I0) != null) {
-                    ArrayList arrayList2 = dVar.b;
+                    ArrayList arrayList2 = dVar.items;
                     int size = arrayList2.size();
                     arrayList2.addAll(arrayList);
                     if (arrayList.size() == 1) {

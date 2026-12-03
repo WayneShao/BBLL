@@ -36,7 +36,7 @@ public final class D implements NetResultCallback<HotWordWrapper>, OnItemClickLi
         if (j7.G0 != null) {
             j7.G0.setText(keyword);
         }
-        j7.o0();
+        j7.onSubmitSearch();
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
@@ -46,10 +46,10 @@ public final class D implements NetResultCallback<HotWordWrapper>, OnItemClickLi
     @Override // com.xx.blbl.network.NetResultCallback
     public void onResponse(HotWordWrapper hotWordWrapper) {
         List<HotWordModel> list;
-        h5.a aVar;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar;
         if (hotWordWrapper == null || (list = hotWordWrapper.getList()) == null || (aVar = this.a.L0) == null) {
             return;
         }
-        aVar.a(list);
+        aVar.submitItems(list);
     }
 }

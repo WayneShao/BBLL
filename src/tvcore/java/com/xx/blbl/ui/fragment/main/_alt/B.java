@@ -62,10 +62,10 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
     public AppCompatTextView S0;
-    public h5.a T0;
+    public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter T0;
 
     /* JADX INFO: renamed from: U0, reason: collision with root package name */
-    public h5.a U0;
+    public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter U0;
 
     /* JADX INFO: renamed from: V0, reason: collision with root package name */
     public SearchResultsPager V0;
@@ -117,8 +117,8 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
         this.S0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_order);
         this.M0 = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.title_recent);
         this.N0 = (FlexboxLayout) view.findViewById(com.xx.blbl.R.id.view_flex_layout);
-        this.T0 = new h5.a(0);
-        h5.a aVar = new h5.a(2);
+        this.T0 = new com.xx.blbl.ui.adapter.search.SearchKeywordAdapter(0);
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = new com.xx.blbl.ui.adapter.search.SearchKeywordAdapter(2);
         this.U0 = aVar;
         RecyclerView recyclerView = this.H0;
         if (recyclerView != null) {
@@ -186,13 +186,13 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
                 }
             });
         }
-        h5.a aVar2 = this.T0;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar2 = this.T0;
         if (aVar2 != null) {
-            aVar2.c = new x(this);
+            aVar2.itemClickListener = new x(this);
         }
-        h5.a aVar3 = this.U0;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar3 = this.U0;
         if (aVar3 != null) {
-            aVar3.c = new v(this, 2);
+            aVar3.itemClickListener = new v(this, 2);
         }
         this.W0.getValue().getSearchHotWord(new v(this, 0));
         RecentSearches.restoreRecentSearches(this);

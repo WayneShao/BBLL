@@ -33,7 +33,7 @@ public final class c extends com.xx.blbl.ui.j {
     public WrapContentGirdLayoutManager H0;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public e5.a I0;
+    public com.xx.blbl.ui.adapter.video.SeriesCardAdapter I0;
     public RecyclerView J0;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
@@ -105,7 +105,7 @@ public final class c extends com.xx.blbl.ui.j {
         if (z7) {
             return;
         }
-        e5.a aVar = this.I0;
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter aVar = this.I0;
         if (aVar != null) {
             aVar.restoreLastFocus();
         } else {
@@ -144,7 +144,7 @@ public final class c extends com.xx.blbl.ui.j {
         if (recyclerView != null) {
             recyclerView.setLayoutManager(layoutManager);
         }
-        e5.a adapter = new e5.a(5);
+        com.xx.blbl.ui.adapter.video.SeriesCardAdapter adapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(5);
         this.I0 = adapter;
         if (recyclerView != null) {
             recyclerView.setAdapter(adapter);

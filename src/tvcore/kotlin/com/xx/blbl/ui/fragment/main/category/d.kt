@@ -10,7 +10,7 @@ import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.ListDataModel
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import e5.b as VideoAdapter
+import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe

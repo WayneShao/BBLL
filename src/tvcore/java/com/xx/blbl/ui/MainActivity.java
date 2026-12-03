@@ -152,7 +152,7 @@ public final class MainActivity extends FragmentActivity {
                     if (appCompatEditText != null) {
                         appCompatEditText.setText("");
                     }
-                    j7.k0();
+                    j7.onClearInput();
                     return;
                 }
                 TabBarView tabBarView = this.leftTabView;

@@ -67,9 +67,9 @@ public final class x implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
         for (SearchSuggestModel searchSuggestModel : tag) {
             searchSuggestModel.setName(Html.fromHtml(searchSuggestModel.getName()).toString());
         }
-        h5.a aVar = b5.U0;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar = b5.U0;
         if (aVar != null) {
-            ArrayList arrayList = aVar.b;
+            ArrayList arrayList = aVar.items;
             int size = arrayList.size();
             arrayList.clear();
             aVar.notifyItemRangeRemoved(0, size);

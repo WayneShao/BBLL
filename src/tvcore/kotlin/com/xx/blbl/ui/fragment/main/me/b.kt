@@ -14,7 +14,7 @@ import com.xx.blbl.ui.MainActivity
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import com.xx.blbl.session.SessionState
-import f5.a as FolderDetailAdapter
+import com.xx.blbl.ui.adapter.favorite.FavoriteFolderDetailAdapter as FolderDetailAdapter
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode

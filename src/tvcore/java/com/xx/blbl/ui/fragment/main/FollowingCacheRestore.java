@@ -58,10 +58,10 @@ public final class FollowingCacheRestore extends SuspendLambda implements Functi
         Object obj2 = this.$it;
         if (obj2 instanceof List) {
             try {
-                e5.d dVar = lVar.I0;
+                com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.I0;
                 if (dVar != null) {
                     Intrinsics.checkNotNull(obj2, "null cannot be cast to non-null type kotlin.collections.List<com.xx.blbl.model.user.following.FollowingProfileModelWrapper>");
-                    dVar.b((List) obj2);
+                    dVar.submitUploaders((List) obj2);
                 }
             } catch (Exception e) {
                 e.printStackTrace();

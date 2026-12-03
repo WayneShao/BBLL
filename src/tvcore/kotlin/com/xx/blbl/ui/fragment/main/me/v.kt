@@ -10,7 +10,7 @@ import com.xx.blbl.network.response.MyFollowingResponseWrapper
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import com.xx.blbl.session.SessionState
-import e5.a as SeriesAdapter
+import com.xx.blbl.ui.adapter.video.SeriesCardAdapter as SeriesAdapter
 import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus

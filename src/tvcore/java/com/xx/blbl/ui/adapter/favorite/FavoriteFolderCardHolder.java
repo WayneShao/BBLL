@@ -1,4 +1,4 @@
-package f5;
+package com.xx.blbl.ui.adapter.favorite;
 
 import android.view.View;
 import androidx.appcompat.widget.AppCompatImageView;

@@ -26,7 +26,7 @@ public final class LiveAreaCategoryNavigator {
         if (category == null || !(context instanceof MainActivity)) {
             return;
         }
-        n5.b fragment = new n5.b();
+        com.xx.blbl.ui.fragment.live.LiveCategoryDetailFragment fragment = new com.xx.blbl.ui.fragment.live.LiveCategoryDetailFragment();
         fragment.setArguments(arguments(category));
         ((MainActivity) context).pushFragment(fragment, "liveCategoryDetail");
     }

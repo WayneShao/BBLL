@@ -1,4 +1,4 @@
-package e5
+package com.xx.blbl.ui.adapter.video
 
 import android.view.LayoutInflater
 import android.view.View
@@ -27,7 +27,7 @@ import java.util.regex.Pattern
  * The "more" button is driven by the last header's {@code index_type}, which
  * also becomes the series type of the "all series" page.</p>
  */
-class e : BaseListAdapter() {
+class CategoryLaneAdapter : BaseListAdapter() {
 
     override fun onCreateItemViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
@@ -57,8 +57,8 @@ class e : BaseListAdapter() {
             holder.title.text = lane.title
             val items = lane.items
             if (items != null) {
-                holder.grid.b.clear()
-                holder.grid.b.addAll(items)
+                holder.grid.items.clear()
+                holder.grid.items.addAll(items)
                 holder.grid.notifyDataSetChanged()
             }
             bindMore(holder, lane)
@@ -69,7 +69,7 @@ class e : BaseListAdapter() {
             val days = lane.timelineDay
             if (days != null) {
                 holder.days = days
-                days[0].episodes?.let { holder.grid.a(it) }
+                days[0].episodes?.let { holder.grid.replaceItems(it) }
             }
         }
     }

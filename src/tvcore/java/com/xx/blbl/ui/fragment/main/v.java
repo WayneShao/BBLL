@@ -61,12 +61,12 @@ public final class v implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
     @Override // com.xx.blbl.network.NetResultCallback
     public void onResponse(Object obj) {
         List<HotWordModel> list;
-        h5.a aVar;
+        com.xx.blbl.ui.adapter.search.SearchKeywordAdapter aVar;
         switch (this.a) {
             case 0:
                 HotWordWrapper hotWordWrapper = (HotWordWrapper) obj;
                 if (hotWordWrapper != null && (list = hotWordWrapper.getList()) != null && (aVar = this.b.T0) != null) {
-                    ArrayList arrayList = aVar.b;
+                    ArrayList arrayList = aVar.items;
                     int size = arrayList.size();
                     arrayList.clear();
                     aVar.notifyItemRangeRemoved(0, size);

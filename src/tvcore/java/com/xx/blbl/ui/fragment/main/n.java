@@ -18,7 +18,7 @@ public final class n extends com.xx.blbl.ui.fragment.l {
     public ViewPager H0;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public j5.a I0;
+    public com.xx.blbl.ui.adapter.MainTabPagerAdapter I0;
     public final int J0 = -1;
 
     @Override // com.xx.blbl.ui.j
@@ -31,8 +31,8 @@ public final class n extends com.xx.blbl.ui.fragment.l {
         this.G0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
         this.H0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
-        j5.a aVar = new j5.a(qI, 1);
-        aVar.k = new ArrayList();
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = new com.xx.blbl.ui.adapter.MainTabPagerAdapter(qI, 1);
+        aVar.pageModels = new ArrayList();
         this.I0 = aVar;
         ViewPager viewPager = this.H0;
         if (viewPager != null) {
@@ -56,12 +56,12 @@ public final class n extends com.xx.blbl.ui.fragment.l {
         arrayList.add(new CategoryModel(2, strN3));
         String strN4 = getString(com.xx.blbl.R.string.film_and_television);
         arrayList.add(new CategoryModel(3, strN4));
-        j5.a aVar2 = this.I0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar2 = this.I0;
         if (aVar2 != null) {
-            ArrayList arrayList2 = aVar2.k;
+            ArrayList arrayList2 = aVar2.pageModels;
             arrayList2.clear();
             arrayList2.addAll(arrayList);
-            aVar2.e();
+            aVar2.refreshPages();
         }
         try {
             if (AppController.accessor.get().getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1) == 0) {
@@ -86,10 +86,10 @@ public final class n extends com.xx.blbl.ui.fragment.l {
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
-        j5.a aVar = this.I0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = this.I0;
         if (aVar != null) {
-            aVar.k.clear();
-            aVar.e();
+            aVar.pageModels.clear();
+            aVar.refreshPages();
         }
         ViewPager viewPager = this.H0;
         if (viewPager != null) {

@@ -1,4 +1,4 @@
-package s5;
+package com.xx.blbl.ui.view.keyboard;
 
 /**
  * Contract between the search keyboard and the page that owns the search input.
@@ -6,19 +6,19 @@ package s5;
  * <p>Every operation the keyboard needs is expressed here, so {@code
  * KeyboardView} never reaches into the page's fields.</p>
  */
-public interface a {
+public interface SearchKeyboardListener {
 
     /** Clears the current input and its suggestions. */
-    void k0();
+    void onClearInput();
 
     /** Deletes the last character of the current input. */
-    void l0();
+    void onBackspace();
 
     /** Appends {@code str} to the current input. */
-    void m0(String str);
+    void onAppendText(String str);
 
     /** Submits the current input as a search. */
-    void o0();
+    void onSubmitSearch();
 
     /**
      * Clears the search input, its suggestions and any open chooser state.

@@ -1,4 +1,4 @@
-package h5;
+package com.xx.blbl.ui.adapter.search;
 
 import android.view.LayoutInflater;
 import android.view.View;
@@ -33,87 +33,87 @@ import kotlin.jvm.internal.Intrinsics;
  * new screen supplies its own {@code a5.c}. {@link #d} is the adapter's own
  * item listener and is what {@link h5.b} / {@link h5.c} call back into.</p>
  */
-public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class SearchKeywordAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final int a;
+    public final int mode;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final ArrayList b;
+    public final ArrayList items;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public com.xx.blbl.ui.adapter.OnItemClickListener c;
+    public com.xx.blbl.ui.adapter.OnItemClickListener itemClickListener;
 
-    public final com.xx.blbl.ui.adapter.OnItemClickListener d;
+    public final com.xx.blbl.ui.adapter.OnItemClickListener rowClickListener;
 
-    public a(int i4) {
-        this.a = i4;
-        this.b = new ArrayList();
-        this.d = this::onItemClick;
+    public SearchKeywordAdapter(int i4) {
+        this.mode = i4;
+        this.items = new ArrayList();
+        this.rowClickListener = this::onItemClick;
     }
 
     /** Replaces the whole list, mirroring the shipped remove/add notification pair. */
-    public void a(List list) {
+    public void submitItems(List list) {
         Intrinsics.checkNotNullParameter(list, "list");
-        int size = this.b.size();
-        this.b.clear();
+        int size = this.items.size();
+        this.items.clear();
         notifyItemRangeRemoved(0, size);
-        this.b.addAll(list);
-        notifyItemRangeChanged(0, this.b.size());
+        this.items.addAll(list);
+        notifyItemRangeChanged(0, this.items.size());
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
-        return this.b.size();
+        return this.items.size();
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final void onBindViewHolder(RecyclerView.ViewHolder viewHolder, int i4) {
         Presentation.bound(viewHolder.itemView);
-        switch (this.a) {
+        switch (this.mode) {
             case 0: {
-                b holder = (b) viewHolder;
-                HotWordModel model = (HotWordModel) this.b.get(i4);
-                holder.b.setTag(model.getKeyword());
-                holder.a.setText(String.format("%d\u3001%s",
+                HotWordViewHolder holder = (HotWordViewHolder) viewHolder;
+                HotWordModel model = (HotWordModel) this.items.get(i4);
+                holder.clickView.setTag(model.getKeyword());
+                holder.title.setText(String.format("%d\u3001%s",
                         Integer.valueOf(model.getPos()), model.getShow_name()));
                 return;
             }
             case 1: {
-                c holder = (c) viewHolder;
-                HotWordModel model = (HotWordModel) this.b.get(i4);
-                holder.c.setTag(model.getKeyword());
-                holder.b.setText(model.getShow_name());
+                RecentSearchViewHolder holder = (RecentSearchViewHolder) viewHolder;
+                HotWordModel model = (HotWordModel) this.items.get(i4);
+                holder.clickView.setTag(model.getKeyword());
+                holder.title.setText(model.getShow_name());
                 String hotId = model.getHot_id();
                 if (Intrinsics.areEqual(hotId, "-1")) {
-                    holder.a.setVisibility(View.VISIBLE);
-                    holder.a.setImageResource(R.drawable.ic_history);
+                    holder.icon.setVisibility(View.VISIBLE);
+                    holder.icon.setImageResource(R.drawable.ic_history);
                 } else if (!Intrinsics.areEqual(hotId, "0")) {
-                    holder.a.setVisibility(View.VISIBLE);
-                    holder.a.setImageResource(R.drawable.ic_hot);
+                    holder.icon.setVisibility(View.VISIBLE);
+                    holder.icon.setImageResource(R.drawable.ic_hot);
                 } else {
-                    holder.a.setVisibility(View.GONE);
-                    holder.a.setImageResource(R.drawable.ic_history);
+                    holder.icon.setVisibility(View.GONE);
+                    holder.icon.setImageResource(R.drawable.ic_history);
                 }
                 return;
             }
             default: {
-                b holder = (b) viewHolder;
-                SearchSuggestModel model = (SearchSuggestModel) this.b.get(i4);
-                holder.b.setTag(model.getValue());
-                holder.a.setText(model.getName());
+                HotWordViewHolder holder = (HotWordViewHolder) viewHolder;
+                SearchSuggestModel model = (SearchSuggestModel) this.items.get(i4);
+                holder.clickView.setTag(model.getValue());
+                holder.title.setText(model.getName());
             }
         }
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final RecyclerView.ViewHolder onCreateViewHolder(ViewGroup viewGroup, int i4) {
-        switch (this.a) {
+        switch (this.mode) {
             case 1:
-                return new c(inflate(viewGroup, R.layout.cell_search_recently), this.d);
+                return new RecentSearchViewHolder(inflate(viewGroup, R.layout.cell_search_recently), this.rowClickListener);
             case 0:
             default:
-                return new b(inflate(viewGroup, R.layout.cell_hot_word), this.d);
+                return new HotWordViewHolder(inflate(viewGroup, R.layout.cell_hot_word), this.rowClickListener);
         }
     }
 
@@ -130,7 +130,7 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * {@link a5.c}.
      */
     private void onItemClick(View view, int i4) {
-        com.xx.blbl.ui.adapter.OnItemClickListener target = this.c;
+        com.xx.blbl.ui.adapter.OnItemClickListener target = this.itemClickListener;
         if (target != null) {
             target.onClick(view, i4);
         }

@@ -1,11 +1,11 @@
-package w5;
+package com.xx.blbl.ui.adapter.live;
 
 import android.view.View;
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.R;
 import com.xx.blbl.ui.view.WrapContentGirdLayoutManager;
-import e5.a;
+import com.xx.blbl.ui.adapter.video.SeriesCardAdapter;
 import java.util.List;
 
 /**
@@ -23,33 +23,33 @@ import java.util.List;
  * passes the context explicitly, which is the same layout manager the other
  * grids in this tree use.</p>
  */
-public final class c extends RecyclerView.ViewHolder {
+public final class LiveLaneViewHolder extends RecyclerView.ViewHolder {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final AppCompatTextView a;
+    public final AppCompatTextView titleView;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final RecyclerView b;
+    public final RecyclerView recyclerView;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public final a c;
+    public final SeriesCardAdapter roomAdapter;
 
-    public c(View view) {
+    public LiveLaneViewHolder(View view) {
         super(view);
-        this.a = (AppCompatTextView) view.findViewById(R.id.top_title);
+        this.titleView = (AppCompatTextView) view.findViewById(R.id.top_title);
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
-        this.b = recyclerView;
-        a aVar = new a(2);
+        this.recyclerView = recyclerView;
+        SeriesCardAdapter aVar = new SeriesCardAdapter(2);
         aVar.hasMore = false;
-        this.c = aVar;
+        this.roomAdapter = aVar;
         recyclerView.setLayoutManager(new WrapContentGirdLayoutManager(view.getContext(), 4));
         recyclerView.setAdapter(aVar);
     }
 
     /** Shows the lane with {@code str} as title, or hides it when empty. */
-    public final void a(String str, List list) {
-        RecyclerView recyclerView = this.b;
-        AppCompatTextView appCompatTextView = this.a;
+    public final void bindLane(String str, List list) {
+        RecyclerView recyclerView = this.recyclerView;
+        AppCompatTextView appCompatTextView = this.titleView;
         if (list == null || list.isEmpty()) {
             appCompatTextView.setVisibility(8);
             recyclerView.setVisibility(8);
@@ -58,6 +58,6 @@ public final class c extends RecyclerView.ViewHolder {
         appCompatTextView.setVisibility(0);
         recyclerView.setVisibility(0);
         appCompatTextView.setText(str);
-        this.c.replaceItems(list);
+        this.roomAdapter.replaceItems(list);
     }
 }

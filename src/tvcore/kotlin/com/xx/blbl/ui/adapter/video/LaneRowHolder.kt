@@ -8,7 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.xx.blbl.R
 import com.xx.blbl.ui.MainActivity
 import com.xx.blbl.ui.fragment.detail.c
-import e5.f as LaneGridAdapter
+import com.xx.blbl.ui.adapter.video.LaneGridAdapter
 
 /**
  * Holder for one lane row: a title, a six-column poster grid and a "more"

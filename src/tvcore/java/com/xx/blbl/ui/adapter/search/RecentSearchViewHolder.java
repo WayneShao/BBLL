@@ -1,4 +1,4 @@
-package h5;
+package com.xx.blbl.ui.adapter.search;
 
 import android.view.View;
 import androidx.appcompat.widget.AppCompatImageView;
@@ -18,25 +18,25 @@ import kotlin.jvm.internal.Intrinsics;
  * Focus toggles the selected state of the title so the pill background reacts
  * to the remote's focus.</p>
  */
-public final class c extends RecyclerView.ViewHolder {
+public final class RecentSearchViewHolder extends RecyclerView.ViewHolder {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final AppCompatImageView a;
+    public final AppCompatImageView icon;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final AppCompatTextView b;
+    public final AppCompatTextView title;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public final LinearLayoutCompat c;
+    public final LinearLayoutCompat clickView;
 
-    public c(View view, com.xx.blbl.ui.adapter.OnItemClickListener onItemClick) {
+    public RecentSearchViewHolder(View view, com.xx.blbl.ui.adapter.OnItemClickListener onItemClick) {
         super(view);
         Intrinsics.checkNotNullParameter(onItemClick, "onItemClick");
-        this.a = (AppCompatImageView) view.findViewById(R.id.image_icon);
-        this.b = (AppCompatTextView) view.findViewById(R.id.text_title);
+        this.icon = (AppCompatImageView) view.findViewById(R.id.image_icon);
+        this.title = (AppCompatTextView) view.findViewById(R.id.text_title);
         LinearLayoutCompat clickView = (LinearLayoutCompat) view.findViewById(R.id.click_view);
-        this.c = clickView;
+        this.clickView = clickView;
         clickView.setOnClickListener(v -> onItemClick.onClick(v, getBindingAdapterPosition()));
-        clickView.setOnFocusChangeListener((v, hasFocus) -> this.b.setSelected(hasFocus));
+        clickView.setOnFocusChangeListener((v, hasFocus) -> this.title.setSelected(hasFocus));
     }
 }

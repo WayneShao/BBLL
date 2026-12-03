@@ -33,7 +33,7 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
     public ViewPager J0;
 
     /* JADX INFO: renamed from: K0, reason: collision with root package name */
-    public j5.a K0;
+    public com.xx.blbl.ui.adapter.MainTabPagerAdapter K0;
 
     @Override // androidx.fragment.app.Fragment
     public final void onStart() {
@@ -62,8 +62,8 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
         this.I0 = (TabLayout) view.findViewById(com.xx.blbl.R.id.tabLayout);
         this.J0 = (ViewPager) view.findViewById(com.xx.blbl.R.id.viewPager);
         FragmentManager qI = getChildFragmentManager();
-        j5.a aVar = new j5.a(qI, 3);
-        aVar.k = new ArrayList();
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = new com.xx.blbl.ui.adapter.MainTabPagerAdapter(qI, 3);
+        aVar.pageModels = new ArrayList();
         this.K0 = aVar;
         ViewPager viewPager = this.J0;
         if (viewPager != null) {
@@ -90,12 +90,12 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
         arrayList.add(new CategoryModel(3, strN4));
         String strN5 = getString(com.xx.blbl.R.string.later_watch);
         arrayList.add(new CategoryModel(4, strN5));
-        j5.a aVar2 = this.K0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar2 = this.K0;
         if (aVar2 != null) {
-            ArrayList arrayList2 = aVar2.k;
+            ArrayList arrayList2 = aVar2.pageModels;
             arrayList2.clear();
             arrayList2.addAll(arrayList);
-            aVar2.e();
+            aVar2.refreshPages();
         }
         try {
             int i7 = AppController.accessor.get().getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1) - 4;
@@ -155,10 +155,10 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
-        j5.a aVar = this.K0;
+        com.xx.blbl.ui.adapter.MainTabPagerAdapter aVar = this.K0;
         if (aVar != null) {
-            aVar.k.clear();
-            aVar.e();
+            aVar.pageModels.clear();
+            aVar.refreshPages();
         }
         ViewPager viewPager = this.J0;
         if (viewPager != null) {

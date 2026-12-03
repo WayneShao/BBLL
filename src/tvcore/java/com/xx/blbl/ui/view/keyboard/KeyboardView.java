@@ -78,7 +78,7 @@ public final class KeyboardView extends LinearLayout
     private AppCompatTextView backButton;
     private AppCompatTextView qweButton;
     private AppCompatTextView t9Button;
-    private s5.a keySelectListener;
+    private com.xx.blbl.ui.view.keyboard.SearchKeyboardListener keySelectListener;
 
     public KeyboardView(Context context, AttributeSet attributeSet) {
         super(context, attributeSet);
@@ -172,7 +172,7 @@ public final class KeyboardView extends LinearLayout
                 && event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() == KeyEvent.KEYCODE_DEL
                 && keySelectListener != null) {
-            keySelectListener.l0();
+            keySelectListener.onBackspace();
         }
 
         if (event.getAction() == KeyEvent.ACTION_DOWN
@@ -197,7 +197,7 @@ public final class KeyboardView extends LinearLayout
 
         if (id == R.id.button_back) {
             if (keySelectListener != null) {
-                keySelectListener.l0();
+                keySelectListener.onBackspace();
             }
         } else if (id == R.id.button_clear) {
             if (keySelectListener != null) {
@@ -205,7 +205,7 @@ public final class KeyboardView extends LinearLayout
             }
         } else if (id == R.id.button_key_qwe) {
             if (keySelectListener != null) {
-                keySelectListener.m0(((TextView) view).getText().toString().trim());
+                keySelectListener.onAppendText(((TextView) view).getText().toString().trim());
             }
             view.requestFocus();
         } else if (id == R.id.button_qwe) {
@@ -323,7 +323,7 @@ public final class KeyboardView extends LinearLayout
         this.dispatchKeyDel = dispatchKeyDel;
     }
 
-    public final void setKeySelectListener(s5.a listener) {
+    public final void setKeySelectListener(com.xx.blbl.ui.view.keyboard.SearchKeyboardListener listener) {
         this.keySelectListener = listener;
     }
 
@@ -512,7 +512,7 @@ public final class KeyboardView extends LinearLayout
 
         private void typeLetter(TextView view) {
             if (keySelectListener != null) {
-                keySelectListener.m0(view.getText().toString().trim());
+                keySelectListener.onAppendText(view.getText().toString().trim());
             }
         }
 

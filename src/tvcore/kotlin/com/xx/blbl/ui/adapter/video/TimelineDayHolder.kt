@@ -7,7 +7,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.xx.blbl.R
 import com.xx.blbl.model.series.timeline.TimeLineADayModel
-import e5.f as TimelineGridAdapter
+import com.xx.blbl.ui.adapter.video.LaneGridAdapter as TimelineGridAdapter
 
 /**
  * Holder for the weekly anime timeline: eight day radios over a six-column
@@ -92,6 +92,6 @@ class TimelineDayHolder(view: View) : RecyclerView.ViewHolder(view) {
         }
         imageEmpty.visibility = View.GONE
         recyclerView.visibility = View.VISIBLE
-        grid.a(episodes)
+        grid.replaceItems(episodes)
     }
 }

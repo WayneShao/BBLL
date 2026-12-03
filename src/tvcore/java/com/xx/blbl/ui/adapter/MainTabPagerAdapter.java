@@ -1,4 +1,4 @@
-package j5;
+package com.xx.blbl.ui.adapter;
 
 import android.os.Bundle;
 import androidx.fragment.app.Fragment;
@@ -60,33 +60,33 @@ import java.util.ArrayList;
  * {@code v3 = 1} and {@code v5 = 2} before the two {@code putInt} calls, so
  * the live and me pages are not passed 2 and 3.</p>
  */
-public final class a extends FragmentStatePagerAdapter {
+public final class MainTabPagerAdapter extends FragmentStatePagerAdapter {
 
     /** Root-tab mode: 0 category, 1 home, 2 live, 3 me. */
-    public final int j;
+    public final int tabMode;
 
     /** Page models, also used for the tab titles; owned by the root tab. */
-    public ArrayList k;
+    public ArrayList pageModels;
 
-    public a(FragmentManager fragmentManager, int i4) {
+    public MainTabPagerAdapter(FragmentManager fragmentManager, int i4) {
         super(fragmentManager, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT);
-        this.j = i4;
-        this.k = new ArrayList();
+        this.tabMode = i4;
+        this.pageModels = new ArrayList();
     }
 
     /** Shipped name for {@link #notifyDataSetChanged()}. */
-    public final void e() {
+    public final void refreshPages() {
         notifyDataSetChanged();
     }
 
     @Override
     public final int getCount() {
-        return this.k.size();
+        return this.pageModels.size();
     }
 
     @Override
     public final Fragment getItem(int i4) {
-        switch (this.j) {
+        switch (this.tabMode) {
             case 0:
                 return categoryPage(i4);
             case 1:
@@ -100,21 +100,21 @@ public final class a extends FragmentStatePagerAdapter {
 
     @Override
     public final CharSequence getPageTitle(int i4) {
-        ArrayList arrayList = this.k;
+        ArrayList arrayList = this.pageModels;
         if (i4 >= arrayList.size()) {
             return "";
         }
-        if (this.j == 2) {
+        if (this.tabMode == 2) {
             return ((LiveAreaCategoryParent) arrayList.get(i4)).getName();
         }
         return ((CategoryModel) arrayList.get(i4)).getName();
     }
 
     private Fragment categoryPage(int i4) {
-        if (i4 < 0 || i4 >= this.k.size()) {
+        if (i4 < 0 || i4 >= this.pageModels.size()) {
             return new Fragment();
         }
-        CategoryModel categoryModel = (CategoryModel) this.k.get(i4);
+        CategoryModel categoryModel = (CategoryModel) this.pageModels.get(i4);
         com.xx.blbl.ui.fragment.main.category.d dVar =
                 new com.xx.blbl.ui.fragment.main.category.d();
         Bundle bundle = new Bundle();
@@ -149,14 +149,14 @@ public final class a extends FragmentStatePagerAdapter {
 
     private Fragment livePage(int i4) {
         if (i4 == 0) {
-            return new n5.d();
+            return new com.xx.blbl.ui.fragment.live.LiveHomeFragment();
         }
-        if (i4 < 0 || i4 >= this.k.size()) {
+        if (i4 < 0 || i4 >= this.pageModels.size()) {
             return new Fragment();
         }
         LiveAreaCategoryParent liveAreaCategoryParent =
-                (LiveAreaCategoryParent) this.k.get(i4);
-        n5.c cVar = new n5.c();
+                (LiveAreaCategoryParent) this.pageModels.get(i4);
+        com.xx.blbl.ui.fragment.live.LiveAreaSubCategoryFragment cVar = new com.xx.blbl.ui.fragment.live.LiveAreaSubCategoryFragment();
         Bundle bundle = new Bundle();
         bundle.putSerializable("category", liveAreaCategoryParent);
         cVar.setArguments(bundle);

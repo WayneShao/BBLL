@@ -1,4 +1,4 @@
-package n5;
+package com.xx.blbl.ui.fragment.live;
 
 import android.os.Bundle;
 import android.view.View;
@@ -9,7 +9,7 @@ import com.xx.blbl.network.NetworkManager;
 import com.xx.blbl.network.response.BaseResponse;
 import com.xx.blbl.network.response.LiveCategoryDetailListWrapper;
 import com.xx.blbl.ui.MainActivity;
-import e5.a;
+import com.xx.blbl.ui.adapter.video.SeriesCardAdapter;
 import java.util.List;
 import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
@@ -30,23 +30,23 @@ import org.koin.java.KoinJavaComponent;
  * list, and a failed first page shows the network error panel. Signed-out users
  * are sent to the sign-in screen instead of firing the request.</p>
  */
-public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
+public final class LiveCategoryDetailFragment extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
 
     /** Live-room adapter (shipped {@code p031e5.a} case {@code 2}). */
-    public a O0;
+    public SeriesCardAdapter roomAdapter;
 
     /** Koin-resolved network manager; resolved on first request, not on create. */
     private final Lazy<NetworkManager> network =
             KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: R0, reason: collision with root package name */
-    public long R0;
+    public long areaId;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
-    public long S0;
+    public long areaParentId;
 
     /* JADX INFO: renamed from: T0, reason: collision with root package name */
-    public String T0 = "";
+    public String areaTitle = "";
 
     @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
     public final void Y() {
@@ -68,14 +68,14 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
     @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
     public final void i0(View view) {
         super.i0(view);
-        a0(this.T0);
+        a0(this.areaTitle);
         p0(false);
     }
 
     @Override // com.xx.blbl.ui.fragment.b
     public final com.xx.blbl.ui.BaseListAdapter j0() {
-        a adapter = new a(2);
-        this.O0 = adapter;
+        SeriesCardAdapter adapter = new SeriesCardAdapter(2);
+        this.roomAdapter = adapter;
         return adapter;
     }
 
@@ -83,7 +83,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
     public final void n0(int page) {
         this.N0 = true;
         this.network.getValue().getLiveCategoryDetailList(
-                this.R0, this.S0, page, new Callback(this, page));
+                this.areaId, this.areaParentId, page, new Callback(this, page));
     }
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
@@ -93,9 +93,9 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
         if (arguments == null) {
             return;
         }
-        this.R0 = arguments.getLong("areaId");
-        this.S0 = arguments.getLong("areaParentId");
-        this.T0 = String.valueOf(arguments.getString("title"));
+        this.areaId = arguments.getLong("areaId");
+        this.areaParentId = arguments.getLong("areaParentId");
+        this.areaTitle = String.valueOf(arguments.getString("title"));
     }
 
     /**
@@ -108,17 +108,17 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
     private static final class Callback
             implements NetResultCallback<BaseResponse<LiveCategoryDetailListWrapper>> {
 
-        private final b page;
+        private final LiveCategoryDetailFragment page;
         private final int index;
 
-        Callback(b page, int index) {
+        Callback(LiveCategoryDetailFragment page, int index) {
             this.page = page;
             this.index = index;
         }
 
         @Override // com.xx.blbl.network.NetResultCallback
         public void onFailure(Throwable th) {
-            b target = this.page;
+            LiveCategoryDetailFragment target = this.page;
             target.N0 = false;
             target.e0(false);
             if (this.index == 1) {
@@ -128,7 +128,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
 
         @Override // com.xx.blbl.network.NetResultCallback
         public void onResponse(BaseResponse<LiveCategoryDetailListWrapper> response) {
-            b target = this.page;
+            LiveCategoryDetailFragment target = this.page;
             target.N0 = false;
             target.e0(false);
 
@@ -142,7 +142,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
             target.W();
             if (this.index != 1) {
                 target.p0(true);
-                a adapter = target.O0;
+                SeriesCardAdapter adapter = target.roomAdapter;
                 if (adapter != null) {
                     adapter.appendItems(list);
                 }
@@ -150,7 +150,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
             }
 
             target.p0(list.size() >= 20);
-            a adapter = target.O0;
+            SeriesCardAdapter adapter = target.roomAdapter;
             if (adapter != null) {
                 adapter.replaceItems(list);
             }

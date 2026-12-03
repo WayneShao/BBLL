@@ -1,4 +1,4 @@
-package e5
+package com.xx.blbl.ui.adapter.video
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -33,23 +33,23 @@ import com.xx.blbl.ui.fragment.main.me.b as FavoriteDetailFragment
  * directly (the collection page and the lane fragment both do). The list is
  * replaced with the shipped clear/range-remove/refill/range-change sequence.</p>
  */
-class f(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>(), ItemClick {
+class LaneGridAdapter(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>(), ItemClick {
 
     /** Backing list; the owning screens fill it directly. */
     @JvmField
-    val b: ArrayList<Any> = ArrayList()
+    val items: ArrayList<Any> = ArrayList()
 
     /** Shipped {@code p031e5.f.a(List)}: replace the whole list. */
-    fun a(list: List<*>) {
-        val size = b.size
-        b.clear()
+    fun replaceItems(list: List<*>) {
+        val size = items.size
+        items.clear()
         notifyItemRangeRemoved(0, size)
         @Suppress("UNCHECKED_CAST")
-        b.addAll(list as List<Any>)
+        items.addAll(list as List<Any>)
         notifyItemRangeChanged(0, list.size)
     }
 
-    override fun getItemCount(): Int = b.size
+    override fun getItemCount(): Int = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
@@ -68,7 +68,7 @@ class f(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>()
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         Presentation.bound(holder.itemView)
-        val item = b[position]
+        val item = items[position]
         when (mode) {
             1 -> (holder as FolderCardHolder).bind(item as FavoriteFolderModel)
             4 -> (holder as MovieCardHolder).bindTimeline(item as SeriesTimeLineModel)
@@ -77,10 +77,10 @@ class f(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>()
     }
 
     override fun onClick(view: View, position: Int) {
-        if (position < 0 || position >= b.size) {
+        if (position < 0 || position >= items.size) {
             return
         }
-        val item = b[position]
+        val item = items[position]
         when (mode) {
             1 -> openFolder(view, item as FavoriteFolderModel)
             4 -> {

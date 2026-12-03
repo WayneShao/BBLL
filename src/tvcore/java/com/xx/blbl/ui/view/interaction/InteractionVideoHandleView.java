@@ -8,7 +8,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import androidx.appcompat.widget.AppCompatButton;
 import androidx.appcompat.widget.AppCompatTextView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.xx.blbl.model.interaction.InteractionEdgeDimensionModel;
 import com.xx.blbl.model.interaction.InteractionEdgeModel;
 import com.xx.blbl.model.interaction.InteractionEdgeQuestionChoiceModel;
@@ -41,7 +41,7 @@ import org.koin.java.KoinJavaComponent;
 public final class InteractionVideoHandleView extends FrameLayout implements View.OnClickListener {
 
     /** Device/video size holder also used by the settings and player views. */
-    private final d device;
+    private final SessionState device;
 
     /** Debug readout of the visible interaction variables. */
     private final AppCompatTextView textView;
@@ -62,7 +62,7 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
     public InteractionVideoHandleView(Context context, AttributeSet attributeSet) {
         super(context, attributeSet);
         Intrinsics.checkNotNullParameter(context, "context");
-        this.device = KoinJavaComponent.get(d.class);
+        this.device = KoinJavaComponent.get(SessionState.class);
         this.textView = new AppCompatTextView(getContext(), null);
         FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(-2, -2);
         layoutParams.setMargins(20, 20, 20, 20);
@@ -111,7 +111,7 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
             InteractionEdgeDimensionModel dimension = dimension();
             if (dimension != null) {
                 position = InteractionEvaluator.position(choice.getX(), choice.getY(),
-                        dimension.getWidth(), dimension.getHeight(), this.device.j, this.device.k);
+                        dimension.getWidth(), dimension.getHeight(), this.device.videoWidth, this.device.videoHeight);
             }
             layoutParams.setMargins(position[0], position[1], 0, 0);
             button.setLayoutParams(layoutParams);

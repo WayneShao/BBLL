@@ -50,13 +50,13 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
 
     @Override // com.xx.blbl.ui.fragment.b, com.xx.blbl.ui.j
     public final void Y() {
-        if (V().a) {
+        if (V().isSignedIn) {
             m0();
             return;
         }
         MainActivity host = this.r0;
         if (host != null) {
-            host.v();
+            host.openSignIn();
         }
     }
 
@@ -73,7 +73,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final com.xx.blbl.ui.b j0() {
+    public final com.xx.blbl.ui.BaseListAdapter j0() {
         a adapter = new a(2);
         this.O0 = adapter;
         return adapter;
@@ -144,7 +144,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
                 target.p0(true);
                 a adapter = target.O0;
                 if (adapter != null) {
-                    adapter.a(list);
+                    adapter.appendItems(list);
                 }
                 return;
             }
@@ -152,7 +152,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<LiveRoomItem> {
             target.p0(list.size() >= 20);
             a adapter = target.O0;
             if (adapter != null) {
-                adapter.e(list);
+                adapter.replaceItems(list);
             }
             RecyclerView recyclerView = target.G0;
             if (recyclerView != null) {

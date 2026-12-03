@@ -169,7 +169,7 @@ public final class NetworkManager {
                     names.add(iterator.next());
                 }
                 // Shipped code built the editor and never applied or committed it.
-                AppController.a.a().getSharedPreferences("BLBL", 0).edit().putStringSet("cookies", names);
+                AppController.accessor.get().getSharedPreferences("BLBL", 0).edit().putStringSet("cookies", names);
             }
             ResponseBody body = response.body();
             if (response.code() != 200 || body == null) {
@@ -245,17 +245,17 @@ public final class NetworkManager {
         this.biliTicket = "";
         this.wbiGenerator = new WbiGenerator();
         this.currentUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36";
-        com.xx.blbl.a aVar = AppController.a;
-        String value = aVar.a().getSharedPreferences("BLBL", 0).getString("currentUA", "");
+        com.xx.blbl.ApplicationAccessor aVar = AppController.accessor;
+        String value = aVar.get().getSharedPreferences("BLBL", 0).getString("currentUA", "");
         value = value == null ? "" : value;
         if (TextUtils.isEmpty(value)) {
             value = UserAgents.random();
-            AppController appControllerA = aVar.a();
+            AppController appControllerA = aVar.get();
             appControllerA.getSharedPreferences("BLBL", 0).edit().putString("currentUA", value).apply();
         }
         this.currentUA = value;
         this.serviceTime = new SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(new Date());
-        SharedPrefsCookiePersistor persistor = new SharedPrefsCookiePersistor(aVar.a());
+        SharedPrefsCookiePersistor persistor = new SharedPrefsCookiePersistor(aVar.get());
         this.cookiePersistor = persistor;
         PersistentCookieJar persistentCookieJar = new PersistentCookieJar();
         persistentCookieJar.cookieCache = setCookieCache;
@@ -1565,7 +1565,7 @@ public final class NetworkManager {
 
     public final void refreshUA() {
         this.currentUA = UserAgents.random();
-        AppController appControllerA = AppController.a.a();
+        AppController appControllerA = AppController.accessor.get();
         String value = this.currentUA;
         appControllerA.getSharedPreferences("BLBL", 0).edit().putString("currentUA", value).apply();
     }

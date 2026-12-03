@@ -24,21 +24,21 @@ import kotlin.Lazy;
 import org.koin.java.KoinJavaComponent;
 
 /* JADX INFO: loaded from: classes.dex */
-public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
+public final class b extends com.xx.blbl.ui.BaseListAdapter implements ItemClick, ItemFocus {
 
     /* JADX INFO: renamed from: e, reason: collision with root package name */
     public final int e;
 
     /* JADX INFO: renamed from: f, reason: collision with root package name */
-    private final Lazy<c5.d> session;
+    private final Lazy<com.xx.blbl.session.SessionState> session;
 
     public b(int i4) {
         this.e = i4;
-        this.session = KoinJavaComponent.inject(c5.d.class, null, null);
+        this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     }
 
     @Override // com.xx.blbl.ui.b
-    public final RecyclerView.ViewHolder d(ViewGroup viewGroup, int i4) {
+    public final RecyclerView.ViewHolder onCreateItemViewHolder(ViewGroup viewGroup, int i4) {
         View view = LayoutInflater.from(viewGroup.getContext())
                 .inflate(R.layout.cell_video, viewGroup, false);
         if (this.e == 1) {
@@ -48,18 +48,18 @@ public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
     }
 
     @Override // com.xx.blbl.ui.b
-    public void e(List data) {
+    public void replaceItems(List data) {
         if (this.e == 2) {
             for (Object item : data) {
                 SearchItemModel searchItemModel = (SearchItemModel) item;
                 VideoModels.applyLiveRedirect(searchItemModel);
             }
         }
-        super.e(data);
+        super.replaceItems(data);
     }
 
     public void f(long j7, long j8, long j9) {
-        ArrayList<HistoryVideoModel> arrayList = this.b;
+        ArrayList<HistoryVideoModel> arrayList = this.items;
         int i4 = 0;
         for (HistoryVideoModel historyVideoModel : arrayList) {
             int i7 = i4 + 1;
@@ -86,17 +86,17 @@ public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
         Object item;
         switch (this.e) {
             case 0:
-                if ((holder instanceof VideoCardHolder) && (item = c(i4)) != null) {
+                if ((holder instanceof VideoCardHolder) && (item = getItem(i4)) != null) {
                     ((VideoCardHolder) holder).bindVideo((VideoModel) item);
                 }
                 break;
             case 1:
-                if ((holder instanceof HistoryCardHolder) && (item = c(i4)) != null) {
+                if ((holder instanceof HistoryCardHolder) && (item = getItem(i4)) != null) {
                     ((HistoryCardHolder) holder).bind((HistoryVideoModel) item);
                 }
                 break;
             default:
-                if ((holder instanceof VideoCardHolder) && (item = c(i4)) != null) {
+                if ((holder instanceof VideoCardHolder) && (item = getItem(i4)) != null) {
                     ((VideoCardHolder) holder).bindSearch((SearchItemModel) item);
                 }
                 break;
@@ -108,15 +108,15 @@ public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
         Context context = view.getContext();
         switch (this.e) {
             case 1: {
-                HistoryVideoModel historyVideoModel = (HistoryVideoModel) c(position);
+                HistoryVideoModel historyVideoModel = (HistoryVideoModel) getItem(position);
                 if (historyVideoModel == null) {
                     return;
                 }
-                if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+                if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
                     int i10 = position + 1;
-                    if (i10 < this.b.size()) {
+                    if (i10 < this.items.size()) {
                         List<HistoryVideoModel> list =
-                                (List<HistoryVideoModel>) this.b.subList(i10, this.b.size());
+                                (List<HistoryVideoModel>) this.items.subList(i10, this.items.size());
                         VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel,
                                 new ArrayList<>(list));
                         // Shipped pswitch_15: the list route jumps to the method tail,
@@ -128,15 +128,15 @@ public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
                 return;
             }
             case 2: {
-                SearchItemModel searchItemModel = (SearchItemModel) c(position);
+                SearchItemModel searchItemModel = (SearchItemModel) getItem(position);
                 if (searchItemModel == null) {
                     return;
                 }
-                if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+                if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
                     int i9 = position + 1;
-                    if (i9 < this.b.size()) {
+                    if (i9 < this.items.size()) {
                         List<SearchItemModel> list =
-                                (List<SearchItemModel>) this.b.subList(i9, this.b.size());
+                                (List<SearchItemModel>) this.items.subList(i9, this.items.size());
                         ArrayList<VideoModel> arrayList = new ArrayList<>();
                         for (SearchItemModel item : list) {
                             arrayList.add(VideoModels.fromSearch(item));
@@ -153,15 +153,15 @@ public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
                 return;
             }
             default: {
-                VideoModel videoModel = (VideoModel) c(position);
+                VideoModel videoModel = (VideoModel) getItem(position);
                 if (videoModel == null) {
                     return;
                 }
-                if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+                if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
                     int i7 = position + 1;
-                    if (i7 < this.b.size()) {
+                    if (i7 < this.items.size()) {
                         List<VideoModel> list =
-                                (List<VideoModel>) this.b.subList(i7, this.b.size());
+                                (List<VideoModel>) this.items.subList(i7, this.items.size());
                         VideoAdapterNavigator.openVideoDetailOrPlayer(context, videoModel,
                                 new ArrayList<>(list), true);
                         // Shipped pswitch_98: the list route jumps to the method tail,
@@ -177,10 +177,10 @@ public final class b extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
 
     @Override // com.xx.blbl.ui.adapter.video.ItemFocus
     public void onFocus(View view, int position) {
-        this.d = view;
+        this.lastFocusedView = view;
     }
 
-    private c5.d session() {
+    private com.xx.blbl.session.SessionState session() {
         return this.session.getValue();
     }
 }

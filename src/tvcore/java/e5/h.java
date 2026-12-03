@@ -61,7 +61,7 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     };
 
-    private final Lazy<c5.d> session = KoinJavaComponent.inject(c5.d.class, null, null);
+    private final Lazy<com.xx.blbl.session.SessionState> session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
@@ -74,7 +74,7 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 .inflate(R.layout.cell_video, parent, false);
         VideoCardHolder holder = new VideoCardHolder(view, this.d, false, null);
         Context context = view.getContext();
-        holder.clickView.getLayoutParams().width = session().j / 5;
+        holder.clickView.getLayoutParams().width = session().videoWidth / 5;
         if (this.c) {
             holder.title.setTextColor(ContextCompat.getColor(context, R.color.textColor));
             holder.owner.setTextColor(ContextCompat.getColor(context, R.color.subTextColor));
@@ -91,7 +91,7 @@ public final class h extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
-    private c5.d session() {
+    private com.xx.blbl.session.SessionState session() {
         return this.session.getValue();
     }
 }

@@ -55,7 +55,7 @@ class FolderCardHolder(view: View, onItemClick: ItemClick) : RecyclerView.ViewHo
             object : NetResultCallback<BaseResponse<FolderDetailModel>> {
                 override fun onResponse(response: BaseResponse<FolderDetailModel>?) {
                     val detail = response?.data ?: return
-                    AppController.a.a()
+                    AppController.accessor.get()
                         .getSharedPreferences("BLBL", 0)
                         .edit()
                         .putString("fav" + detail.id, detail.cover)

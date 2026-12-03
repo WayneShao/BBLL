@@ -6,7 +6,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.ListDataModel
 import com.xx.blbl.ui.MainActivity
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import com.xx.blbl.ui.view.InAppToast
 import e5.b as VideoAdapter
@@ -58,7 +58,7 @@ class d : BaseListFragment<VideoModel>() {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
                 )
-                adapter.e(obj)
+                adapter.replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -123,7 +123,7 @@ class d : BaseListFragment<VideoModel>() {
             val adapter = O0 ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
-            if (adapter.b.size < 1) {
+            if (adapter.items.size < 1) {
                 c0()
             }
         }
@@ -159,7 +159,7 @@ class d : BaseListFragment<VideoModel>() {
             val adapter = O0 ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
-            adapter.e(list)
+            adapter.replaceItems(list)
             p0(true)
             Z(list)
             o0()
@@ -167,7 +167,7 @@ class d : BaseListFragment<VideoModel>() {
             val adapter = O0 ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
-            adapter.a(list)
+            adapter.appendItems(list)
         }
         if (list.size < Q0) {
             p0(false)

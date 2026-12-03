@@ -8,7 +8,7 @@ import androidx.appcompat.widget.AppCompatImageView;
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.xx.blbl.R;
 import com.xx.blbl.model.episode.EpisodeModel;
 import com.xx.blbl.model.series.BadgeInfoModel;
@@ -29,8 +29,8 @@ import org.koin.java.KoinJavaComponent;
  */
 public final class SeriesEpisodeCellHolder extends RecyclerView.ViewHolder {
 
-    private static final Lazy<d> CONFIG =
-            KoinJavaComponent.inject(d.class, null, null);
+    private static final Lazy<SessionState> CONFIG =
+            KoinJavaComponent.inject(SessionState.class, null, null);
 
     private final AppCompatImageView cover;
     private final AppCompatTextView position;
@@ -46,7 +46,7 @@ public final class SeriesEpisodeCellHolder extends RecyclerView.ViewHolder {
         this.badge = view.findViewById(R.id.text_badge);
         this.viewCover = view.findViewById(R.id.view_cover);
         View clickView = view.findViewById(R.id.click_view);
-        clickView.getLayoutParams().width = CONFIG.getValue().j / 5;
+        clickView.getLayoutParams().width = CONFIG.getValue().videoWidth / 5;
         clickView.setOnClickListener(
                 v -> onItemClick.onClick(v, getBindingAdapterPosition()));
     }

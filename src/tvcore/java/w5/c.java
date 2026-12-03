@@ -40,7 +40,7 @@ public final class c extends RecyclerView.ViewHolder {
         RecyclerView recyclerView = (RecyclerView) view.findViewById(R.id.recyclerView);
         this.b = recyclerView;
         a aVar = new a(2);
-        aVar.c = false;
+        aVar.hasMore = false;
         this.c = aVar;
         recyclerView.setLayoutManager(new WrapContentGirdLayoutManager(view.getContext(), 4));
         recyclerView.setAdapter(aVar);
@@ -58,6 +58,6 @@ public final class c extends RecyclerView.ViewHolder {
         appCompatTextView.setVisibility(0);
         recyclerView.setVisibility(0);
         appCompatTextView.setText(str);
-        this.c.e(list);
+        this.c.replaceItems(list);
     }
 }

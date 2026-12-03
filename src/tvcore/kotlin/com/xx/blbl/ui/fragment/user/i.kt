@@ -82,7 +82,7 @@ class i : j() {
             val activity = context as? MainActivity
             if (activity != null) {
                 activity.onBackPressed()
-                activity.w(d(), "otherWayLogin")
+                activity.pushFragment(d(), "otherWayLogin")
             }
         }
     }

@@ -10,7 +10,7 @@ import com.xx.blbl.model.series.SeriesTypeEnum
 import com.xx.blbl.platform.Presentation
 import com.xx.blbl.ui.adapter.video.LaneRowHolder
 import com.xx.blbl.ui.adapter.video.TimelineDayHolder
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import java.util.regex.Pattern
 
 /**
@@ -29,7 +29,7 @@ import java.util.regex.Pattern
  */
 class e : BaseListAdapter() {
 
-    override fun d(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+    override fun onCreateItemViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         if (viewType == 1) {
             return TimelineDayHolder(
@@ -42,7 +42,7 @@ class e : BaseListAdapter() {
     }
 
     override fun getItemViewType(position: Int): Int {
-        val lane = c(position) as? LaneInfoModel
+        val lane = getItem(position) as? LaneInfoModel
         if (lane?.timelineDay != null) {
             return 1
         }
@@ -51,7 +51,7 @@ class e : BaseListAdapter() {
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         Presentation.bound(holder.itemView)
-        val item = c(position) ?: return
+        val item = getItem(position) ?: return
         if (holder is LaneRowHolder) {
             val lane = item as LaneInfoModel
             holder.title.text = lane.title

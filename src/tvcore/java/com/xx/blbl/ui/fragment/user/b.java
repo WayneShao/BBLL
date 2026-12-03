@@ -33,7 +33,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
         if (i4 == 1) {
             e5.a aVar = bVar.R0;
             if (aVar != null) {
-                aVar.e(list);
+                aVar.replaceItems(list);
             }
             bVar.p0(list.size() >= 50);
             return;
@@ -44,7 +44,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
         }
         e5.a aVar2 = bVar.R0;
         if (aVar2 != null) {
-            aVar2.a(list);
+            aVar2.appendItems(list);
         }
     }
 
@@ -61,7 +61,7 @@ public final class b extends com.xx.blbl.ui.fragment.b<UserInfoModel> {
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final com.xx.blbl.ui.b j0() {
+    public final com.xx.blbl.ui.BaseListAdapter j0() {
         e5.a aVar = new e5.a(6);
         this.R0 = aVar;
         return aVar;

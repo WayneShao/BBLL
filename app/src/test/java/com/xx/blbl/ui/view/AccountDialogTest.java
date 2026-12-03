@@ -9,7 +9,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.view.View;
 import android.widget.TextView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.xx.blbl.R;
 import com.xx.blbl.model.user.SignOutModel;
 import com.xx.blbl.model.user.UserStatModel;
@@ -44,14 +44,14 @@ public class AccountDialogTest {
             Activity activity = controller.get();
             activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat);
 
-            d session = new d(activity);
-            session.a = true;
-            session.c = "";
-            session.d = "synthetic user";
-            session.e = 4242L;
-            session.f = 6;
-            session.g = "synthetic vip";
-            session.h = 12.5f;
+            SessionState session = new SessionState(activity);
+            session.isSignedIn = true;
+            session.avatarUrl = "";
+            session.nickname = "synthetic user";
+            session.userMid = 4242L;
+            session.userLevel = 6;
+            session.vipLabel = "synthetic vip";
+            session.coinBalance = 12.5f;
 
             final List<String> calls = new ArrayList<>();
             AccountDialog.AccountNetwork network = new AccountDialog.AccountNetwork() {
@@ -107,7 +107,7 @@ public class AccountDialogTest {
 
             assertEquals(Arrays.asList("stats", "signOut"), calls);
             assertFalse("sign out closes the dialog", dialog.isShowing());
-            assertFalse("sign out clears the session", session.a);
+            assertFalse("sign out clears the session", session.isSignedIn);
         }
     }
 }

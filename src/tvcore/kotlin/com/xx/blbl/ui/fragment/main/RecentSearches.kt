@@ -7,7 +7,7 @@ import kotlinx.coroutines.launch
 fun B.restoreRecentSearches() {
     S().launch {
         if (a1.isEmpty()) {
-            val cached = X0.value.m.a("recentSearch")
+            val cached = X0.value.diskCache.getObject("recentSearch")
             if (cached !is List<*> || cached.isEmpty()) return@launch
             a1.clear()
             @Suppress("UNCHECKED_CAST")

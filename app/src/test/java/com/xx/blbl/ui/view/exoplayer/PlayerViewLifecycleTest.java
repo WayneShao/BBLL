@@ -58,7 +58,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import kotlin.Unit;
 import kotlin.jvm.internal.Reflection;
 import kotlin.reflect.KClass;
@@ -113,7 +113,7 @@ public class PlayerViewLifecycleTest {
         // constructor. This test does not boot AppController (@Config(application =
         // Application.class)), so it starts Koin itself and registers the real c5.d
         // instead of a stub.
-        declareInstance(ownedKoin, new d(application), d.class);
+        declareInstance(ownedKoin, new SessionState(application), SessionState.class);
 
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_Blbl);

@@ -28,7 +28,7 @@ public final class LiveAreaCategoryNavigator {
         }
         n5.b fragment = new n5.b();
         fragment.setArguments(arguments(category));
-        ((MainActivity) context).w(fragment, "liveCategoryDetail");
+        ((MainActivity) context).pushFragment(fragment, "liveCategoryDetail");
     }
 
     /** Shipped identifier/title selection of {@code p031e5.i} case {@code 6}. */

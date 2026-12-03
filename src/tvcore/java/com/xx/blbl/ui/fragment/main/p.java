@@ -26,7 +26,7 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
     public AppCompatImageView G0;
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public final Lazy<c5.d> H0 = KoinJavaComponent.inject(c5.d.class, null, null);
+    public final Lazy<com.xx.blbl.session.SessionState> H0 = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
     public TabLayout I0;
@@ -98,7 +98,7 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
             aVar2.e();
         }
         try {
-            int i7 = AppController.a.a().getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1) - 4;
+            int i7 = AppController.accessor.get().getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1) - 4;
             if (i7 >= 0) {
                 i4 = i7;
             }
@@ -120,12 +120,12 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
         if (appCompatImageView == null) {
             return;
         }
-        c5.d session = this.H0.getValue();
-        if (!session.a) {
+        com.xx.blbl.session.SessionState session = this.H0.getValue();
+        if (!session.isSignedIn) {
             AccountAvatar.loadDefault(appCompatImageView);
             return;
         }
-        String str = session.c;
+        String str = session.avatarUrl;
         if (TextUtils.isEmpty(str)) {
             return;
         }
@@ -135,12 +135,12 @@ public final class p extends com.xx.blbl.ui.fragment.l implements View.OnClickLi
     @Override // android.view.View.OnClickListener
     public final void onClick(View view) {
         if (view != null && view.equals(this.G0)) {
-            if (this.H0.getValue().a) {
+            if (this.H0.getValue().isSignedIn) {
                 AccountDialog.show(view.getContext());
             } else {
                 MainActivity mainActivity = this.r0;
                 if (mainActivity != null) {
-                    mainActivity.v();
+                    mainActivity.openSignIn();
                 }
             }
         }

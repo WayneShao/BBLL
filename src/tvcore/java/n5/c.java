@@ -68,7 +68,7 @@ public final class c extends j {
         if (list == null || adapter == null) {
             return;
         }
-        adapter.e(list);
+        adapter.replaceItems(list);
     }
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment

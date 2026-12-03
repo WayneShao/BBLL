@@ -164,7 +164,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                     }
                 }
                 if (baseResponse == null || baseResponse.getCode() != 0) {
-                    if (!eVar.appSession.b && (context = eVar.context) != null) {
+                    if (!eVar.appSession.isVip && (context = eVar.context) != null) {
                         com.xx.blbl.ui.view.InAppToast.show(context, context.getString(com.xx.blbl.R.string.play_fail_vip), 0);
                     }
                     VideoPlayerFragment uVar3 = (VideoPlayerFragment) eVar.fragmentRef.get();
@@ -189,7 +189,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                     eVar2.settleOrdinaryRequest();
                 }
                 if (!playInfoSucceeded) {
-                    if (!eVar2.appSession.b && (context2 = eVar2.context) != null) {
+                    if (!eVar2.appSession.isVip && (context2 = eVar2.context) != null) {
                         com.xx.blbl.ui.view.InAppToast.show(context2, context2.getString(com.xx.blbl.R.string.play_fail_vip), 0);
                     }
                     VideoPlayerFragment uVar4 = (VideoPlayerFragment) eVar2.fragmentRef.get();

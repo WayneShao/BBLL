@@ -110,7 +110,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     private boolean showMultiWindowTimeBar;
     private int showTimeoutMs;
     private final View subtitleButton;
-    private final Lazy<c5.d> tempManager$delegate;
+    private final Lazy<com.xx.blbl.session.SessionState> tempManager$delegate;
     private final TextView textSubTitle;
     private final TextView textTitle;
     private DefaultTimeBar timeBar;
@@ -438,10 +438,10 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         super(context, attributeSet, i4);
         Intrinsics.checkNotNullParameter(context, "context");
         LazyThreadSafetyMode lazyThreadSafetyMode = LazyThreadSafetyMode.SYNCHRONIZED;
-        this.tempManager$delegate = LazyKt.lazy(lazyThreadSafetyMode, new Function0<c5.d>() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerControlView$special$$inlined$inject$default$1
+        this.tempManager$delegate = LazyKt.lazy(lazyThreadSafetyMode, new Function0<com.xx.blbl.session.SessionState>() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerControlView$special$$inlined$inject$default$1
             @Override // kotlin.jvm.functions.Function0
-            public final c5.d invoke() {
-                return getKoin().get(Reflection.getOrCreateKotlinClass(c5.d.class), null, null);
+            public final com.xx.blbl.session.SessionState invoke() {
+                return getKoin().get(Reflection.getOrCreateKotlinClass(com.xx.blbl.session.SessionState.class), null, null);
             }
         });
         this.showTimeoutMs = DEFAULT_SHOW_TIMEOUT_MS;
@@ -505,7 +505,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
         TextView textView = (TextView) viewFindViewById2;
         this.textTitle = textView;
-        if (!getTempManager().p) {
+        if (!getTempManager().simpleKeyPress) {
             textView.setOnClickListener(componentListener);
         }
         View viewFindViewById3 = findViewById(com.xx.blbl.R.id.text_sub_title);
@@ -624,7 +624,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         this.settingsWindow.showAsDropDown(this, this.settingsWindowMargin, -this.settingsWindow.getHeight());
     }
 
-    private final c5.d getTempManager() {
+    private final com.xx.blbl.session.SessionState getTempManager() {
         return this.tempManager$delegate.getValue();
     }
 
@@ -1000,7 +1000,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
 
     public final boolean handleKeyDown(KeyEvent event) {
         Intrinsics.checkNotNullParameter(event, "event");
-        if (event.getAction() != 0 || getTempManager().p || event.getKeyCode() != 20) {
+        if (event.getAction() != 0 || getTempManager().simpleKeyPress || event.getKeyCode() != 20) {
             return false;
         }
         AppCompatImageView appCompatImageView = this.playPauseButton;

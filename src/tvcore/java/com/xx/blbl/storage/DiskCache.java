@@ -33,10 +33,10 @@ import java.util.HashMap;
  * separator, {@code "_"} plus {@code Process.myPid()}) keeps existing cache
  * files and the shipped bookkeeping semantics intact.</p>
  */
-public final class c {
+public final class DiskCache {
 
     /** Memoized instances keyed by {@code <absolutePath>_<pid>}. */
-    public static final HashMap<String, c> f731b = new HashMap<String, c>();
+    public static final HashMap<String, DiskCache> instances = new HashMap<String, DiskCache>();
 
     /**
      * Size/count bookkeeping shared by all reads and writes.
@@ -45,11 +45,11 @@ public final class c {
      * {@code f732a}); {@code com.xx.blbl.ui.fragment.h} clears the cache through
      * {@code c5.d.m.a}.</p>
      */
-    public final b a;
+    public final DiskCacheStore store;
 
-    public c(File dir) {
+    public DiskCache(File dir) {
         if (dir.exists() || dir.mkdirs()) {
-            this.a = new b(dir);
+            this.store = new DiskCacheStore(dir);
         } else {
             throw new RuntimeException("can't make dirs in " + dir.getAbsolutePath());
         }
@@ -63,10 +63,10 @@ public final class c {
      * used <em>before</em> the existence check, so a miss still touches the
      * bookkeeping map instead of evicting live entries first.</p>
      */
-    public final Object a(String key) {
+    public final Object getObject(String key) {
         try {
-            b store = this.a;
-            File file = new File(store.f, key.hashCode() + "");
+            DiskCacheStore store = this.store;
+            File file = new File(store.cacheDir, key.hashCode() + "");
             touch(store, file);
             if (!file.exists()) {
                 return null;
@@ -89,13 +89,13 @@ public final class c {
     }
 
     /** Serializes {@code value} and writes it under {@code key}. */
-    public final void b(String key, Serializable value) {
+    public final void put(String key, Serializable value) {
         ObjectOutputStream out = null;
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             out = new ObjectOutputStream(bytes);
             out.writeObject(value);
-            c(key, bytes.toByteArray());
+            putBytes(key, bytes.toByteArray());
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
@@ -116,9 +116,9 @@ public final class c {
      * shipped method: a failed write leaves a zero-length file that the
      * eviction logic can reclaim.</p>
      */
-    public final void c(String key, byte[] data) {
-        b store = this.a;
-        File file = new File(store.f, key.hashCode() + "");
+    public final void putBytes(String key, byte[] data) {
+        DiskCacheStore store = this.store;
+        File file = new File(store.cacheDir, key.hashCode() + "");
         FileOutputStream out = null;
         try {
             out = new FileOutputStream(file);
@@ -134,15 +134,15 @@ public final class c {
                     e.printStackTrace();
                 }
             }
-            b.a(store, file);
+            DiskCacheStore.registerFile(store, file);
         }
     }
 
     /** Marks the entry as recently used, mirroring the shipped read path. */
-    private static void touch(b store, File file) {
+    private static void touch(DiskCacheStore store, File file) {
         long now = System.currentTimeMillis();
         file.setLastModified(now);
-        store.e.put(file, Long.valueOf(now));
+        store.lastUsageDates.put(file, Long.valueOf(now));
     }
 
     private static byte[] readFully(File file) throws IOException {

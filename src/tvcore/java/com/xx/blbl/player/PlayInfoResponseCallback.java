@@ -173,7 +173,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                     eVar2.settleOrdinaryRequest();
                 }
                 if (!playInfoSucceeded) {
-                    if (!eVar2.appSession.b && (context = eVar2.context) != null) {
+                    if (!eVar2.appSession.isVip && (context = eVar2.context) != null) {
                         com.xx.blbl.ui.view.InAppToast.show(context, context.getString(com.xx.blbl.R.string.play_fail_vip), 0);
                     }
                     VideoPlayerFragment uVar4 = (VideoPlayerFragment) eVar2.fragmentRef.get();
@@ -334,7 +334,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
             controller.installPlayInfo(info, seekPreviewRequest);
             return;
         }
-        if (!apiSucceeded && !controller.appSession.b && controller.context != null) {
+        if (!apiSucceeded && !controller.appSession.isVip && controller.context != null) {
             com.xx.blbl.ui.view.InAppToast.show(controller.context,
                     String.valueOf(response == null ? null : response.getMessage()), 0);
         }

@@ -32,7 +32,7 @@ public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
         }
         e5.a aVar = this.O0;
         if (aVar != null) {
-            aVar.b();
+            aVar.restoreLastFocus();
         }
     }
 
@@ -53,7 +53,7 @@ public final class g extends com.xx.blbl.ui.fragment.b<ChannelVideoModel> {
     }
 
     @Override // com.xx.blbl.ui.fragment.b
-    public final com.xx.blbl.ui.b j0() {
+    public final com.xx.blbl.ui.BaseListAdapter j0() {
         e5.a aVar = new e5.a(1);
         this.O0 = aVar;
         return aVar;

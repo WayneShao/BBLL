@@ -108,7 +108,7 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                             webSocketEcho.release();
                             eVar.liveChatClient = null;
                         }
-                        WebSocketEcho webSocketEchoBuild = WebSocketEcho.build(str, token, Long.valueOf(this.c.getAid()), Long.valueOf(eVar.appSession.e));
+                        WebSocketEcho webSocketEchoBuild = WebSocketEcho.build(str, token, Long.valueOf(this.c.getAid()), Long.valueOf(eVar.appSession.userMid));
                         eVar.liveChatClient = webSocketEchoBuild;
                         if (webSocketEchoBuild != null) {
                             webSocketEchoBuild.setOnDanmakuListener(eVar.liveDanmakuCallback::c);

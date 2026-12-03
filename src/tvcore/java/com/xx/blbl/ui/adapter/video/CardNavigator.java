@@ -36,7 +36,7 @@ public final class CardNavigator {
         }
         bundle.putSerializable("title", title);
         fragment.setArguments(bundle);
-        activity.w(fragment, TAG_SERIES);
+        activity.pushFragment(fragment, TAG_SERIES);
     }
 
     /** Shipped {@code C5.g.g(Context, String, String, String)}. */
@@ -51,6 +51,6 @@ public final class CardNavigator {
         bundle.putString("name", name);
         bundle.putString("avatar", avatar);
         fragment.setArguments(bundle);
-        activity.w(fragment, TAG_USER_SPACE);
+        activity.pushFragment(fragment, TAG_USER_SPACE);
     }
 }

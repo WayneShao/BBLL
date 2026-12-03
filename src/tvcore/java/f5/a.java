@@ -34,17 +34,17 @@ import org.koin.java.KoinJavaComponent;
  * item route runs. The shipped smali branches between the two routes, so the
  * list route must not also fire the single-item route.</p>
  */
-public final class a extends com.xx.blbl.ui.b implements ItemClick {
+public final class a extends com.xx.blbl.ui.BaseListAdapter implements ItemClick {
 
     /** Session state, resolved lazily from Koin like the shipped lazy field. */
-    private final Lazy<c5.d> session;
+    private final Lazy<com.xx.blbl.session.SessionState> session;
 
     public a() {
-        this.session = KoinJavaComponent.inject(c5.d.class, null, null);
+        this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     }
 
     @Override // com.xx.blbl.ui.b
-    public RecyclerView.ViewHolder d(ViewGroup parent, int viewType) {
+    public RecyclerView.ViewHolder onCreateItemViewHolder(ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.cell_video, parent, false);
         return new FavoriteFolderCardHolder(view, this);
@@ -56,7 +56,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick {
         if (!(holder instanceof FavoriteFolderCardHolder)) {
             return;
         }
-        Object item = c(position);
+        Object item = getItem(position);
         if (item == null) {
             return;
         }
@@ -84,16 +84,16 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick {
 
     @Override // com.xx.blbl.ui.adapter.video.ItemClick
     public void onClick(View view, int position) {
-        HistoryVideoModel historyVideoModel = (HistoryVideoModel) c(position);
+        HistoryVideoModel historyVideoModel = (HistoryVideoModel) getItem(position);
         if (historyVideoModel == null) {
             return;
         }
         Context context = view.getContext();
-        if (session().l == ContinuationPlayEnum.CurrentList.getOrder()) {
+        if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
             int next = position + 1;
-            if (next < this.b.size()) {
+            if (next < this.items.size()) {
                 List<HistoryVideoModel> tail =
-                        (List<HistoryVideoModel>) this.b.subList(next, this.b.size());
+                        (List<HistoryVideoModel>) this.items.subList(next, this.items.size());
                 VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel,
                         new ArrayList<>(tail));
                 // Shipped pswitch case 5 jumps to the method tail after the
@@ -104,7 +104,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick {
         VideoAdapterNavigator.openHistoryDetailOrPlayer(context, historyVideoModel);
     }
 
-    private c5.d session() {
+    private com.xx.blbl.session.SessionState session() {
         return this.session.getValue();
     }
 }

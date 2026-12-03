@@ -11,9 +11,9 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.FavoriteFolderDetailWrapper
 import com.xx.blbl.ui.MainActivity
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import f5.a as FolderDetailAdapter
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -68,12 +68,12 @@ class b : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun Y() {
-        if (Q0.value.a) {
+        if (Q0.value.isSignedIn) {
             m0()
             return
         }
         val activity: MainActivity? = r0
-        activity?.v()
+        activity?.openSignIn()
     }
 
     override fun g0(): Boolean = true
@@ -90,7 +90,7 @@ class b : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun n0(page: Int) {
-        if (!Q0.value.a) {
+        if (!Q0.value.isSignedIn) {
             f0(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             N0 = true
@@ -149,7 +149,7 @@ class b : BaseListFragment<HistoryVideoModel>() {
         W()
         if (page == 1) {
             p0(true)
-            adapter().e(medias)
+            adapter().replaceItems(medias)
             G0?.requestFocus()
             var cover = ""
             for (media in medias) {
@@ -158,13 +158,13 @@ class b : BaseListFragment<HistoryVideoModel>() {
                     break
                 }
             }
-            AppController.a.a()
+            AppController.accessor.get()
                 .getSharedPreferences("BLBL", 0)
                 .edit()
                 .putString("fav$S0", cover)
                 .apply()
         } else {
-            adapter().a(medias)
+            adapter().appendItems(medias)
         }
         if (medias.size < R0) {
             p0(false)

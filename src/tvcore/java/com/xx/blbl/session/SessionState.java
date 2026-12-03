@@ -1,9 +1,9 @@
-package c5;
+package com.xx.blbl.session;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Process;
-import com.xx.blbl.storage.c;
+import com.xx.blbl.storage.DiskCache;
 import java.io.File;
 import java.util.HashMap;
 
@@ -25,88 +25,88 @@ import java.util.HashMap;
  * constructor and {@link #a()} touch that file; the UI writes the same keys
  * itself, so this class must not cache or re-apply them elsewhere.</p>
  */
-public final class d {
+public final class SessionState {
 
     /** Signed in. Set by {@code com.xx.blbl.ui.m} after the profile request. */
-    public boolean a;
+    public boolean isSignedIn;
 
     /** VIP account. Set alongside {@link #a}. */
-    public boolean b;
+    public boolean isVip;
 
     /** Avatar URL. */
-    public String c;
+    public String avatarUrl;
 
     /** Display name. */
-    public String d;
+    public String nickname;
 
     /** User mid. */
-    public long e;
+    public long userMid;
 
     /** Level number. */
-    public int f;
+    public int userLevel;
 
     /** VIP label, e.g. "年度大会员". */
-    public String g;
+    public String vipLabel;
 
     /** Coin balance. */
-    public float h;
+    public float coinBalance;
 
     /** Default favourite folder id. */
-    public long i;
+    public long defaultFavoriteId;
 
     /** Current video width. */
-    public int j = 1920;
+    public int videoWidth = 1920;
 
     /** Current video height. */
-    public int k = 1080;
+    public int videoHeight = 1080;
 
     /** Continue-playing mode. */
-    public int l;
+    public int continuationPlayType;
 
     /** Shared legacy disk cache. */
-    public final c m;
+    public final DiskCache diskCache;
 
     /** Image quality level; 1 is the shipped default. */
-    public int n;
+    public int imageQualityLevel;
 
     /** Show the video detail panel. */
-    public boolean o;
+    public boolean showVideoDetail;
 
     /** Simple key handling for the player. */
-    public boolean p;
+    public boolean simpleKeyPress;
 
     private final Context context;
 
-    public d(Context context) {
+    public SessionState(Context context) {
         this.context = context;
-        this.c = "";
-        this.d = "";
-        this.g = "";
+        this.avatarUrl = "";
+        this.nickname = "";
+        this.vipLabel = "";
 
         File cacheDir = new File(context.getCacheDir(), "BBLLCache");
         String key = cacheDir.getAbsolutePath() + "_" + Process.myPid();
         // Fully qualified because the field above is also named "c".
-        HashMap<String, com.xx.blbl.storage.c> instances = com.xx.blbl.storage.c.f731b;
-        c cache = instances.get(key);
+        HashMap<String, com.xx.blbl.storage.DiskCache> instances = com.xx.blbl.storage.DiskCache.instances;
+        DiskCache cache = instances.get(key);
         if (cache == null) {
-            cache = new c(cacheDir);
+            cache = new DiskCache(cacheDir);
             instances.put(key, cache);
         }
-        this.m = cache;
+        this.diskCache = cache;
 
-        this.n = 1;
-        this.c = readString(context, "avatar");
-        this.d = readString(context, "nickname");
+        this.imageQualityLevel = 1;
+        this.avatarUrl = readString(context, "avatar");
+        this.nickname = readString(context, "nickname");
         SharedPreferences prefs = prefs(context);
-        this.e = prefs.getLong("user_mid", 0L);
-        this.f = prefs.getInt("user_level", 0);
-        this.g = readString(context, "user_vip");
-        this.h = prefs.getFloat("coinMoney", 0.0f);
-        this.i = prefs.getLong("defaultFavoriteId", 0L);
-        this.l = prefs.getInt("continuationPlayType", 0);
-        this.n = prefs.getInt("imageQualityLevel", 1);
-        this.o = prefs.getBoolean("showVideoDetail", false);
-        this.p = prefs.getBoolean("simpleKeyPress", false);
+        this.userMid = prefs.getLong("user_mid", 0L);
+        this.userLevel = prefs.getInt("user_level", 0);
+        this.vipLabel = readString(context, "user_vip");
+        this.coinBalance = prefs.getFloat("coinMoney", 0.0f);
+        this.defaultFavoriteId = prefs.getLong("defaultFavoriteId", 0L);
+        this.continuationPlayType = prefs.getInt("continuationPlayType", 0);
+        this.imageQualityLevel = prefs.getInt("imageQualityLevel", 1);
+        this.showVideoDetail = prefs.getBoolean("showVideoDetail", false);
+        this.simpleKeyPress = prefs.getBoolean("simpleKeyPress", false);
     }
 
     /**
@@ -116,13 +116,13 @@ public final class d {
      * {@code putStringSet("cookies", null)} whose editor is never applied. The
      * caller ({@code com.xx.blbl.ui.m}) sends the "signOut" event itself.</p>
      */
-    public final void a() {
-        this.c = "";
-        this.d = "";
-        this.e = 0L;
-        this.f = 0;
-        this.g = "";
-        this.h = 0.0f;
+    public final void clearSession() {
+        this.avatarUrl = "";
+        this.nickname = "";
+        this.userMid = 0L;
+        this.userLevel = 0;
+        this.vipLabel = "";
+        this.coinBalance = 0.0f;
 
         SharedPreferences prefs = prefs(this.context);
         prefs.edit().putLong("user_mid", 0L).apply();
@@ -132,8 +132,8 @@ public final class d {
         prefs.edit().putString("user_vip", "").apply();
         prefs.edit().putStringSet("cookies", null);
 
-        this.a = false;
-        this.b = false;
+        this.isSignedIn = false;
+        this.isVip = false;
     }
 
     private static SharedPreferences prefs(Context context) {

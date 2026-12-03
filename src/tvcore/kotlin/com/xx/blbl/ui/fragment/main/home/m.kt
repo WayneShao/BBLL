@@ -8,9 +8,9 @@ import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.RecommendListDataModel
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import e5.b as VideoAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
@@ -68,7 +68,7 @@ class m : BaseListFragment<VideoModel>() {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
                 )
-                adapter.e(obj)
+                adapter.replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -77,7 +77,7 @@ class m : BaseListFragment<VideoModel>() {
 
     override fun i0(view: View) {
         super.i0(view)
-        p0(Q0.a)
+        p0(Q0.isSignedIn)
     }
 
     override fun j0(): BaseListAdapter {
@@ -98,7 +98,7 @@ class m : BaseListFragment<VideoModel>() {
     fun onMessageEvent(str: String) {
         if ((str == "signIn" || str == "updateUserInfo" || str == "clickTab0" ||
                 str == "clickTopTab0" || str == "keyMenuPress") && !isHidden) {
-            p0(Q0.a)
+            p0(Q0.isSignedIn)
             m0()
         } else {
             if (str != "backPressed" || isHidden) {
@@ -135,7 +135,7 @@ class m : BaseListFragment<VideoModel>() {
             val adapter = O0 ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
-            if (adapter.b.size < 1) {
+            if (adapter.items.size < 1) {
                 c0()
             }
         }
@@ -167,7 +167,7 @@ class m : BaseListFragment<VideoModel>() {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
                 )
-                adapter.e(filtered)
+                adapter.replaceItems(filtered)
                 p0(true)
                 Z(item)
                 o0()
@@ -175,7 +175,7 @@ class m : BaseListFragment<VideoModel>() {
                 val adapter = O0 ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
                 )
-                adapter.a(filtered)
+                adapter.appendItems(filtered)
             }
             if (item.size < R0) {
                 p0(false)

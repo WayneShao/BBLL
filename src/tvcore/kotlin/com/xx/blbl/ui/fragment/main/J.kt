@@ -8,7 +8,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.xx.blbl.R
@@ -204,7 +204,7 @@ class J : com.xx.blbl.ui.fragment.l(), s5.a, View.OnClickListener {
                 publishRecentSearches()
                 return@launch
             }
-            val cached = T0.value.m.a("recentSearch")
+            val cached = T0.value.diskCache.getObject("recentSearch")
             when {
                 cached == null -> D0.launch { I0?.visibility = View.GONE }
                 cached is List<*> && cached.isNotEmpty() -> {

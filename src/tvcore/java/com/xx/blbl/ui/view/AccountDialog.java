@@ -73,8 +73,8 @@ public final class AccountDialog extends AppCompatDialog {
         }
     }
 
-    private static final Lazy<c5.d> SESSION =
-            KoinJavaComponent.inject(c5.d.class, null, null);
+    private static final Lazy<com.xx.blbl.session.SessionState> SESSION =
+            KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     private static final Lazy<NetworkManager> NETWORK =
             KoinJavaComponent.inject(NetworkManager.class, null, null);
@@ -86,8 +86,8 @@ public final class AccountDialog extends AppCompatDialog {
      * out. The only show path, shared by the navigation rail and the "me" tab.
      */
     public static void show(Context context) {
-        c5.d session = SESSION.getValue();
-        if (!session.a) {
+        com.xx.blbl.session.SessionState session = SESSION.getValue();
+        if (!session.isSignedIn) {
             return;
         }
         AccountDialog dialog = new AccountDialog(context, session, NETWORK.getValue());
@@ -95,11 +95,11 @@ public final class AccountDialog extends AppCompatDialog {
         Presentation.show(dialog);
     }
 
-    public AccountDialog(Context context, final c5.d session, final NetworkManager networkManager) {
+    public AccountDialog(Context context, final com.xx.blbl.session.SessionState session, final NetworkManager networkManager) {
         this(context, session, new LiveNetwork(networkManager));
     }
 
-    AccountDialog(Context context, final c5.d session, final AccountNetwork network) {
+    AccountDialog(Context context, final com.xx.blbl.session.SessionState session, final AccountNetwork network) {
         super(context, R.style.DialogTheme);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         View content = LayoutInflater.from(getContext()).inflate(R.layout.dialog_user_info, null);
@@ -125,10 +125,10 @@ public final class AccountDialog extends AppCompatDialog {
                 (AppCompatTextView) content.findViewById(R.id.button_view_space);
 
         setContentView(content);
-        textName.setText(session.d);
-        textVip.setText(session.g);
-        textLevel.setText(getContext().getString(R.string.level_, session.f));
-        textCoin.setText(getContext().getString(R.string.coin_number_, session.h));
+        textName.setText(session.nickname);
+        textVip.setText(session.vipLabel);
+        textLevel.setText(getContext().getString(R.string.level_, session.userLevel));
+        textCoin.setText(getContext().getString(R.string.coin_number_, session.coinBalance));
 
         buttonSignOut.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -145,7 +145,7 @@ public final class AccountDialog extends AppCompatDialog {
                     @Override
                     public void onResponse(BaseResponse<SignOutModel> response) {
                         if (response != null && response.getCode() == 0) {
-                            session.a();
+                            session.clearSession();
                             EventBus.getDefault().post("signOut");
                             EventBus.getDefault().post("updateUserInfo");
                             dismiss();
@@ -158,21 +158,21 @@ public final class AccountDialog extends AppCompatDialog {
             @Override
             public void onClick(View view) {
                 dismiss();
-                openUserSpace(getContext(), String.valueOf(session.e), session.d, session.c);
+                openUserSpace(getContext(), String.valueOf(session.userMid), session.nickname, session.avatarUrl);
             }
         });
         textFollowing.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 dismiss();
-                openFollowList(getContext(), 0, String.valueOf(session.e));
+                openFollowList(getContext(), 0, String.valueOf(session.userMid));
             }
         });
         textFollower.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 dismiss();
-                openFollowList(getContext(), 1, String.valueOf(session.e));
+                openFollowList(getContext(), 1, String.valueOf(session.userMid));
             }
         });
 
@@ -203,11 +203,11 @@ public final class AccountDialog extends AppCompatDialog {
      * Binds the account avatar. Kept out of the constructor so the dialog's
      * window and layout can be exercised without starting an image load.
      */
-    private void bindAvatar(c5.d session) {
-        if (TextUtils.isEmpty(session.c)) {
+    private void bindAvatar(com.xx.blbl.session.SessionState session) {
+        if (TextUtils.isEmpty(session.avatarUrl)) {
             AccountAvatar.loadDefault(this.imageAvatar);
         } else {
-            AccountAvatar.load(session.c, this.imageAvatar, AccountAvatar.SIZE_DIALOG);
+            AccountAvatar.load(session.avatarUrl, this.imageAvatar, AccountAvatar.SIZE_DIALOG);
         }
     }
 
@@ -235,7 +235,7 @@ public final class AccountDialog extends AppCompatDialog {
         bundle.putString("name", name);
         bundle.putString("avatar", avatar);
         fragment.setArguments(bundle);
-        activity.w(fragment, "userSpace");
+        activity.pushFragment(fragment, "userSpace");
     }
 
     /** Shipped {@code C5.g.c}: open the following ({@code type 0}) or follower list. */
@@ -249,6 +249,6 @@ public final class AccountDialog extends AppCompatDialog {
         bundle.putString("userId", userId);
         bundle.putInt("type", type);
         fragment.setArguments(bundle);
-        activity.w(fragment, "followingFollowerUser");
+        activity.pushFragment(fragment, "followingFollowerUser");
     }
 }

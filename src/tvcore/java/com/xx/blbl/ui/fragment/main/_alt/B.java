@@ -74,7 +74,7 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
     public final Lazy<NetworkManager> W0;
 
     /* JADX INFO: renamed from: X0, reason: collision with root package name */
-    public final Lazy<c5.d> X0;
+    public final Lazy<com.xx.blbl.session.SessionState> X0;
 
     private TabLayoutMediator tabs;
     private final ViewPager2.OnPageChangeCallback showSortOnFirstPage = new ViewPager2.OnPageChangeCallback() {
@@ -94,7 +94,7 @@ public final class B extends com.xx.blbl.ui.j implements View.OnClickListener {
 
     public B() {
         this.W0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
-        this.X0 = KoinJavaComponent.inject(c5.d.class, null, null);
+        this.X0 = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
         this.Z0 = "";
         this.a1 = new ArrayList<>();
     }

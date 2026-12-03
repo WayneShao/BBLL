@@ -82,7 +82,7 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     public final Lazy<NetworkManager> M0 = KoinJavaComponent.inject(NetworkManager.class, null, null);
 
     /* JADX INFO: renamed from: N0, reason: collision with root package name */
-    public final c5.d N0 = KoinJavaComponent.get(c5.d.class, null, null);
+    public final com.xx.blbl.session.SessionState N0 = KoinJavaComponent.get(com.xx.blbl.session.SessionState.class, null, null);
     public int O0 = 1;
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
@@ -167,13 +167,13 @@ public final class l extends com.xx.blbl.ui.fragment.l {
 
     @Override // com.xx.blbl.ui.j
     public final void Y() {
-        if (this.N0.a) {
+        if (this.N0.isSignedIn) {
             k0();
             return;
         }
         MainActivity mainActivity = this.r0;
         if (mainActivity != null) {
-            mainActivity.v();
+            mainActivity.openSignIn();
         }
     }
 
@@ -221,7 +221,7 @@ public final class l extends com.xx.blbl.ui.fragment.l {
     }
 
     public final void k0() {
-        if (!this.N0.a) {
+        if (!this.N0.isSignedIn) {
             String strN = getString(R.string.need_sign_in);
             Intrinsics.checkNotNullExpressionValue(strN, "getString(...)");
             f0(R.mipmap.empty, strN);

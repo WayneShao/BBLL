@@ -35,7 +35,7 @@ final class SeriesDetailNavigator {
         bundle.putSerializable("model", model);
         bundle.putLong("progress", progressMillis);
         fragment.setArguments(bundle);
-        activity.w(fragment, TAG_PLAYER);
+        activity.pushFragment(fragment, TAG_PLAYER);
     }
 
     /** Shipped episode/section card click ({@code C5.g.b}, detail flag false). */

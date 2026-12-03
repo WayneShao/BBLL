@@ -37,14 +37,14 @@ final class AccountProfileCallback implements NetResultCallback<BaseResponse<Use
             return;
         }
 
-        NetworkManager network = activity.X.getValue();
+        NetworkManager network = activity.networkManager.getValue();
         if (profile.getWbi_img() != null) {
             network.setWbiInfo(profile.getWbi_img());
         }
-        c5.d session = activity.l();
+        com.xx.blbl.session.SessionState session = activity.getSession();
         if (!profile.isLogin()) {
             InAppToast.show(activity, response.getMessage(), 0);
-            session.a();
+            session.clearSession();
             EventBus.getDefault().post("signOut");
             return;
         }
@@ -52,25 +52,25 @@ final class AccountProfileCallback implements NetResultCallback<BaseResponse<Use
         SharedPreferences preferences = activity.getSharedPreferences("BLBL", Context.MODE_PRIVATE);
         AccountProfileState.store(preferences, session, profile);
 
-        String userId = Long.toString(session.e);
+        String userId = Long.toString(session.userMid);
         FirebaseAnalytics.getInstance(activity.getApplication()).setUserId(userId);
         FirebaseCrashlytics.getInstance().setUserId(userId);
         AppCenter.setUserId(userId);
 
         EventBus.getDefault().post("updateUserInfo");
         network.getMainPage();
-        network.getFavoriteFolders(session.e, new FavoriteFoldersCallback(session, preferences));
-        if (activity.S == null) {
+        network.getFavoriteFolders(session.userMid, new FavoriteFoldersCallback(session, preferences));
+        if (activity.leftTabView == null) {
             Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
         }
-        activity.S.c();
+        activity.leftTabView.c();
     }
 
     private static final class FavoriteFoldersCallback implements NetResultCallback<BaseResponse<FavoriteFoldersWrapper>> {
-        private final c5.d session;
+        private final com.xx.blbl.session.SessionState session;
         private final SharedPreferences preferences;
 
-        FavoriteFoldersCallback(c5.d session, SharedPreferences preferences) {
+        FavoriteFoldersCallback(com.xx.blbl.session.SessionState session, SharedPreferences preferences) {
             this.session = session;
             this.preferences = preferences;
         }
@@ -80,8 +80,8 @@ final class AccountProfileCallback implements NetResultCallback<BaseResponse<Use
             FavoriteFoldersWrapper folders = response == null ? null : response.getData();
             List<FavoriteFolderModel> list = folders == null ? null : folders.getList();
             if (list != null && !list.isEmpty()) {
-                session.i = list.get(0).getId();
-                preferences.edit().putLong("defaultFavoriteId", session.i).apply();
+                session.defaultFavoriteId = list.get(0).getId();
+                preferences.edit().putLong("defaultFavoriteId", session.defaultFavoriteId).apply();
             }
         }
 

@@ -10,7 +10,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.GetLaneWrapper
 import com.xx.blbl.network.response.GetTimeLineWrapper
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import e5.e as LaneAdapter
 import kotlinx.coroutines.launch
@@ -71,7 +71,7 @@ class i : BaseListFragment<LaneInfoModel>() {
     override fun X(obj: Any) {
         if (obj is List<*>) {
             try {
-                adapter().e(obj)
+                adapter().replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -167,10 +167,10 @@ class i : BaseListFragment<LaneInfoModel>() {
         W()
         if (page == 1) {
             p0(true)
-            adapter().e(filtered)
+            adapter().replaceItems(filtered)
             Z(filtered)
         } else {
-            adapter().a(filtered)
+            adapter().appendItems(filtered)
         }
         if (modules.size < Q0) {
             p0(false)
@@ -236,11 +236,11 @@ class i : BaseListFragment<LaneInfoModel>() {
     /** Inserts [lane] at index 1 when the adapter already holds a lane. */
     private fun insertLaneHeader(lane: LaneInfoModel) {
         val adapter = adapter()
-        if (1 <= adapter.b.size) {
-            if (1 < adapter.b.size) {
-                adapter.b.add(1, lane)
+        if (1 <= adapter.items.size) {
+            if (1 < adapter.items.size) {
+                adapter.items.add(1, lane)
             } else {
-                adapter.b.add(lane)
+                adapter.items.add(lane)
             }
             adapter.notifyItemInserted(1)
         }

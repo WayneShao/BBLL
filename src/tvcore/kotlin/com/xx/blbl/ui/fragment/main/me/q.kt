@@ -6,9 +6,9 @@ import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.LaterWatchWrapper
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import e5.b as VideoAdapter
 import java.io.Serializable
 import kotlinx.coroutines.launch
@@ -47,7 +47,7 @@ class q : BaseListFragment<VideoModel>() {
         if (hidden) {
             return
         }
-        adapter().b()
+        adapter().restoreLastFocus()
     }
 
     override fun onStart() {
@@ -65,7 +65,7 @@ class q : BaseListFragment<VideoModel>() {
     override fun X(obj: Any) {
         if (obj is List<*>) {
             try {
-                adapter().e(obj)
+                adapter().replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -73,12 +73,12 @@ class q : BaseListFragment<VideoModel>() {
     }
 
     override fun Y() {
-        if (Q0.value.a) {
+        if (Q0.value.isSignedIn) {
             m0()
             return
         }
         val activity = r0
-        activity?.v()
+        activity?.openSignIn()
     }
 
     override fun j0(): BaseListAdapter {
@@ -88,7 +88,7 @@ class q : BaseListFragment<VideoModel>() {
     }
 
     override fun n0(page: Int) {
-        if (!Q0.value.a) {
+        if (!Q0.value.isSignedIn) {
             f0(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             N0 = true
@@ -139,7 +139,7 @@ class q : BaseListFragment<VideoModel>() {
             return
         }
         W()
-        adapter().e(list)
+        adapter().replaceItems(list)
         @Suppress("UNCHECKED_CAST")
         Z(list as Serializable)
         o0()

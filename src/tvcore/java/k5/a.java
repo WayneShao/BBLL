@@ -58,7 +58,7 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public final ArrayList<VideoModel> a = new ArrayList<>();
 
     /** Shipped {@code f11503b}: the session state used for the play-order check. */
-    public final Lazy<c5.d> b = KoinJavaComponent.inject(c5.d.class, null, null);
+    public final Lazy<com.xx.blbl.session.SessionState> b = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     /** Shipped {@code f11504c}: the user id of the header. */
     public String c = "";
@@ -144,7 +144,7 @@ public final class a extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             return;
         }
         Context context = view != null ? view.getContext() : null;
-        if (this.b.getValue().l != ContinuationPlayEnum.CurrentList.getOrder()) {
+        if (this.b.getValue().continuationPlayType != ContinuationPlayEnum.CurrentList.getOrder()) {
             VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.a.get(index), true);
             return;
         }

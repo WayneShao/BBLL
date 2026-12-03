@@ -6,7 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.recyclerview.widget.RecyclerView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.xx.blbl.R;
 import com.xx.blbl.model.series.UgcEpisodeModel;
 import com.xx.blbl.model.video.VideoModel;
@@ -41,8 +41,8 @@ import org.koin.java.KoinJavaComponent;
  */
 final class VideoUgcRailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
-    private static final Lazy<d> CONFIG =
-            KoinJavaComponent.inject(d.class, null, null);
+    private static final Lazy<SessionState> CONFIG =
+            KoinJavaComponent.inject(SessionState.class, null, null);
 
     private final ArrayList<UgcEpisodeModel> episodes = new ArrayList<>();
     private final View root;
@@ -65,7 +65,7 @@ final class VideoUgcRailAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.cell_video, parent, false);
         VideoCardHolder holder = new VideoCardHolder(view, this.click, false, null);
-        holder.clickView.getLayoutParams().width = CONFIG.getValue().j / 5;
+        holder.clickView.getLayoutParams().width = CONFIG.getValue().videoWidth / 5;
         return holder;
     }
 

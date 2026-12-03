@@ -53,7 +53,7 @@ class LaneRowHolder(view: View) : RecyclerView.ViewHolder(view), View.OnClickLis
             val bundle = Bundle()
             bundle.putInt("seasonType", type)
             fragment.arguments = bundle
-            context.w(fragment, "allSeries")
+            context.pushFragment(fragment, "allSeries")
         }
     }
 }

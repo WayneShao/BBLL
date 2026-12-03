@@ -16,7 +16,7 @@ public abstract class b<MODEL> extends com.xx.blbl.ui.j {
     public LinearLayoutManager H0;
 
     /* JADX INFO: renamed from: I0, reason: collision with root package name */
-    public com.xx.blbl.ui.b I0;
+    public com.xx.blbl.ui.BaseListAdapter I0;
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
     public int L0;
@@ -31,11 +31,11 @@ public abstract class b<MODEL> extends com.xx.blbl.ui.j {
 
     @Override // androidx.fragment.app.Fragment
     public void onHiddenChanged(boolean z7) {
-        com.xx.blbl.ui.b bVar;
+        com.xx.blbl.ui.BaseListAdapter bVar;
         if (z7 || (bVar = this.I0) == null) {
             return;
         }
-        bVar.b();
+        bVar.restoreLastFocus();
     }
 
     @Override // com.xx.blbl.ui.j
@@ -51,7 +51,7 @@ public abstract class b<MODEL> extends com.xx.blbl.ui.j {
     @Override // com.xx.blbl.ui.j
     public void i0(View view) {
         this.G0 = (RecyclerView) view.findViewById(com.xx.blbl.R.id.recyclerView);
-        com.xx.blbl.ui.b bVarJ0 = j0();
+        com.xx.blbl.ui.BaseListAdapter bVarJ0 = j0();
         this.I0 = bVarJ0;
         RecyclerView recyclerView = this.G0;
         if (recyclerView != null) {
@@ -87,7 +87,7 @@ public abstract class b<MODEL> extends com.xx.blbl.ui.j {
         m0();
     }
 
-    public abstract com.xx.blbl.ui.b j0();
+    public abstract com.xx.blbl.ui.BaseListAdapter j0();
 
     public int k0() {
         return 4;
@@ -112,9 +112,9 @@ public abstract class b<MODEL> extends com.xx.blbl.ui.j {
     }
 
     public final void p0(boolean z7) {
-        com.xx.blbl.ui.b bVar = this.I0;
+        com.xx.blbl.ui.BaseListAdapter bVar = this.I0;
         if (bVar != null) {
-            bVar.c = z7;
+            bVar.hasMore = z7;
         }
         this.K0 = z7;
     }
@@ -122,10 +122,10 @@ public abstract class b<MODEL> extends com.xx.blbl.ui.j {
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public void onDestroyView() {
         super.onDestroyView();
-        com.xx.blbl.ui.b bVar = this.I0;
+        com.xx.blbl.ui.BaseListAdapter bVar = this.I0;
         if (bVar != null) {
-            bVar.d = null;
-            ArrayList arrayList = bVar.b;
+            bVar.lastFocusedView = null;
+            ArrayList arrayList = bVar.items;
             int size = arrayList.size();
             arrayList.clear();
             bVar.notifyItemRangeRemoved(0, size);

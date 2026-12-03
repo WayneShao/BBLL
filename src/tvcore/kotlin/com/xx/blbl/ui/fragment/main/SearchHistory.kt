@@ -2,7 +2,7 @@
 
 package com.xx.blbl.ui.fragment.main
 
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -42,6 +42,6 @@ fun recordRecentSearch(
     }
     history.add(keyword)
     scope.launch {
-        store.value.m.b(RECENT_SEARCH_KEY, history)
+        store.value.diskCache.put(RECENT_SEARCH_KEY, history)
     }
 }

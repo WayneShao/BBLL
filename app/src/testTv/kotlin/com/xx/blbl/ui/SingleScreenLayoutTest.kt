@@ -5,7 +5,7 @@ import android.app.Application
 import android.view.View
 import android.view.ViewGroup
 import androidx.constraintlayout.widget.ConstraintLayout
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import com.xx.blbl.R
 import com.xx.blbl.platform.Presentation
 import com.xx.blbl.ui.view.TabBarView

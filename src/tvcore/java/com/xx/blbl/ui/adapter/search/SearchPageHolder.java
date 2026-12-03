@@ -116,7 +116,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.recyclerView.setAdapter(this.videoAdapter);
         this.recyclerView.setLayoutManager(this.layoutManager);
         if (list != null) {
-            this.videoAdapter.e(list);
+            this.videoAdapter.replaceItems(list);
         }
         load();
     }
@@ -130,9 +130,9 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(), spanFor(type));
         this.recyclerView.setLayoutManager(this.layoutManager);
         this.movieAdapter = new e5.a(adapterModeFor(type));
-        this.movieAdapter.c = false;
+        this.movieAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.movieAdapter);
-        this.movieAdapter.e(list);
+        this.movieAdapter.replaceItems(list);
         load();
     }
 
@@ -146,7 +146,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
                 spanFor(SearchType.User));
         this.recyclerView.setLayoutManager(this.layoutManager);
         this.userAdapter = new e5.a(adapterModeFor(SearchType.User));
-        this.userAdapter.c = false;
+        this.userAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.userAdapter);
         load();
     }
@@ -200,7 +200,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         }
     }
 
-    private com.xx.blbl.ui.b adapterForType() {
+    private com.xx.blbl.ui.BaseListAdapter adapterForType() {
         switch (this.type) {
             case Video:
             case LiveRoom:
@@ -244,15 +244,15 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
                 return;
             }
             canLoadMore = canLoadMoreAfter(result.size());
-            com.xx.blbl.ui.b adapter = adapterForType();
+            com.xx.blbl.ui.BaseListAdapter adapter = adapterForType();
             if (adapter == null) {
                 return;
             }
-            adapter.c = canLoadMore;
+            adapter.hasMore = canLoadMore;
             if (page == 1) {
-                adapter.e(result);
+                adapter.replaceItems(result);
             } else {
-                adapter.a(result);
+                adapter.appendItems(result);
             }
         }
     }

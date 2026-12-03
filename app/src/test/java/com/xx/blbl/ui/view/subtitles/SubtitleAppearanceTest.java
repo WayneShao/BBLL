@@ -13,7 +13,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.xx.blbl.R;
 import java.util.Collections;
 import kotlin.Unit;
@@ -197,7 +197,7 @@ public class SubtitleAppearanceTest {
                 return Unit.INSTANCE;
             }).getKoin();
             try {
-                declareInstance(koin, new d(activity), d.class);
+                declareInstance(koin, new SessionState(activity), SessionState.class);
 
                 View root = LayoutInflater.from(activity)
                         .inflate(R.layout.fragment_video_player, null, false);

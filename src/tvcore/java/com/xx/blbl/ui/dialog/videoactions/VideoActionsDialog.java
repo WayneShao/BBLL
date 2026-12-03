@@ -87,13 +87,13 @@ public final class VideoActionsDialog extends AppCompatDialog
     private static final String COIN_NUMBER_KEY = "giveCoinNumber";
     private static final int DEFAULT_COIN_NUMBER = 2;
 
-    private static final Lazy<c5.d> SESSION =
-            KoinJavaComponent.inject(c5.d.class, null, null);
+    private static final Lazy<com.xx.blbl.session.SessionState> SESSION =
+            KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
 
     private static final Lazy<NetworkManager> NETWORK =
             KoinJavaComponent.inject(NetworkManager.class, null, null);
 
-    private final c5.d session;
+    private final com.xx.blbl.session.SessionState session;
     private final NetworkManager networkManager;
 
     private final AppCompatImageView iconLike;
@@ -117,7 +117,7 @@ public final class VideoActionsDialog extends AppCompatDialog
         this(context, SESSION.getValue(), NETWORK.getValue());
     }
 
-    VideoActionsDialog(Context context, c5.d session, NetworkManager networkManager) {
+    VideoActionsDialog(Context context, com.xx.blbl.session.SessionState session, NetworkManager networkManager) {
         super(context, R.style.DialogTheme);
         this.session = session;
         this.networkManager = networkManager;
@@ -194,7 +194,7 @@ public final class VideoActionsDialog extends AppCompatDialog
 
     @Override
     public void onClick(View view) {
-        if (!this.session.a) {
+        if (!this.session.isSignedIn) {
             MainActivity activity = activityOf(getContext());
             if (activity == null || activity.isFinishing()) {
                 return;
@@ -233,7 +233,7 @@ public final class VideoActionsDialog extends AppCompatDialog
                 model.setAid(VideoId.toAid(model.getBvid()));
             }
             this.networkManager.collection(model.getAid(), !this.collected,
-                    String.valueOf(this.session.i), new CollectionCallback());
+                    String.valueOf(this.session.defaultFavoriteId), new CollectionCallback());
             return;
         }
         if (view == this.buttonTriple) {
@@ -256,7 +256,7 @@ public final class VideoActionsDialog extends AppCompatDialog
             return true;
         }
         if (view == this.buttonCollection) {
-            this.networkManager.getFavoriteFolders(this.session.e, new FolderCallback(view));
+            this.networkManager.getFavoriteFolders(this.session.userMid, new FolderCallback(view));
         }
         return false;
     }
@@ -269,7 +269,7 @@ public final class VideoActionsDialog extends AppCompatDialog
                 return true;
             }
             if (this.buttonCollection.isFocused()) {
-                this.networkManager.getFavoriteFolders(this.session.e,
+                this.networkManager.getFavoriteFolders(this.session.userMid,
                         new FolderCallback(this.buttonCollection));
                 return true;
             }

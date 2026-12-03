@@ -20,14 +20,14 @@ import kotlinx.coroutines.CoroutineScope;
  * {@code Function2} to {@code Y5.c}, {@code Unit} to {@code O5.j} and
  * {@code ResultKt.throwOnFailure} to {@code kotlin.a.b}.</p>
  */
-public final class f extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
+public final class DiskCacheWriteContinuation extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     final String $key;
     final Serializable $obj;
     int label;
     final j this$0;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
-    public f(j jVar, String str, Serializable serializable, Continuation eVar) {
+    public DiskCacheWriteContinuation(j jVar, String str, Serializable serializable, Continuation eVar) {
         super(2, eVar);
         this.this$0 = jVar;
         this.$key = str;
@@ -36,12 +36,12 @@ public final class f extends SuspendLambda implements Function2<CoroutineScope, 
 
     @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
     public final Continuation create(Object obj, Continuation<?> eVar) {
-        return new f(this.this$0, this.$key, this.$obj, eVar);
+        return new DiskCacheWriteContinuation(this.this$0, this.$key, this.$obj, eVar);
     }
 
     @Override // kotlin.jvm.functions.Function2
     public final Object invoke(CoroutineScope scope, Continuation<? super Unit> continuation) {
-        f worker = (f) create(scope, continuation);
+        DiskCacheWriteContinuation worker = (DiskCacheWriteContinuation) create(scope, continuation);
         Unit unit = Unit.INSTANCE;
         worker.invokeSuspend(unit);
         return unit;
@@ -53,7 +53,7 @@ public final class f extends SuspendLambda implements Function2<CoroutineScope, 
             throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
         }
         ResultKt.throwOnFailure(obj);
-        this.this$0.V().m.b(this.$key, this.$obj);
+        this.this$0.V().diskCache.put(this.$key, this.$obj);
         return Unit.INSTANCE;
     }
 }

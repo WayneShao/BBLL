@@ -11,7 +11,7 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.appcompat.widget.LinearLayoutCompat
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.fragment.app.Fragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.xx.blbl.AppController
 import com.xx.blbl.R
@@ -99,7 +99,7 @@ abstract class j : Fragment() {
         // report android.os.Bundle for every screen.
         val screenName = javaClass.simpleName
         val screenClass = javaClass.name
-        val analytics = FirebaseAnalytics.getInstance(AppController.a.a())
+        val analytics = FirebaseAnalytics.getInstance(AppController.accessor.get())
         analytics.logEvent(
             "screen_view",
             Bundle().apply {
@@ -140,7 +140,7 @@ abstract class j : Fragment() {
     /** Writes [serializable] to this screen's cache entry off the main thread. */
     fun Z(serializable: Serializable) {
         V()
-        S().launch { V().m.b(T(), serializable) }
+        S().launch { V().diskCache.put(T(), serializable) }
     }
 
     /** Sets the title bar text. */
@@ -204,7 +204,7 @@ abstract class j : Fragment() {
             return
         }
         S().launch {
-            val data = V().m.a(T())
+            val data = V().diskCache.getObject(T())
             F0 = true
             if (data != null) {
                 D0.launch { X(data) }

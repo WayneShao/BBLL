@@ -21,10 +21,10 @@ object e {
                 if (list.isNotEmpty()) {
                     fragment.W()
                     if (page == 1) {
-                        fragment.O0.e(list)
+                        fragment.O0.replaceItems(list)
                         fragment.o0()
                     } else {
-                        fragment.O0.a(list)
+                        fragment.O0.appendItems(list)
                     }
                 }
             }

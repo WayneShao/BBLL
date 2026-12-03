@@ -37,7 +37,7 @@ import org.koin.java.KoinJavaComponent;
 public final class TabBarView extends FrameLayout implements View.OnClickListener, KoinComponent {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final Lazy<c5.d> a;
+    public final Lazy<com.xx.blbl.session.SessionState> a;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final ArrayList<AppCompatImageView> b;
@@ -69,7 +69,7 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
     public TabBarView(Context context, AttributeSet attributeSet) {
         super(context, attributeSet);
         Intrinsics.checkNotNullParameter(context, "context");
-        this.a = KoinJavaComponent.inject(c5.d.class, null, null);
+        this.a = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
         ArrayList<AppCompatImageView> arrayList = new ArrayList<>();
         this.b = arrayList;
         TypedValue typedValue = new TypedValue();
@@ -129,7 +129,7 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
         c();
     }
 
-    private c5.d getTempManager() {
+    private com.xx.blbl.session.SessionState getTempManager() {
         return this.a.getValue();
     }
 
@@ -151,12 +151,12 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
     /** Shipped avatar refresh: default avatar when signed out, else the account image. */
     public final void c() {
         AppCompatImageView appCompatImageView = this.e;
-        c5.d session = getTempManager();
-        if (!session.a) {
+        com.xx.blbl.session.SessionState session = getTempManager();
+        if (!session.isSignedIn) {
             AccountAvatar.loadDefault(appCompatImageView);
             return;
         }
-        String str = session.c;
+        String str = session.avatarUrl;
         if (TextUtils.isEmpty(str)) {
             return;
         }
@@ -189,17 +189,17 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
         }
         if (Intrinsics.areEqual(view, this.d)) {
             if (getContext() instanceof MainActivity) {
-                ((MainActivity) getContext()).w(new k(), "setting");
+                ((MainActivity) getContext()).pushFragment(new k(), "setting");
             }
             return;
         }
         if (Intrinsics.areEqual(view, this.e)) {
-            if (getTempManager().a) {
+            if (getTempManager().isSignedIn) {
                 // Shared with the "me" tab; shows the dialog exactly once
                 // through Presentation.show on both flavours.
                 AccountDialog.show(getContext());
             } else if (getContext() instanceof MainActivity) {
-                ((MainActivity) getContext()).v();
+                ((MainActivity) getContext()).openSignIn();
             }
         }
     }

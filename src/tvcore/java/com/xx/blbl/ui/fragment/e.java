@@ -78,8 +78,8 @@ public final class e implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
                                     case 0:
                                         k kVar5 = kVar2;
                                         String[] strArr3 = strArr2;
-                                        kVar5.G0.l = i8;
-                                        AppController.a.a().getSharedPreferences("BLBL", 0).edit().putInt("continuationPlayType", i8).apply();
+                                        kVar5.G0.continuationPlayType = i8;
+                                        AppController.accessor.get().getSharedPreferences("BLBL", 0).edit().putInt("continuationPlayType", i8).apply();
                                         k.j0(kVar5, 1, 3, strArr3[i8]);
                                         dialogInterface.dismiss();
                                         break;
@@ -99,7 +99,7 @@ public final class e implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
                                         } else if (i8 == 4) {
                                             code = AudioQuality.Lossless.getCode();
                                         }
-                                        AppController.a.a().getSharedPreferences("BLBL", 0).edit().putInt("defaultAudioTrack", code).apply();
+                                        AppController.accessor.get().getSharedPreferences("BLBL", 0).edit().putInt("defaultAudioTrack", code).apply();
                                         k.j0(kVar6, 1, 1, strArr4[i8]);
                                         dialogInterface.dismiss();
                                         break;
@@ -127,8 +127,8 @@ public final class e implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
                                     case 0:
                                         k kVar7 = kVar2;
                                         String[] strArr5 = strArr4;
-                                        kVar7.G0.l = i9;
-                                        AppController.a.a().getSharedPreferences("BLBL", 0).edit().putInt("continuationPlayType", i9).apply();
+                                        kVar7.G0.continuationPlayType = i9;
+                                        AppController.accessor.get().getSharedPreferences("BLBL", 0).edit().putInt("continuationPlayType", i9).apply();
                                         k.j0(kVar7, 1, 3, strArr5[i9]);
                                         dialogInterface.dismiss();
                                         break;
@@ -148,7 +148,7 @@ public final class e implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
                                         } else if (i9 == 4) {
                                             code = AudioQuality.Lossless.getCode();
                                         }
-                                        AppController.a.a().getSharedPreferences("BLBL", 0).edit().putInt("defaultAudioTrack", code).apply();
+                                        AppController.accessor.get().getSharedPreferences("BLBL", 0).edit().putInt("defaultAudioTrack", code).apply();
                                         k.j0(kVar8, 1, 1, strArr6[i9]);
                                         dialogInterface.dismiss();
                                         break;
@@ -275,16 +275,16 @@ public final class e implements NetResultCallback, com.xx.blbl.ui.adapter.OnItem
             }
             jVar.notifyItemChanged(4);
             if (zoneModel.getCountry().length() > 0) {
-                FirebaseAnalytics.getInstance(AppController.a.a()).setUserProperty("country", zoneModel.getCountry());
+                FirebaseAnalytics.getInstance(AppController.accessor.get()).setUserProperty("country", zoneModel.getCountry());
             }
             if (zoneModel.getCity().length() > 0) {
-                FirebaseAnalytics.getInstance(AppController.a.a()).setUserProperty("city", zoneModel.getCity());
+                FirebaseAnalytics.getInstance(AppController.accessor.get()).setUserProperty("city", zoneModel.getCity());
             }
             if (zoneModel.getProvince().length() > 0) {
-                FirebaseAnalytics.getInstance(AppController.a.a()).setUserProperty("province", zoneModel.getProvince());
+                FirebaseAnalytics.getInstance(AppController.accessor.get()).setUserProperty("province", zoneModel.getProvince());
             }
             if (zoneModel.getIsp().length() > 0) {
-                FirebaseAnalytics.getInstance(AppController.a.a()).setUserProperty("isp", zoneModel.getIsp());
+                FirebaseAnalytics.getInstance(AppController.accessor.get()).setUserProperty("isp", zoneModel.getIsp());
             }
         }
     }

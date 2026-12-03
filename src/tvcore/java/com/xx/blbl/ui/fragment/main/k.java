@@ -32,7 +32,7 @@ public final class k extends RecyclerView.OnScrollListener {
                     if (!lVar.Y0 && lVar.W0 <= iA1 + lVar.X0 && lVar.Z0) {
                         lVar.a1++;
                         lVar.Y0 = true;
-                        lVar.M0.getValue().getFollowing(String.valueOf(lVar.N0.e), lVar.a1, new FollowingPageCallback(lVar, 1));
+                        lVar.M0.getValue().getFollowing(String.valueOf(lVar.N0.userMid), lVar.a1, new FollowingPageCallback(lVar, 1));
                         break;
                     }
                 }

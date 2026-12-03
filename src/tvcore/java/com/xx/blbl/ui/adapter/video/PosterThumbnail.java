@@ -52,7 +52,7 @@ public final class PosterThumbnail {
         if (!startsWith(https, "https")) {
             https = url.replace("http", "https");
         }
-        int quality = config().n;
+        int quality = config().imageQualityLevel;
         if (quality == 0) {
             return https + "@160w_213h_1c.webp";
         }
@@ -74,7 +74,7 @@ public final class PosterThumbnail {
     }
 
     /** Shipped lazy {@code p020c5.d} lookup. */
-    private static c5.d config() {
+    private static com.xx.blbl.session.SessionState config() {
         return CONFIG.getValue();
     }
 
@@ -83,8 +83,8 @@ public final class PosterThumbnail {
         return NETWORK.getValue();
     }
 
-    private static final Lazy<c5.d> CONFIG =
-            KoinJavaComponent.inject(c5.d.class, null, null);
+    private static final Lazy<com.xx.blbl.session.SessionState> CONFIG =
+            KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     private static final Lazy<NetworkManager> NETWORK =
             KoinJavaComponent.inject(NetworkManager.class, null, null);
 }

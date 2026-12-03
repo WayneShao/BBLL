@@ -49,45 +49,42 @@ import org.greenrobot.eventbus.ThreadMode;
 /* JADX INFO: loaded from: classes.dex */
 public final class MainActivity extends FragmentActivity {
 
-    /* JADX INFO: renamed from: b0, reason: collision with root package name */
-    public static final /* synthetic */ int b0 = 0;
-
     /* JADX INFO: renamed from: S, reason: collision with root package name */
-    public TabBarView S;
+    public TabBarView leftTabView;
 
     /* JADX INFO: renamed from: T, reason: collision with root package name */
-    public View T;
+    public View tabDivider;
 
     /* JADX INFO: renamed from: U, reason: collision with root package name */
-    public final ArrayList<Fragment> U;
+    public final ArrayList<Fragment> tabFragments;
 
     /* JADX INFO: renamed from: V, reason: collision with root package name */
-    public int V;
+    public int currentTabIndex;
 
     /* JADX INFO: renamed from: W, reason: collision with root package name */
-    public long W;
+    public long lastBackPressTimeMs;
 
     /* JADX INFO: renamed from: X, reason: collision with root package name */
-    public final Lazy<NetworkManager> X;
+    public final Lazy<NetworkManager> networkManager;
 
     /* JADX INFO: renamed from: Y, reason: collision with root package name */
-    private final Lazy<c5.d> session;
+    private final Lazy<com.xx.blbl.session.SessionState> session;
 
     private int themePreference;
 
     /* JADX INFO: renamed from: a0, reason: collision with root package name */
-    public final WeakReference<MainActivity> a0;
+    public final WeakReference<MainActivity> selfRef;
 
     public MainActivity() {
-        this.U = new ArrayList<>();
-        this.X = KoinJavaComponent.inject(NetworkManager.class, null, null);
-        this.session = KoinJavaComponent.inject(c5.d.class, null, null);
+        this.tabFragments = new ArrayList<>();
+        this.networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
+        this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
         this.themePreference = AppController.getInstance().getSharedPreferences("BLBL", MODE_PRIVATE).getInt("theme", 1);
-        this.a0 = new WeakReference<>(this);
+        this.selfRef = new WeakReference<>(this);
     }
 
     /* JADX WARN: Type inference failed for: r0v0, types: [O5.c, java.lang.Object] */
-    public final c5.d l() {
+    public final com.xx.blbl.session.SessionState getSession() {
         return session.getValue();
     }
 
@@ -158,13 +155,13 @@ public final class MainActivity extends FragmentActivity {
                     j7.k0();
                     return;
                 }
-                TabBarView tabBarView = this.S;
+                TabBarView tabBarView = this.leftTabView;
                 if (tabBarView == null) {
                     Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                     throw null;
                 }
                 tabBarView.a(0);
-                t(0);
+                switchTab(0);
                 return;
             }
         }
@@ -184,19 +181,19 @@ public final class MainActivity extends FragmentActivity {
             view.requestFocus();
         }
         if (getSupportFragmentManager().getBackStackEntryCount() <= 1) {
-            u(true);
+            setLeftTabVisible(true);
         }
         if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
             super.onBackPressed();
         } else {
-            if (System.currentTimeMillis() - this.W <= 2000) {
+            if (System.currentTimeMillis() - this.lastBackPressTimeMs <= 2000) {
                 finish();
                 return;
             }
             if (!isFinishing()) {
                 com.xx.blbl.ui.view.InAppToast.show(this, getString(com.xx.blbl.R.string.app_exit), 0);
             }
-            this.W = System.currentTimeMillis();
+            this.lastBackPressTimeMs = System.currentTimeMillis();
         }
     }
 
@@ -255,17 +252,17 @@ public final class MainActivity extends FragmentActivity {
         View viewFindViewById = findViewById(com.xx.blbl.R.id.myTabView);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
         TabBarView tabBarView = (TabBarView) viewFindViewById;
-        this.S = tabBarView;
-        tabBarView.setOnTabClick(new n(this));
+        this.leftTabView = tabBarView;
+        tabBarView.setOnTabClick(new MainTabClickListener(this));
         View viewFindViewById2 = findViewById(com.xx.blbl.R.id.divide);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
-        this.T = viewFindViewById2;
+        this.tabDivider = viewFindViewById2;
         View viewFindViewById3 = findViewById(com.xx.blbl.R.id.mainBackgroundImage);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById3, "findViewById(...)");
         ((AppCompatImageView) viewFindViewById3).setVisibility(themePreference == 3 ? View.VISIBLE : View.GONE);
         Fragment componentCallbacksC0311xF = getSupportFragmentManager().findFragmentByTag("tab0");
         boolean z8 = componentCallbacksC0311xF instanceof com.xx.blbl.ui.fragment.main.n;
-        ArrayList<Fragment> arrayList = this.U;
+        ArrayList<Fragment> arrayList = this.tabFragments;
         if (z8) {
             arrayList.add(componentCallbacksC0311xF);
         } else {
@@ -318,13 +315,13 @@ public final class MainActivity extends FragmentActivity {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        TabBarView tabBarView2 = this.S;
+        TabBarView tabBarView2 = this.leftTabView;
         if (tabBarView2 == null) {
             Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
             throw null;
         }
         tabBarView2.a(i4);
-        t(i4);
+        switchTab(i4);
         List listP = getSupportFragmentManager().getFragments();
         Intrinsics.checkNotNullExpressionValue(listP, "getFragments(...)");
         if (!listP.isEmpty()) {
@@ -338,59 +335,59 @@ public final class MainActivity extends FragmentActivity {
             }
             if (lVar != null) {
                 if (lVar instanceof com.xx.blbl.ui.fragment.main.n) {
-                    TabBarView tabBarView3 = this.S;
+                    TabBarView tabBarView3 = this.leftTabView;
                     if (tabBarView3 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
                     tabBarView3.a(0);
-                    this.V = 0;
+                    this.currentTabIndex = 0;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.a) {
-                    TabBarView tabBarView4 = this.S;
+                    TabBarView tabBarView4 = this.leftTabView;
                     if (tabBarView4 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
                     tabBarView4.a(1);
-                    this.V = 1;
+                    this.currentTabIndex = 1;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.l) {
-                    TabBarView tabBarView5 = this.S;
+                    TabBarView tabBarView5 = this.leftTabView;
                     if (tabBarView5 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
                     tabBarView5.a(2);
-                    this.V = 2;
+                    this.currentTabIndex = 2;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.o) {
-                    TabBarView tabBarView6 = this.S;
+                    TabBarView tabBarView6 = this.leftTabView;
                     if (tabBarView6 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
                     tabBarView6.a(3);
-                    this.V = 3;
+                    this.currentTabIndex = 3;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.p) {
-                    TabBarView tabBarView7 = this.S;
+                    TabBarView tabBarView7 = this.leftTabView;
                     if (tabBarView7 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
                     tabBarView7.a(4);
-                    this.V = 4;
+                    this.currentTabIndex = 4;
                 } else if (lVar instanceof J) {
-                    TabBarView tabBarView8 = this.S;
+                    TabBarView tabBarView8 = this.leftTabView;
                     if (tabBarView8 == null) {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
                     tabBarView8.a(5);
-                    this.V = 5;
+                    this.currentTabIndex = 5;
                 }
             }
             List listP3 = getSupportFragmentManager().getFragments();
             Intrinsics.checkNotNullExpressionValue(listP3, "getFragments(...)");
             if (!(CollectionsKt.last(listP3) instanceof com.xx.blbl.ui.fragment.l)) {
-                u(false);
+                setLeftTabVisible(false);
             }
         }
         // The shipped build's update-track setup was inert: it only logged when
@@ -414,8 +411,8 @@ public final class MainActivity extends FragmentActivity {
         Distribute.disableAutomaticCheckForUpdate();
         try {
             Point viewport = PlaybackViewport.measure(this);
-            l().j = viewport.x;
-            l().k = viewport.y;
+            getSession().videoWidth = viewport.x;
+            getSession().videoHeight = viewport.y;
             AppAnalytics.displayProperties(viewport.x, viewport.y);
             if (fullscreen) {
                 Window window = getWindow();
@@ -446,7 +443,7 @@ public final class MainActivity extends FragmentActivity {
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
     public final void onDestroy() {
         Presentation.destroy(this);
-        this.U.clear();
+        this.tabFragments.clear();
         super.onDestroy();
     }
 
@@ -489,7 +486,7 @@ public final class MainActivity extends FragmentActivity {
     }
 
     private void refreshProfile() {
-        X.getValue().getUserDetailInfo(new AccountProfileCallback(this));
+        networkManager.getValue().getUserDetailInfo(new AccountProfileCallback(this));
     }
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
@@ -498,14 +495,14 @@ public final class MainActivity extends FragmentActivity {
         EventBus.getDefault().unregister(this);
     }
 
-    public final void t(int i4) {
+    public final void switchTab(int i4) {
         FragmentManager fragmentManager = getSupportFragmentManager();
         Intrinsics.checkNotNullExpressionValue(fragmentManager, "getSupportFragmentManager(...)");
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setCustomAnimations(com.xx.blbl.R.anim.nav_default_enter_anim, com.xx.blbl.R.anim.nav_default_exit_anim, com.xx.blbl.R.anim.nav_default_pop_enter_anim, com.xx.blbl.R.anim.nav_default_pop_exit_anim);
-        Fragment fragment = U.get(i4);
-        Fragment previous = U.get(this.V);
-        this.V = i4;
+        Fragment fragment = tabFragments.get(i4);
+        Fragment previous = tabFragments.get(this.currentTabIndex);
+        this.currentTabIndex = i4;
         transaction.hide(previous);
         if (!fragment.isAdded()) {
             String str = "tab" + i4;
@@ -518,29 +515,29 @@ public final class MainActivity extends FragmentActivity {
         AppAnalytics.event("clickTab" + i4, "tab" + i4);
     }
 
-    public final void u(boolean z7) {
+    public final void setLeftTabVisible(boolean z7) {
         if (z7) {
             Animation animationLoadAnimation = AnimationUtils.loadAnimation(this, com.xx.blbl.R.anim.slide_in_to_left);
             Intrinsics.checkNotNullExpressionValue(animationLoadAnimation, "loadAnimation(...)");
-            TabBarView tabBarView = this.S;
+            TabBarView tabBarView = this.leftTabView;
             if (tabBarView == null) {
                 Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                 throw null;
             }
             if (tabBarView.getVisibility() == 8) {
-                TabBarView tabBarView2 = this.S;
+                TabBarView tabBarView2 = this.leftTabView;
                 if (tabBarView2 == null) {
                     Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                     throw null;
                 }
                 tabBarView2.setVisibility(0);
-                View view = this.T;
+                View view = this.tabDivider;
                 if (view == null) {
                     Intrinsics.throwUninitializedPropertyAccessException("divide");
                     throw null;
                 }
                 view.setVisibility(0);
-                TabBarView tabBarView3 = this.S;
+                TabBarView tabBarView3 = this.leftTabView;
                 if (tabBarView3 != null) {
                     tabBarView3.startAnimation(animationLoadAnimation);
                     return;
@@ -553,25 +550,25 @@ public final class MainActivity extends FragmentActivity {
         }
         Animation animationLoadAnimation2 = AnimationUtils.loadAnimation(this, com.xx.blbl.R.anim.slide_out_to_left);
         Intrinsics.checkNotNullExpressionValue(animationLoadAnimation2, "loadAnimation(...)");
-        TabBarView tabBarView4 = this.S;
+        TabBarView tabBarView4 = this.leftTabView;
         if (tabBarView4 == null) {
             Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
             throw null;
         }
         if (tabBarView4.getVisibility() == 0) {
-            TabBarView tabBarView5 = this.S;
+            TabBarView tabBarView5 = this.leftTabView;
             if (tabBarView5 == null) {
                 Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                 throw null;
             }
             tabBarView5.setVisibility(8);
-            View view2 = this.T;
+            View view2 = this.tabDivider;
             if (view2 == null) {
                 Intrinsics.throwUninitializedPropertyAccessException("divide");
                 throw null;
             }
             view2.setVisibility(8);
-            TabBarView tabBarView6 = this.S;
+            TabBarView tabBarView6 = this.leftTabView;
             if (tabBarView6 != null) {
                 tabBarView6.startAnimation(animationLoadAnimation2);
             } else {
@@ -581,16 +578,16 @@ public final class MainActivity extends FragmentActivity {
         }
     }
 
-    public final void v() {
-        w(new com.xx.blbl.ui.fragment.user.i(), "signIn");
+    public final void openSignIn() {
+        pushFragment(new com.xx.blbl.ui.fragment.user.i(), "signIn");
     }
 
-    public final void w(Fragment fragment, String str) {
+    public final void pushFragment(Fragment fragment, String str) {
         View view;
         FragmentManager fragmentManager = getSupportFragmentManager();
         Intrinsics.checkNotNullExpressionValue(fragmentManager, "getSupportFragmentManager(...)");
         FragmentTransaction transaction = fragmentManager.beginTransaction();
-        Fragment current = U.get(V);
+        Fragment current = tabFragments.get(currentTabIndex);
         if (current.isVisible()) {
             transaction.hide(current);
         }
@@ -615,7 +612,7 @@ public final class MainActivity extends FragmentActivity {
         transaction.addToBackStack(str);
         transaction.show(fragment);
         transaction.commit();
-        u(false);
+        setLeftTabVisible(false);
         AppAnalytics.event("startFragment", str);
     }
 }

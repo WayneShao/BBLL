@@ -77,7 +77,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private RecyclerView recyclerView;
     private int screenPartParam;
     private List<SubtitleInfoModel> subtitles;
-    private final c5.d tempManager;
+    private final com.xx.blbl.session.SessionState tempManager;
     private List<? extends VideoCodecEnum> videoCodecs;
     private List<? extends VideoQuality> videoQualities;
     public static final Companion Companion = new Companion(null);
@@ -113,7 +113,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     public MyPlayerSettingView(Context context, AttributeSet attributeSet, int i4) {
         super(context, attributeSet, i4);
         Intrinsics.checkNotNullParameter(context, "context");
-        this.tempManager = getKoin().get(Reflection.getOrCreateKotlinClass(c5.d.class), null, null);
+        this.tempManager = getKoin().get(Reflection.getOrCreateKotlinClass(com.xx.blbl.session.SessionState.class), null, null);
         this.menuLevel = 1;
         this.mainSettingList = new ArrayList<>();
         this.currentSpeed = 1.0f;
@@ -1023,7 +1023,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             String string2 = getContext().getString(com.xx.blbl.R.string.video_quality);
             Intrinsics.checkNotNullExpressionValue(string2, "getString(...)");
             playerSettingModel.setTitle(string2);
-            if (i4 == 80 && this.tempManager.b) {
+            if (i4 == 80 && this.tempManager.isVip) {
                 string = getContext().getString(com.xx.blbl.R.string.more_quality_tip);
                 Intrinsics.checkNotNullExpressionValue(string, "getString(...)");
             } else {

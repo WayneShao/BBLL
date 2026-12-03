@@ -6,7 +6,7 @@ import androidx.appcompat.widget.AppCompatButton;
 import androidx.appcompat.widget.AppCompatImageView;
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.recyclerview.widget.RecyclerView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.bumptech.glide.Glide;
 import com.xx.blbl.R;
 import com.xx.blbl.model.episode.EpisodeModel;
@@ -38,8 +38,8 @@ import org.koin.java.KoinJavaComponent;
  */
 final class SeriesHeaderHolder extends RecyclerView.ViewHolder {
 
-    private static final Lazy<d> CONFIG =
-            KoinJavaComponent.inject(d.class, null, null);
+    private static final Lazy<SessionState> CONFIG =
+            KoinJavaComponent.inject(SessionState.class, null, null);
 
     private static final Lazy<NetworkManager> NETWORK =
             KoinJavaComponent.inject(NetworkManager.class, null, null);
@@ -175,7 +175,7 @@ final class SeriesHeaderHolder extends RecyclerView.ViewHolder {
             return;
         }
         Context context = this.itemView.getContext();
-        if (!CONFIG.getValue().a) {
+        if (!CONFIG.getValue().isSignedIn) {
             InAppToast.show(context, context.getString(R.string.need_sign_in), 0);
             return;
         }

@@ -162,7 +162,7 @@ public final class VideoPlayerFragment extends Fragment {
     public final com.xx.blbl.player.PlaybackController controller = new com.xx.blbl.player.PlaybackController(this);
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
-    public final c5.d appSession = KoinJavaComponent.get(c5.d.class);
+    public final com.xx.blbl.session.SessionState appSession = KoinJavaComponent.get(com.xx.blbl.session.SessionState.class);
 
     /* JADX INFO: renamed from: L0, reason: collision with root package name */
     public final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -390,7 +390,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (f7 != null) {
             eVar.resumePositionMs = f7.getCurrentPosition();
         }
-        if (((VideoQuality) arrayList.get(i4)).getCode() > 64 && !uVar.appSession.b && (mainActivityH = ((MainActivity) uVar.getActivity())) != null) {
+        if (((VideoQuality) arrayList.get(i4)).getCode() > 64 && !uVar.appSession.isVip && (mainActivityH = ((MainActivity) uVar.getActivity())) != null) {
             com.xx.blbl.ui.view.InAppToast.show(mainActivityH, uVar.getString(com.xx.blbl.R.string.change_resolution_need_vip), 0);
         }
         Object obj2 = arrayList.get(i4);
@@ -916,7 +916,7 @@ public final class VideoPlayerFragment extends Fragment {
                 myPlayerView10.showHideLiveSettingButton(false);
             }
             if (this.player == null) {
-                ExoPlayer f12 = BbllMediaSources.createPlayer(AppController.a.a(), videoRequestHeaders());
+                ExoPlayer f12 = BbllMediaSources.createPlayer(AppController.accessor.get(), videoRequestHeaders());
                 this.player = f12;
                 DiagnosticsSession.attach(f12);
                 MyPlayerView myPlayerView11 = this.playerView;
@@ -1297,7 +1297,7 @@ public final class VideoPlayerFragment extends Fragment {
             }
             if (this.player == null) {
                 Map<String, String> map = PlaybackHeaders.live(eVar.currentVideo);
-                ExoPlayer f7 = BbllMediaSources.createPlayer(AppController.a.a(), map);
+                ExoPlayer f7 = BbllMediaSources.createPlayer(AppController.accessor.get(), map);
                 this.player = f7;
                 DiagnosticsSession.attach(f7);
                 MyPlayerView myPlayerView11 = this.playerView;
@@ -1421,7 +1421,7 @@ public final class VideoPlayerFragment extends Fragment {
             if (eVar.playbackType == 2 || (videoModel = eVar.currentVideo) == null) {
                 return;
             }
-            eVar.network().playHeartbeat(videoModel, eVar.appSession.e, jH, i4, eVar.playbackStartMs, eVar.seasonType, new NetResultCallback<BaseResponse<String>>() {
+            eVar.network().playHeartbeat(videoModel, eVar.appSession.userMid, jH, i4, eVar.playbackStartMs, eVar.seasonType, new NetResultCallback<BaseResponse<String>>() {
                 @Override // com.xx.blbl.network.NetResultCallback
                 public void onFailure(Throwable th) {
                 }
@@ -1886,7 +1886,7 @@ public final class VideoPlayerFragment extends Fragment {
         }
         long remaining = player.getDuration() - player.getCurrentPosition();
         if (remaining < 12000L && !eVar.nextBannerShown && !eVar.isInteractiveVideo) {
-            if (this.appSession.l == ContinuationPlayEnum.Disable.getOrder()) {
+            if (this.appSession.continuationPlayType == ContinuationPlayEnum.Disable.getOrder()) {
                 return;
             }
             int continuationMode = eVar.playbackType;
@@ -2126,7 +2126,7 @@ public final class VideoPlayerFragment extends Fragment {
             }
         }
         eVar.context = getContext();
-        VideoQuality videoQuality = this.appSession.a ? VideoQuality.Q480P : VideoQuality.Q480P;
+        VideoQuality videoQuality = this.appSession.isSignedIn ? VideoQuality.Q480P : VideoQuality.Q480P;
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(videoQuality, "<set-?>");
         eVar.selectedVideoQuality = videoQuality;
     }

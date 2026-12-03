@@ -1,7 +1,7 @@
 package com.xx.blbl.network
 
 import android.content.Context
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import com.xx.blbl.AppController
 import okhttp3.CookieJar
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -50,7 +50,7 @@ class LegacySessionStartupTest {
         assertTrue(jar.loadForRequest("https://unrelated.invalid/".toHttpUrl()).isEmpty())
         assertEquals(record, prefs.getString(key, null))
         val session = koin.get<SessionState>()
-        assertEquals("offline profile", session.d)
-        assertFalse("A cached identity is not server confirmation of login", session.a)
+        assertEquals("offline profile", session.nickname)
+        assertFalse("A cached identity is not server confirmation of login", session.isSignedIn)
     }
 }

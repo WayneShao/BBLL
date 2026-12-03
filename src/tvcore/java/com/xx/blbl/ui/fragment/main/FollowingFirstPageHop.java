@@ -88,7 +88,7 @@ public final class FollowingFirstPageHop extends SuspendLambda implements Functi
             lVar.O0 = 1;
             lVar.P0 = 0L;
             l.j0(lVar);
-            BuildersKt.launch(lVar.S(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new com.xx.blbl.ui.f(lVar, "dynamicUserCacheList", (Serializable) items, null));
+            BuildersKt.launch(lVar.S(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new com.xx.blbl.ui.DiskCacheWriteContinuation(lVar, "dynamicUserCacheList", (Serializable) items, null));
             lVar.Z0 = true;
             restored = true;
         }
@@ -97,7 +97,7 @@ public final class FollowingFirstPageHop extends SuspendLambda implements Functi
             lVar2.a1 = 1;
             lVar2.Z0 = true;
             lVar2.Y0 = true;
-            lVar2.M0.getValue().getFollowing(String.valueOf(lVar2.N0.e), lVar2.a1, new FollowingPageCallback(lVar2, 1));
+            lVar2.M0.getValue().getFollowing(String.valueOf(lVar2.N0.userMid), lVar2.a1, new FollowingPageCallback(lVar2, 1));
         }
         this.this$0.e0(false);
         return Unit.INSTANCE;

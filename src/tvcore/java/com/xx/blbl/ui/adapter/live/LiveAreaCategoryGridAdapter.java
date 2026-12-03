@@ -26,14 +26,14 @@ import com.xx.blbl.ui.adapter.video.ItemClick;
  * application context, {@code asDrawable()}, URL, {@code into(imageView)}. The
  * caption is the name when present, then the title overrides it when present.</p>
  */
-public final class LiveAreaCategoryGridAdapter extends com.xx.blbl.ui.b implements ItemClick {
+public final class LiveAreaCategoryGridAdapter extends com.xx.blbl.ui.BaseListAdapter implements ItemClick {
 
     public LiveAreaCategoryGridAdapter() {
-        this.c = false;
+        this.hasMore = false;
     }
 
     @Override // com.xx.blbl.ui.b
-    public RecyclerView.ViewHolder d(ViewGroup viewGroup, int i4) {
+    public RecyclerView.ViewHolder onCreateItemViewHolder(ViewGroup viewGroup, int i4) {
         View view = LayoutInflater.from(viewGroup.getContext())
                 .inflate(R.layout.cell_user, viewGroup, false);
         return new LiveAreaCategoryHolder(view, this);
@@ -42,12 +42,12 @@ public final class LiveAreaCategoryGridAdapter extends com.xx.blbl.ui.b implemen
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i4) {
         Presentation.bound(holder.itemView);
-        Object item = c(i4);
+        Object item = getItem(i4);
         if (!(holder instanceof LiveAreaCategoryHolder) || item == null) {
             return;
         }
         LiveAreaCategory category = (LiveAreaCategory) item;
-        Glide.with(AppController.a.a())
+        Glide.with(AppController.accessor.get())
                 .asDrawable()
                 .load(category.getPic())
                 .into(((LiveAreaCategoryHolder) holder).imageView);
@@ -62,7 +62,7 @@ public final class LiveAreaCategoryGridAdapter extends com.xx.blbl.ui.b implemen
 
     @Override // com.xx.blbl.ui.adapter.video.ItemClick
     public void onClick(View view, int position) {
-        Object item = c(position);
+        Object item = getItem(position);
         if (item != null) {
             LiveAreaCategoryNavigator.open(view.getContext(), (LiveAreaCategory) item);
         }

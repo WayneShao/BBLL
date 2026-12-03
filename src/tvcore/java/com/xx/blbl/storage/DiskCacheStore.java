@@ -20,29 +20,29 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@code com.xx.blbl.ui.fragment.h} purges the cache from the settings screen
  * through {@link #e}, {@link #a} and {@link #f}.</p>
  */
-public final class b {
+public final class DiskCacheStore {
 
     /** Cache directory. */
-    public final File f;
+    public final File cacheDir;
 
     /** File to last-modified mapping used for the eviction order. */
-    public final Map e = Collections.synchronizedMap(new HashMap());
+    public final Map lastUsageDates = Collections.synchronizedMap(new HashMap());
 
     /** Maximum total size in bytes. */
-    public final long c = 50000000L;
+    public final long sizeLimitBytes = 50000000L;
 
     /** Maximum number of cache files. */
-    public final int d = Integer.MAX_VALUE;
+    public final int countLimit = Integer.MAX_VALUE;
 
     /** Current total size in bytes. */
-    public final AtomicLong a = new AtomicLong();
+    public final AtomicLong cacheSizeBytes = new AtomicLong();
 
     /** Current number of cache files. */
-    public final AtomicInteger b = new AtomicInteger();
+    public final AtomicInteger cacheCount = new AtomicInteger();
 
-    public b(File file) {
-        this.f = file;
-        new Thread(new a(this)).start();
+    public DiskCacheStore(File file) {
+        this.cacheDir = file;
+        new Thread(new DiskCacheInitializer(this)).start();
     }
 
     /**
@@ -54,31 +54,31 @@ public final class b {
      * {@link #b()} returns {@code 0} for an empty map; callers are expected to
      * have at least one registered entry whenever a cap is exceeded.</p>
      */
-    public static void a(b owner, File file) {
+    public static void registerFile(DiskCacheStore owner, File file) {
         AtomicLong size;
-        AtomicInteger count = owner.b;
+        AtomicInteger count = owner.cacheCount;
         int current = count.get();
         while (true) {
             int next = current + 1;
-            size = owner.a;
-            if (next <= owner.d) {
+            size = owner.cacheSizeBytes;
+            if (next <= owner.countLimit) {
                 break;
             }
-            size.addAndGet(-owner.b());
+            size.addAndGet(-owner.evictOldest());
             current = count.addAndGet(-1);
         }
         count.addAndGet(1);
 
         long length = file.length();
         long total = size.get();
-        while (total + length > owner.c) {
-            total = size.addAndGet(-owner.b());
+        while (total + length > owner.sizeLimitBytes) {
+            total = size.addAndGet(-owner.evictOldest());
         }
         size.addAndGet(length);
 
         long now = System.currentTimeMillis();
         file.setLastModified(now);
-        owner.e.put(file, Long.valueOf(now));
+        owner.lastUsageDates.put(file, Long.valueOf(now));
     }
 
     /**
@@ -89,14 +89,14 @@ public final class b {
      * succeeded; that is preserved so a failed delete cannot silently shrink
      * the accounting.</p>
      */
-    public final long b() {
-        if (this.e.isEmpty()) {
+    public final long evictOldest() {
+        if (this.lastUsageDates.isEmpty()) {
             return 0L;
         }
-        Set<Map.Entry> entries = this.e.entrySet();
+        Set<Map.Entry> entries = this.lastUsageDates.entrySet();
         File victim = null;
         Long oldest = null;
-        synchronized (this.e) {
+        synchronized (this.lastUsageDates) {
             for (Map.Entry entry : entries) {
                 if (victim == null) {
                     victim = (File) entry.getKey();
@@ -112,7 +112,7 @@ public final class b {
         }
         long length = victim.length();
         if (victim.delete()) {
-            this.e.remove(victim);
+            this.lastUsageDates.remove(victim);
         }
         return length;
     }

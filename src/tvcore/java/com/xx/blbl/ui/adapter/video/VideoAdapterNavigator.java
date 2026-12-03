@@ -39,13 +39,13 @@ public final class VideoAdapterNavigator {
             return;
         }
         MainActivity activity = (MainActivity) context;
-        if (activity.l().o && detailAllowed) {
+        if (activity.getSession().showVideoDetail && detailAllowed) {
             p fragment = new p();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", model);
             bundle.putSerializable("list", (Serializable) list);
             fragment.setArguments(bundle);
-            activity.w(fragment, TAG_DETAIL);
+            activity.pushFragment(fragment, TAG_DETAIL);
             return;
         }
         VideoPlayerFragment fragment2 = new VideoPlayerFragment();
@@ -53,7 +53,7 @@ public final class VideoAdapterNavigator {
         bundle2.putSerializable("model", model);
         bundle2.putSerializable("list", (Serializable) list);
         fragment2.setArguments(bundle2);
-        activity.w(fragment2, TAG_PLAYER);
+        activity.pushFragment(fragment2, TAG_PLAYER);
     }
 
     /** Shipped {@code C5.g.b(Context, VideoModel, boolean)}. */
@@ -62,19 +62,19 @@ public final class VideoAdapterNavigator {
             return;
         }
         MainActivity activity = (MainActivity) context;
-        if (activity.l().o && detailAllowed) {
+        if (activity.getSession().showVideoDetail && detailAllowed) {
             p fragment = new p();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", model);
             fragment.setArguments(bundle);
-            activity.w(fragment, TAG_DETAIL);
+            activity.pushFragment(fragment, TAG_DETAIL);
             return;
         }
         VideoPlayerFragment fragment2 = new VideoPlayerFragment();
         Bundle bundle2 = new Bundle();
         bundle2.putSerializable("model", model);
         fragment2.setArguments(bundle2);
-        activity.w(fragment2, TAG_PLAYER);
+        activity.pushFragment(fragment2, TAG_PLAYER);
     }
 
     /** Shipped {@code C5.g.d(Context, HistoryVideoModel)}. */
@@ -87,12 +87,12 @@ public final class VideoAdapterNavigator {
             return;
         }
         boolean live = isLive(historyVideoModel);
-        if (activity.l().o && !live) {
+        if (activity.getSession().showVideoDetail && !live) {
             p fragment = new p();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
             fragment.setArguments(bundle);
-            activity.w(fragment, TAG_DETAIL);
+            activity.pushFragment(fragment, TAG_DETAIL);
             return;
         }
         VideoPlayerFragment fragment2 = new VideoPlayerFragment();
@@ -100,7 +100,7 @@ public final class VideoAdapterNavigator {
         bundle2.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
         bundle2.putLong("progress", historyVideoModel.getProgress() * ((long) 1000));
         fragment2.setArguments(bundle2);
-        activity.w(fragment2, TAG_PLAYER);
+        activity.pushFragment(fragment2, TAG_PLAYER);
     }
 
     /** Shipped {@code C5.g.e(Context, HistoryVideoModel, ArrayList)}. */
@@ -114,13 +114,13 @@ public final class VideoAdapterNavigator {
             return;
         }
         boolean live = isLive(historyVideoModel);
-        if (!activity.l().o || live) {
+        if (!activity.getSession().showVideoDetail || live) {
             VideoPlayerFragment fragment = new VideoPlayerFragment();
             Bundle bundle = new Bundle();
             bundle.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
             bundle.putSerializable("list", (Serializable) VideoModels.fromHistoryList(list));
             fragment.setArguments(bundle);
-            activity.w(fragment, TAG_PLAYER);
+            activity.pushFragment(fragment, TAG_PLAYER);
             return;
         }
         p fragment2 = new p();
@@ -128,7 +128,7 @@ public final class VideoAdapterNavigator {
         bundle2.putSerializable("model", VideoModels.fromHistory(historyVideoModel));
         bundle2.putSerializable("list", (Serializable) VideoModels.fromHistoryList(list));
         fragment2.setArguments(bundle2);
-        activity.w(fragment2, TAG_DETAIL);
+        activity.pushFragment(fragment2, TAG_DETAIL);
     }
 
     /**
@@ -152,7 +152,7 @@ public final class VideoAdapterNavigator {
                 bundle.putLong("seasonId", seasonId);
                 bundle.putSerializable("title", title);
                 fragment.setArguments(bundle);
-                activity.w(fragment, TAG_SERIES);
+                activity.pushFragment(fragment, TAG_SERIES);
                 return true;
             }
         } catch (Exception e) {

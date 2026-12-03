@@ -106,8 +106,8 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
                     }
-                    adapter.e(list);
-                    adapter.c = true;
+                    adapter.replaceItems(list);
+                    adapter.hasMore = true;
                     cVar.V0 = true;
                     RecyclerView recyclerView = cVar.G0;
                     if (recyclerView == null) {
@@ -121,7 +121,7 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
                     }
-                    adapter2.a(list);
+                    adapter2.appendItems(list);
                 }
                 if (list.size() < 24) {
                     e5.a adapter3 = cVar.I0;
@@ -129,7 +129,7 @@ public final class a implements NetResultCallback<BaseResponse<GetAllSeriesWrapp
                         kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                         throw null;
                     }
-                    adapter3.c = false;
+                    adapter3.hasMore = false;
                     cVar.V0 = false;
                 }
             } else if (cVar.U0 == 1) {

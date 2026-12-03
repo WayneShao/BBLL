@@ -55,7 +55,7 @@ public final class DynamicTabFirstLoad extends SuspendLambda implements Function
         }
         ResultKt.throwOnFailure(obj);
         l lVar = this.this$0;
-        if (!lVar.U0 && (objA = lVar.N0.m.a("dynamicUserCacheList")) != null) {
+        if (!lVar.U0 && (objA = lVar.N0.diskCache.getObject("dynamicUserCacheList")) != null) {
             l lVar2 = this.this$0;
             BuildersKt.launch(lVar2.D0, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingCacheRestore(lVar2, objA, null));
         }

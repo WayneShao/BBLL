@@ -10,17 +10,17 @@ import java.io.File;
  * file in the cache directory, records its last-modified time and publishes the
  * cached size/count totals.</p>
  */
-final class a implements Runnable {
+final class DiskCacheInitializer implements Runnable {
 
-    private final b owner;
+    private final DiskCacheStore owner;
 
-    a(b owner) {
+    DiskCacheInitializer(DiskCacheStore owner) {
         this.owner = owner;
     }
 
     @Override
     public void run() {
-        File[] files = this.owner.f.listFiles();
+        File[] files = this.owner.cacheDir.listFiles();
         if (files == null) {
             return;
         }
@@ -30,9 +30,9 @@ final class a implements Runnable {
         for (File file : files) {
             size = (int) (file.length() + ((long) size));
             count++;
-            this.owner.e.put(file, Long.valueOf(file.lastModified()));
+            this.owner.lastUsageDates.put(file, Long.valueOf(file.lastModified()));
         }
-        this.owner.a.set(size);
-        this.owner.b.set(count);
+        this.owner.cacheSizeBytes.set(size);
+        this.owner.cacheCount.set(count);
     }
 }

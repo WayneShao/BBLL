@@ -6,9 +6,9 @@ import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.HistoryListResponse
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import e5.b as VideoAdapter
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
@@ -54,7 +54,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
         if (hidden) {
             return
         }
-        adapter().b()
+        adapter().restoreLastFocus()
     }
 
     override fun onStart() {
@@ -72,7 +72,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
     override fun X(obj: Any) {
         if (obj is List<*>) {
             try {
-                adapter().e(obj)
+                adapter().replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -80,12 +80,12 @@ class l : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun Y() {
-        if (Q0.value.a) {
+        if (Q0.value.isSignedIn) {
             m0()
             return
         }
         val activity = r0
-        activity?.v()
+        activity?.openSignIn()
     }
 
     override fun j0(): BaseListAdapter {
@@ -95,7 +95,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun n0(page: Int) {
-        if (!Q0.value.a) {
+        if (!Q0.value.isSignedIn) {
             f0(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             if (page == 1) {
@@ -174,11 +174,11 @@ class l : BaseListFragment<HistoryVideoModel>() {
         W()
         if (page == 1) {
             p0(true)
-            adapter().e(filtered)
+            adapter().replaceItems(filtered)
             Z(filtered)
             o0()
         } else {
-            adapter().a(filtered)
+            adapter().appendItems(filtered)
         }
         if (list.size < R0) {
             p0(false)

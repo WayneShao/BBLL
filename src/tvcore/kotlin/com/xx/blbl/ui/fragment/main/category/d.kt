@@ -8,7 +8,7 @@ import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.ListDataModel
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
 import e5.b as VideoAdapter
 import kotlinx.coroutines.launch
@@ -67,7 +67,7 @@ class d : BaseListFragment<VideoModel>() {
     override fun X(obj: Any) {
         if (obj is List<*>) {
             try {
-                O0?.e(obj)
+                O0?.replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -153,7 +153,7 @@ class d : BaseListFragment<VideoModel>() {
         val list = response?.data?.list
         if (list != null && list.isNotEmpty()) {
             W()
-            O0?.e(list)
+            O0?.replaceItems(list)
             o0()
         }
         e0(false)

@@ -17,7 +17,7 @@ import org.koin.java.KoinJavaComponent;
 
 public final class DynamicVideoAdapter extends RecyclerView.Adapter<VideoCardHolder> {
     private final List<VideoModel> videos = new ArrayList<>();
-    private final Lazy<c5.d> session = KoinJavaComponent.inject(c5.d.class, null, null);
+    private final Lazy<com.xx.blbl.session.SessionState> session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     private View lastFocusedCard;
 
     public void append(List<VideoModel> incoming) {
@@ -70,7 +70,7 @@ public final class DynamicVideoAdapter extends RecyclerView.Adapter<VideoCardHol
         }
         VideoModel video = videos.get(position);
         int next = position + 1;
-        if (session.getValue().l == ContinuationPlayEnum.CurrentList.getOrder() && next < videos.size()) {
+        if (session.getValue().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder() && next < videos.size()) {
             List<VideoModel> remaining = new ArrayList<>(videos.subList(next, videos.size()));
             VideoAdapterNavigator.openVideoDetailOrPlayer(card.getContext(), video, remaining, true);
         } else {

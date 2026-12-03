@@ -14,7 +14,7 @@ public final class a extends GridLayoutManager.SpanSizeLookup {
 
     @Override // androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup
     public final int getSpanSize(int i4) {
-        com.xx.blbl.ui.b bVar = this.c.I0;
-        return (bVar == null || bVar.b.size() != i4) ? 1 : 4;
+        com.xx.blbl.ui.BaseListAdapter bVar = this.c.I0;
+        return (bVar == null || bVar.items.size() != i4) ? 1 : 4;
     }
 }

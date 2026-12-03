@@ -110,6 +110,6 @@ class f(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>()
         bundle.putLong("id", folder.id)
         bundle.putString("title", folder.title)
         fragment.arguments = bundle
-        context.w(fragment, "favoriteDetail")
+        context.pushFragment(fragment, "favoriteDetail")
     }
 }

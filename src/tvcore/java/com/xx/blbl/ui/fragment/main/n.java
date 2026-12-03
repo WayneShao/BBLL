@@ -64,7 +64,7 @@ public final class n extends com.xx.blbl.ui.fragment.l {
             aVar2.e();
         }
         try {
-            if (AppController.a.a().getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1) == 0) {
+            if (AppController.accessor.get().getSharedPreferences("BLBL", 0).getInt("defaultStartPage", 1) == 0) {
                 i4 = 0;
             }
         } catch (Exception e) {

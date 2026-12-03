@@ -12,7 +12,7 @@ import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.FavoriteFoldersWrapper
 import com.xx.blbl.ui.j as BaseFragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import e5.f as FolderAdapter
 import java.io.Serializable
 import kotlinx.coroutines.launch
@@ -95,7 +95,7 @@ class g : BaseFragment() {
 
     /** Loads the folder list, or shows the sign-in panel when signed out. */
     fun j0() {
-        if (J0.value.a) {
+        if (J0.value.isSignedIn) {
             e0(true)
             h0()
             S().launch { fetch() }
@@ -117,7 +117,7 @@ class g : BaseFragment() {
     /** Requests the folder list on the IO scope. */
     private suspend fun fetch() {
         I0.value.getFavoriteFolders(
-            J0.value.e,
+            J0.value.userMid,
             object : NetResultCallback<BaseResponse<FavoriteFoldersWrapper>> {
                 override fun onResponse(
                     response: BaseResponse<FavoriteFoldersWrapper>?,
@@ -141,7 +141,7 @@ class g : BaseFragment() {
         val list = response?.data?.list ?: return
         for (folder in list) {
             val key = "fav" + folder.id
-            val stored = AppController.a.a()
+            val stored = AppController.accessor.get()
                 .getSharedPreferences("BLBL", 0)
                 .getString(key, "")
                 ?: ""

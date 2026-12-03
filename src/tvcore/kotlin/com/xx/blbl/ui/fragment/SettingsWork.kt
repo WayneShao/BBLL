@@ -45,7 +45,7 @@ object SettingsWork {
     @JvmStatic
     fun load(scope: CoroutineScope, fragment: k, view: View) {
         scope.launch {
-            val context = AppController.a.a()
+            val context = AppController.accessor.get()
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
             val cacheSize = CacheMaintenance.formatSize(CacheMaintenance.sizeBytes(context))
@@ -165,7 +165,7 @@ object SettingsWork {
                     "Android " + Build.VERSION.RELEASE + " API" + Build.VERSION.SDK_INT,
                 ),
             )
-            devices.add(SettingModel("分辨率", "${fragment.G0.j}x${fragment.G0.k}"))
+            devices.add(SettingModel("分辨率", "${fragment.G0.videoWidth}x${fragment.G0.videoHeight}"))
             devices.add(SettingModel("网络", ""))
             devices.add(
                 SettingModel(
@@ -192,10 +192,10 @@ object SettingsWork {
     fun clear(scope: CoroutineScope, fragment: k, activity: MainActivity) {
         scope.launch {
             CacheMaintenance.clear(activity)
-            val store = fragment.G0.m.a
-            store.e.clear()
-            store.a.set(0L)
-            store.f.listFiles()?.forEach { it.delete() }
+            val store = fragment.G0.diskCache.store
+            store.lastUsageDates.clear()
+            store.cacheSizeBytes.set(0L)
+            store.cacheDir.listFiles()?.forEach { it.delete() }
 
             val size = CacheMaintenance.formatSize(CacheMaintenance.sizeBytes(activity))
             fragment.D0.launch { updateCacheSize(fragment, size) }

@@ -107,7 +107,7 @@ public final class c extends com.xx.blbl.ui.j {
         }
         e5.a aVar = this.I0;
         if (aVar != null) {
-            aVar.b();
+            aVar.restoreLastFocus();
         } else {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
             throw null;

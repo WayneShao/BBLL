@@ -7,9 +7,9 @@ import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
 import com.xx.blbl.network.response.MyFollowingResponseWrapper
-import com.xx.blbl.ui.b as BaseListAdapter
+import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.b as BaseListFragment
-import c5.d as SessionState
+import com.xx.blbl.session.SessionState
 import e5.a as SeriesAdapter
 import java.io.Serializable
 import kotlinx.coroutines.launch
@@ -57,7 +57,7 @@ class v : BaseListFragment<SeriesModel>() {
         if (hidden) {
             return
         }
-        adapter().b()
+        adapter().restoreLastFocus()
     }
 
     override fun onStart() {
@@ -76,7 +76,7 @@ class v : BaseListFragment<SeriesModel>() {
     override fun X(obj: Any) {
         if (obj is List<*>) {
             try {
-                adapter().e(obj)
+                adapter().replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -84,12 +84,12 @@ class v : BaseListFragment<SeriesModel>() {
     }
 
     override fun Y() {
-        if (Q0.value.a) {
+        if (Q0.value.isSignedIn) {
             m0()
             return
         }
         val activity = r0
-        activity?.v()
+        activity?.openSignIn()
     }
 
     override fun j0(): BaseListAdapter {
@@ -101,7 +101,7 @@ class v : BaseListFragment<SeriesModel>() {
     override fun k0(): Int = 6
 
     override fun n0(page: Int) {
-        if (!Q0.value.a) {
+        if (!Q0.value.isSignedIn) {
             f0(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             N0 = true
@@ -130,7 +130,7 @@ class v : BaseListFragment<SeriesModel>() {
             S0,
             page,
             R0,
-            Q0.value.e,
+            Q0.value.userMid,
             object : NetResultCallback<BaseResponse<MyFollowingResponseWrapper>> {
                 override fun onResponse(
                     response: BaseResponse<MyFollowingResponseWrapper>?,
@@ -166,13 +166,13 @@ class v : BaseListFragment<SeriesModel>() {
         }
         W()
         if (page == 1) {
-            adapter().e(list)
+            adapter().replaceItems(list)
             p0(true)
             @Suppress("UNCHECKED_CAST")
             Z(list as Serializable)
             o0()
         } else {
-            adapter().a(list)
+            adapter().appendItems(list)
         }
         if (list.size < R0) {
             p0(false)

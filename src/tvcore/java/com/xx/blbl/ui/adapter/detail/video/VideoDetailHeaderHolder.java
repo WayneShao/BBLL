@@ -15,7 +15,7 @@ import androidx.appcompat.widget.AppCompatTextView;
 import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.google.android.flexbox.FlexboxLayout;
 import com.xx.blbl.R;
 import com.xx.blbl.model.common.CheckFavoriteModel;
@@ -71,8 +71,8 @@ import org.koin.java.KoinJavaComponent;
  */
 final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
 
-    private static final Lazy<d> CONFIG =
-            KoinJavaComponent.inject(d.class, null, null);
+    private static final Lazy<SessionState> CONFIG =
+            KoinJavaComponent.inject(SessionState.class, null, null);
 
     private static final Lazy<NetworkManager> NETWORK =
             KoinJavaComponent.inject(NetworkManager.class, null, null);
@@ -173,7 +173,7 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
             if (stat != null) {
                 this.statLine.setText(statLine(this.statLine.getContext(), view.getPubdate(), stat));
             }
-            if (CONFIG.getValue().a && this.video != null) {
+            if (CONFIG.getValue().isSignedIn && this.video != null) {
                 NETWORK.getValue().hasLike(Long.valueOf(this.video.getAid()), this.video.getBvid(),
                         new LikeStateCallback(this));
                 NETWORK.getValue().hasCollection(Long.valueOf(this.video.getAid()), this.video.getBvid(),
@@ -256,7 +256,7 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
             Bundle bundle = new Bundle();
             bundle.putString("keyword", name);
             fragment.setArguments(bundle);
-            activity.w(fragment, "search");
+            activity.pushFragment(fragment, "search");
             return;
         }
         com.xx.blbl.ui.fragment.detail.g fragment =
@@ -265,7 +265,7 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
         bundle.putString("title", name);
         bundle.putLong("tagId", tag.getTag_id());
         fragment.setArguments(bundle);
-        activity.w(fragment, "channelDetail");
+        activity.pushFragment(fragment, "channelDetail");
     }
 
     /** Shipped play click: the playlist overload when the page carries a list. */
@@ -297,7 +297,7 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
             }
         }
         NETWORK.getValue().collection(model.getAid(), !this.collected,
-                String.valueOf(CONFIG.getValue().i), new CollectionCallback(this));
+                String.valueOf(CONFIG.getValue().defaultFavoriteId), new CollectionCallback(this));
     }
 
     /** Shipped like click: {@code 1} to like, {@code 2} to cancel. */
@@ -342,7 +342,7 @@ final class VideoDetailHeaderHolder extends RecyclerView.ViewHolder {
 
     /** Shipped favorite long-press: {@code X4.c} case 2 folder multi-choice dialog. */
     private void showFavoriteFolders() {
-        NETWORK.getValue().getFavoriteFolders(CONFIG.getValue().e,
+        NETWORK.getValue().getFavoriteFolders(CONFIG.getValue().userMid,
                 new FavoriteFoldersCallback(this));
     }
 

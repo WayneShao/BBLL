@@ -54,7 +54,7 @@ public final class k extends com.xx.blbl.ui.j implements View.OnClickListener {
     public final e Y0;
 
     /* JADX INFO: renamed from: G0, reason: collision with root package name */
-    public final c5.d G0 = (c5.d) KoinJavaComponent.get(c5.d.class);
+    public final com.xx.blbl.session.SessionState G0 = (com.xx.blbl.session.SessionState) KoinJavaComponent.get(com.xx.blbl.session.SessionState.class);
 
     /* JADX INFO: renamed from: H0, reason: collision with root package name */
     public final Lazy<NetworkManager> H0 = KoinJavaComponent.inject(NetworkManager.class, null, null);

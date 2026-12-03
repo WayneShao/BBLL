@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
 import android.view.View;
-import c5.d;
+import com.xx.blbl.session.SessionState;
 import com.xx.blbl.AppController;
 import com.xx.blbl.model.ContinuationPlayEnum;
 import com.xx.blbl.model.episode.EpisodeModel;
@@ -94,7 +94,7 @@ public final class PlaybackController {
     public final Lazy<NetworkManager> networkManagerLazy;
 
     /* renamed from: S, reason: collision with root package name */
-    public final d appSession;
+    public final SessionState appSession;
 
     /* renamed from: T, reason: collision with root package name */
     public final WeakReference fragmentRef;
@@ -272,7 +272,7 @@ public final class PlaybackController {
         this.selectedLiveQuality = LiveQuality.HighDefinition;
         this.playbackSpeed = 1.0f;
         this.networkManagerLazy = KoinJavaComponent.inject(NetworkManager.class, null, null);
-        this.appSession = KoinJavaComponent.get(d.class);
+        this.appSession = KoinJavaComponent.get(SessionState.class);
         this.fragmentRef = new WeakReference(uVar);
         this.danmakuSegmentIndex = 1;
         this.autoContinueEnabled = true;
@@ -408,10 +408,10 @@ public final class PlaybackController {
 
     public final void loadPlayerPreferences() {
         MyPlayerView myPlayerView;
-        SharedPreferences prefs = AppController.a.a().getSharedPreferences("BLBL", 0);
+        SharedPreferences prefs = AppController.accessor.get().getSharedPreferences("BLBL", 0);
         this.danmakuEnabled = prefs.getInt("dmSwitch", 1) == 1;
-        d c0457d = this.appSession;
-        this.autoContinueEnabled = c0457d.l == ContinuationPlayEnum.Recommend.getOrder() || c0457d.l == ContinuationPlayEnum.CurrentList.getOrder() || c0457d.l == ContinuationPlayEnum.PlayEpisode.getOrder();
+        SessionState c0457d = this.appSession;
+        this.autoContinueEnabled = c0457d.continuationPlayType == ContinuationPlayEnum.Recommend.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.PlayEpisode.getOrder();
         this.exitAfterPlay = prefs.getBoolean("exitPlayerAfterPlay", false);
         this.showDebugOverlay = prefs.getBoolean("showDebug", false);
         this.subtitleEnabled = prefs.getInt("showSubtitle", 0) == 1;
@@ -453,7 +453,7 @@ public final class PlaybackController {
             }
         }
         this.requestedVideoQuality = this.selectedVideoQuality;
-        this.subtitleTextSizePx = (c0457d.j / 1920.0f) * prefs.getInt("subtitleTextSize", 45);
+        this.subtitleTextSizePx = (c0457d.videoWidth / 1920.0f) * prefs.getInt("subtitleTextSize", 45);
     }
 
     public final String selectDashAudioUrl() {
@@ -982,8 +982,8 @@ public final class PlaybackController {
     public final void playNext(boolean z7) {
         List list;
         List list2;
-        d c0457d = this.appSession;
-        if (!z7 && c0457d.l == ContinuationPlayEnum.Disable.getOrder()) {
+        SessionState c0457d = this.appSession;
+        if (!z7 && c0457d.continuationPlayType == ContinuationPlayEnum.Disable.getOrder()) {
             exitPlayerIfConfigured();
             return;
         }
@@ -1047,7 +1047,7 @@ public final class PlaybackController {
                     return;
                 }
             }
-            if (!z7 && c0457d.l == ContinuationPlayEnum.PlayEpisode.getOrder()) {
+            if (!z7 && c0457d.continuationPlayType == ContinuationPlayEnum.PlayEpisode.getOrder()) {
                 exitPlayerIfConfigured();
                 return;
             }

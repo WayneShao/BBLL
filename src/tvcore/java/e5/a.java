@@ -49,7 +49,7 @@ import com.xx.blbl.ui.adapter.video.VideoThumbnail;
  * through the same current-position dispatch. All focus handlers reduce to
  * storing the focused view in {@code d}, which the base class exposes.</p>
  */
-public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
+public final class a extends com.xx.blbl.ui.BaseListAdapter implements ItemClick, ItemFocus {
 
     /* JADX INFO: renamed from: e, reason: collision with root package name */
     private final int mode;
@@ -59,7 +59,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
     }
 
     @Override // com.xx.blbl.ui.b
-    public RecyclerView.ViewHolder d(ViewGroup parent, int viewType) {
+    public RecyclerView.ViewHolder onCreateItemViewHolder(ViewGroup parent, int viewType) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         switch (this.mode) {
             case 0:
@@ -88,7 +88,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
         Presentation.bound(holder.itemView);
-        Object item = c(position);
+        Object item = getItem(position);
         if (item == null) {
             return;
         }
@@ -133,7 +133,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
 
     @Override // com.xx.blbl.ui.adapter.video.ItemClick
     public void onClick(View view, int position) {
-        Object item = c(position);
+        Object item = getItem(position);
         if (item == null) {
             return;
         }
@@ -203,7 +203,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
 
     @Override // com.xx.blbl.ui.adapter.video.ItemFocus
     public void onFocus(View view, int position) {
-        this.d = view;
+        this.lastFocusedView = view;
     }
 
     /** Shipped mode 1 bind ({@code p138v5.j} channel branch). */

@@ -250,6 +250,57 @@ public class PlayerViewLifecycleTest {
         assertEquals("the previous codec check must be gone", "", checkedLabels(settings, rows, 4));
     }
 
+    @Test
+    public void newSettingRowsCarryIconsAndLiveSummaries() {
+        MyPlayerSettingView settings = playerView.findViewById(R.id.setting_view);
+        androidx.recyclerview.widget.RecyclerView rows = settings.findViewById(R.id.recyclerView);
+        e5.g menu = (e5.g) rows.getAdapter();
+        android.content.Context ctx = settings.getContext();
+        try {
+            com.xx.blbl.diagnostics.DiagnosticsSession.stop();
+            com.xx.blbl.ui.view.subtitles.SubtitlePreferences.save(ctx,
+                    com.xx.blbl.ui.view.subtitles.SubtitleStyle.defaults());
+            com.xx.blbl.danmaku.DanmakuDisplayOptions.save(ctx,
+                    com.xx.blbl.danmaku.DanmakuDisplayOptions.defaults());
+            settings.refreshDynamicMenuValues();
+
+            for (int row : new int[] {8, 9, 10}) {
+                com.xx.blbl.model.common.PlayerSettingModel model =
+                        (com.xx.blbl.model.common.PlayerSettingModel) menu.a.get(row);
+                assertTrue("main row " + row + " must carry an icon", model.getIcon() != 0);
+                bind(rows, row);
+                androidx.recyclerview.widget.RecyclerView.ViewHolder holder =
+                        rows.findViewHolderForAdapterPosition(row);
+                assertNotNull("row " + row + " must be bound", holder);
+                assertEquals(View.VISIBLE, holder.itemView.findViewById(R.id.imageView).getVisibility());
+            }
+
+            assertEquals(ctx.getString(R.string.diagnostics_off), rowValue(rows, 9));
+            assertEquals(ctx.getString(R.string.subtitle_style_default), rowValue(rows, 10));
+
+            com.xx.blbl.diagnostics.DiagnosticsSession.start();
+            com.xx.blbl.ui.view.subtitles.SubtitlePreferences.save(ctx,
+                    new com.xx.blbl.ui.view.subtitles.SubtitleStyle(153, 16));
+            settings.refreshDynamicMenuValues();
+            assertEquals(ctx.getString(R.string.diagnostics_on), rowValue(rows, 9));
+            assertEquals("60% · +16 dp", rowValue(rows, 10));
+
+            clickSetting(menu, rows, R.string.dm_setting);
+            assertEquals("开启 · 不限", rowValue(rows, 8));
+            com.xx.blbl.danmaku.DanmakuDisplayOptions.save(ctx,
+                    new com.xx.blbl.danmaku.DanmakuDisplayOptions(
+                            false, com.xx.blbl.danmaku.DanmakuDisplayOptions.DENSITY_LOOSE));
+            settings.refreshDynamicMenuValues();
+            assertEquals("关闭 · 稀疏", rowValue(rows, 8));
+        } finally {
+            com.xx.blbl.diagnostics.DiagnosticsSession.stop();
+            com.xx.blbl.ui.view.subtitles.SubtitlePreferences.save(ctx,
+                    com.xx.blbl.ui.view.subtitles.SubtitleStyle.defaults());
+            com.xx.blbl.danmaku.DanmakuDisplayOptions.save(ctx,
+                    com.xx.blbl.danmaku.DanmakuDisplayOptions.defaults());
+        }
+    }
+
     /** Binds one main-menu row and returns the value label it shows ({@code text_view_sub}). */
     private static String rowValue(androidx.recyclerview.widget.RecyclerView rows, int position) {
         bind(rows, position);

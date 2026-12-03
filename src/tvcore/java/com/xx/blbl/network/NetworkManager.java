@@ -658,7 +658,10 @@ public final class NetworkManager {
                                     throw new IllegalArgumentException("Cannot round NaN value.");
                                 }
                                 long jRound = Math.round(d);
-                                arrayList.add(DanmakuItems.create(j8, jRound, str, i8, i9, i10, 0));
+                                DanmakuItemData item = DanmakuItems.create(j8, jRound, str, i8, i9, i10, 0);
+                                if (item != null) {
+                                    arrayList.add(item);
+                                }
                             }
                         } else if (eventType == 4) {
                             String text = xmlPullParserNewPullParser.getText();

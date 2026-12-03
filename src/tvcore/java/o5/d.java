@@ -59,8 +59,11 @@ public final class d implements NetResultCallback {
                     long progress = danmakuElem.getProgress();
                     String content = danmakuElem.getContent();
                     int rank = danmakuElem.getColorful() == Dm.DmColorfulType.VipGradualColor && z7 ? 1 : 0;
-                    arrayList.add(DanmakuItems.create(id, progress, content, danmakuElem.getMode(),
-                            danmakuElem.getFontsize(), danmakuElem.getColor(), rank));
+                    DanmakuItemData item = DanmakuItems.create(id, progress, content, danmakuElem.getMode(),
+                            danmakuElem.getFontsize(), danmakuElem.getColor(), rank);
+                    if (item != null) {
+                        arrayList.add(item);
+                    }
                 }
             }
             uVar2.e0(arrayList);

@@ -1,6 +1,7 @@
 package o5;
 
 import android.content.Context;
+import com.kuaishou.akdanmaku.data.DanmakuItemData;
 import com.xx.blbl.danmaku.DanmakuItems;
 import com.xx.blbl.model.dm.DmModel;
 import com.xx.blbl.model.live.LiveDUrlModel;
@@ -82,8 +83,11 @@ public final class c implements NetResultCallback {
         long jCurrentTimeMillis = System.currentTimeMillis();
         long progress = dmModel.getProgress();
         String content = dmModel.getContent();
-        myPlayerView.addOneDm(DanmakuItems.create(jCurrentTimeMillis, progress, content,
-                dmModel.getMode(), 25, dmModel.getColor(), 0));
+        DanmakuItemData item = DanmakuItems.create(jCurrentTimeMillis, progress, content,
+                dmModel.getMode(), 25, dmModel.getColor(), 0);
+        if (item != null) {
+            myPlayerView.addOneDm(item);
+        }
     }
 
     @Override // com.xx.blbl.network.NetResultCallback

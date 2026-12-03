@@ -13,6 +13,8 @@ import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.xx.blbl.danmaku.DanmakuDisplayOptions;
+import com.xx.blbl.diagnostics.DiagnosticsSession;
 import com.xx.blbl.model.common.PlayerSettingModel;
 import com.xx.blbl.model.dm.DmScreenArea;
 import com.xx.blbl.model.player.VideoCodecEnum;
@@ -20,6 +22,8 @@ import com.xx.blbl.model.subtitle.SubtitleInfoModel;
 import com.xx.blbl.model.video.quality.AudioQuality;
 import com.xx.blbl.model.video.quality.VideoQuality;
 import com.xx.blbl.playback.PlaybackLabels;
+import com.xx.blbl.ui.view.subtitles.SubtitlePreferences;
+import com.xx.blbl.ui.view.subtitles.SubtitleStyle;
 import java.util.ArrayList;
 import java.util.List;
 import kotlin.jvm.internal.DefaultConstructorMarker;
@@ -149,10 +153,94 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         }
     }
 
-    private PlayerSettingModel menuAction(int title) {
+    private PlayerSettingModel menuAction(int title, int iconRes, String showValue) {
         PlayerSettingModel model = new PlayerSettingModel();
         model.setTitle(getContext().getString(title));
+        if (iconRes != 0) {
+            model.setIcon(iconRes);
+        }
+        if (showValue != null && !showValue.isEmpty()) {
+            model.setShowValue(showValue);
+        }
         return model;
+    }
+
+    private String formatDiagnosticsSummary() {
+        return getContext().getString(DiagnosticsSession.recording()
+                ? com.xx.blbl.R.string.diagnostics_on
+                : com.xx.blbl.R.string.diagnostics_off);
+    }
+
+    private String formatSubtitleAppearanceSummary() {
+        SubtitleStyle style = SubtitlePreferences.load(getContext());
+        if (style.equals(SubtitleStyle.defaults())) {
+            return getContext().getString(com.xx.blbl.R.string.subtitle_style_default);
+        }
+        String bg = getContext().getString(com.xx.blbl.R.string.subtitle_style_percent,
+                SubtitleStyle.percent(style.getBackgroundAlpha()));
+        if (style.getBottomOffsetDp() <= 0) {
+            return bg;
+        }
+        String offset = getContext().getString(com.xx.blbl.R.string.subtitle_style_plus_dp,
+                style.getBottomOffsetDp());
+        return bg + " · " + offset;
+    }
+
+    private String formatDanmakuDisplaySummary() {
+        DanmakuDisplayOptions options = DanmakuDisplayOptions.load(getContext());
+        String scroll = getContext().getString(options.isAllowScroll()
+                ? com.xx.blbl.R.string.danmaku_display_on
+                : com.xx.blbl.R.string.danmaku_display_off);
+        int densityRes;
+        switch (options.getDensityLevel()) {
+            case DanmakuDisplayOptions.DENSITY_LOOSE:
+                densityRes = com.xx.blbl.R.string.danmaku_display_density_loose;
+                break;
+            case DanmakuDisplayOptions.DENSITY_STANDARD:
+                densityRes = com.xx.blbl.R.string.danmaku_display_density_standard;
+                break;
+            case DanmakuDisplayOptions.DENSITY_DENSE:
+                densityRes = com.xx.blbl.R.string.danmaku_display_density_dense;
+                break;
+            default:
+                densityRes = com.xx.blbl.R.string.danmaku_display_density_unlimited;
+                break;
+        }
+        return scroll + " · " + getContext().getString(densityRes);
+    }
+
+    /** Refreshes the dynamic subtitle summaries for diagnostics, subtitle style, and danmaku options. */
+    public final void refreshDynamicMenuValues() {
+        String diag = formatDiagnosticsSummary();
+        String sub = formatSubtitleAppearanceSummary();
+        String dmDisplay = formatDanmakuDisplaySummary();
+        if (this.mainSettingList.size() > SETTINGS_SUBTITLE_APPEARANCE) {
+            this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
+            this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
+            if (this.menuLevel == 1 && this.mainAdapter != null) {
+                this.mainAdapter.b(SETTINGS_DIAGNOSTICS, diag);
+                this.mainAdapter.b(SETTINGS_SUBTITLE_APPEARANCE, sub);
+            }
+        }
+        if (this.dmSettingList.size() > DM_SETTING_DISPLAY_OPTIONS) {
+            PlayerSettingModel dmRow = this.dmSettingList.get(DM_SETTING_DISPLAY_OPTIONS);
+            dmRow.setShowValue(dmDisplay);
+            if (this.menuLevel == 2 && this.mainAdapter != null
+                    && this.mainAdapter.a.size() > DM_SETTING_DISPLAY_OPTIONS) {
+                PlayerSettingModel shown = (PlayerSettingModel) this.mainAdapter.a.get(DM_SETTING_DISPLAY_OPTIONS);
+                if (dmRow.getTitle().equals(shown.getTitle())) {
+                    this.mainAdapter.b(DM_SETTING_DISPLAY_OPTIONS, dmDisplay);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus && isShowing()) {
+            refreshDynamicMenuValues();
+        }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -244,7 +332,8 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         playerSettingModel8.setShowValue("关");
         arrayList8.add(playerSettingModel8);
         setDmAllowBottom(preferences.getBoolean("dmAllowBottom", false));
-        dmSettingList.add(menuAction(com.xx.blbl.R.string.danmaku_display_options_menu));
+        dmSettingList.add(menuAction(com.xx.blbl.R.string.danmaku_display_options_menu,
+                0, formatDanmakuDisplaySummary()));
     }
 
     private final void init() {
@@ -335,9 +424,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         playerSettingModel8.setTitle(string8);
         playerSettingModel8.setIcon(com.xx.blbl.R.drawable.icon_dm_enable);
         arrayList8.add(playerSettingModel8);
-        mainSettingList.add(menuAction(com.xx.blbl.R.string.reload_current_quality));
-        mainSettingList.add(menuAction(com.xx.blbl.R.string.playback_diagnostics));
-        mainSettingList.add(menuAction(com.xx.blbl.R.string.subtitle_appearance_menu));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.reload_current_quality,
+                com.xx.blbl.R.drawable.icon_loop_one_play, null));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.playback_diagnostics,
+                com.xx.blbl.R.drawable.icon_about, formatDiagnosticsSummary()));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.subtitle_appearance_menu,
+                com.xx.blbl.R.drawable.icon_subtitles, formatSubtitleAppearanceSummary()));
         setMenuLevel(1);
         g gVar = this.mainAdapter;
         if (gVar != null) {
@@ -416,6 +508,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
 
     /* JADX INFO: Access modifiers changed from: private */
     public final void showDmSetting() {
+        refreshDynamicMenuValues();
         setMenuLevel(2);
         g gVar = this.mainAdapter;
         if (gVar != null) {
@@ -1081,6 +1174,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             return;
         }
         setMenuLevel(1);
+        refreshDynamicMenuValues();
         g gVar = this.mainAdapter;
         if (gVar != null) {
             gVar.a(this.mainSettingList);
@@ -1291,6 +1385,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             });
             return;
         }
+        refreshDynamicMenuValues();
         setVisibility(0);
         setAlpha(0.0f);
         animate().translationX(0.0f).alpha(1.0f).setListener(new AnimatorListenerAdapter() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView.showHide.1

@@ -215,6 +215,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
         holder.danmakuCount.setText(VideoTextFormat.playCount(channelVideoModel.getDanmaku()));
         holder.title.setText(channelVideoModel.getName());
         VideoThumbnail.load(channelVideoModel.getCover(), holder.imageView);
+        holder.setDanmakuRequested(true);
     }
 
     /** Shipped mode 2 bind ({@code w5.b} live-room branch). */
@@ -232,8 +233,7 @@ public final class a extends com.xx.blbl.ui.b implements ItemClick, ItemFocus {
             holder.owner.setText(liveRoomItem.getUname());
         }
         holder.playCount.setText(VideoTextFormat.playCount(liveRoomItem.getOnline()));
-        holder.danmakuCount.setVisibility(View.GONE);
-        holder.danmakuIcon.setVisibility(View.GONE);
         holder.duration.setVisibility(View.GONE);
+        holder.setDanmakuRequested(false);
     }
 }

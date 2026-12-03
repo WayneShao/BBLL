@@ -36,6 +36,8 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
     public final AppCompatImageView danmakuIcon;
     public final AppCompatTextView duration;
     public final ConstraintLayout clickView;
+    private boolean danmakuRequested = true;
+    private boolean pendingMetaRefresh;
 
     public VideoCardHolder(View view, ItemClick onItemClick, boolean singleLineTitle, ItemFocus onFocus) {
         super(view);
@@ -52,6 +54,13 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
         ConstraintLayout layout = view.findViewById(R.id.click_view);
         this.clickView = layout;
         layout.setOnClickListener(v -> onItemClick.onClick(v, getBindingAdapterPosition()));
+        this.imageView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int newWidth = right - left;
+            int oldWidth = oldRight - oldLeft;
+            if (newWidth > 0 && newWidth != oldWidth) {
+                scheduleMetaOverlayRefresh();
+            }
+        });
         if (singleLineTitle) {
             titleView.setTextSize(0, titleView.getContext().getResources().getDimension(R.dimen.px30));
             titleView.setMaxLines(1);
@@ -80,8 +89,11 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
         }
         VideoStatModel stat = videoModel.getStat();
         if (stat != null) {
+            this.playIcon.setVisibility(View.VISIBLE);
+            this.playCount.setVisibility(View.VISIBLE);
             this.playCount.setText(VideoTextFormat.playCount(stat.getView()));
             this.danmakuCount.setText(VideoTextFormat.playCount(stat.getDanmaku()));
+            this.danmakuRequested = true;
         }
         BangumiModel bangumi = videoModel.getBangumi();
         if (bangumi != null) {
@@ -91,6 +103,7 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
             VideoThumbnail.load(videoModel.getPic(), this.imageView);
             this.title.setText(videoModel.getTitle());
         }
+        refreshMetaOverlay();
     }
 
     /** Shipped search branch of {@code p031e5.b.onBindViewHolder}. */
@@ -115,9 +128,11 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
             this.playIcon.setVisibility(View.GONE);
         }
         if (searchItemModel.getDanmaku() == 0) {
+            this.danmakuRequested = false;
             this.danmakuCount.setVisibility(View.GONE);
             this.danmakuIcon.setVisibility(View.GONE);
         } else {
+            this.danmakuRequested = true;
             this.danmakuCount.setVisibility(View.VISIBLE);
             this.danmakuIcon.setVisibility(View.VISIBLE);
             this.danmakuCount.setText(VideoTextFormat.playCount(searchItemModel.getDanmaku()));
@@ -128,5 +143,83 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
         } else if (!TextUtils.isEmpty(searchItemModel.getCover())) {
             VideoThumbnail.load(searchItemModel.getCover(), this.imageView);
         }
+        refreshMetaOverlay();
+    }
+
+    /**
+     * Records whether the current card wants the danmaku counter visible and
+     * applies the narrow-card fit check (hiding danmaku when it would collide
+     * with the right-aligned duration).
+     */
+    public void setDanmakuRequested(boolean requested) {
+        this.danmakuRequested = requested;
+        refreshMetaOverlay();
+    }
+
+    /** Re-evaluates whether the middle danmaku group fits beside play count and duration. */
+    public void refreshMetaOverlay() {
+        applyMetaOverlay(this.imageView.getWidth());
+    }
+
+    private void scheduleMetaOverlayRefresh() {
+        if (!this.imageView.isInLayout()) {
+            applyMetaOverlay(this.imageView.getWidth());
+            return;
+        }
+        if (this.pendingMetaRefresh) {
+            return;
+        }
+        this.pendingMetaRefresh = true;
+        this.imageView.post(() -> {
+            this.pendingMetaRefresh = false;
+            applyMetaOverlay(this.imageView.getWidth());
+        });
+    }
+
+    void applyMetaOverlay(int availableWidth) {
+        boolean showDanmaku = this.danmakuRequested && fitsDanmaku(availableWidth);
+        int visibility = showDanmaku ? View.VISIBLE : View.GONE;
+        if (this.danmakuIcon.getVisibility() != visibility) {
+            this.danmakuIcon.setVisibility(visibility);
+        }
+        if (this.danmakuCount.getVisibility() != visibility) {
+            this.danmakuCount.setVisibility(visibility);
+        }
+    }
+
+    private boolean fitsDanmaku(int availableWidth) {
+        if (availableWidth <= 0) {
+            return true;
+        }
+        android.content.res.Resources res = this.imageView.getResources();
+        int pad = res.getDimensionPixelSize(R.dimen.px10);
+        int iconGap = res.getDimensionPixelSize(R.dimen.px5);
+        int iconSize = res.getDimensionPixelSize(R.dimen.px30);
+        int playGroup = this.playCount.getVisibility() == View.VISIBLE
+                ? pad + iconSize + iconGap + measureText(this.playCount)
+                : 0;
+        int danmakuGroup = (playGroup > 0 ? pad : pad)
+                + iconSize + iconGap + measureText(this.danmakuCount);
+        int durationGroup = this.duration.getVisibility() == View.VISIBLE
+                && !TextUtils.isEmpty(this.duration.getText())
+                ? pad + measureText(this.duration) + pad
+                : pad;
+        return shouldShowDanmaku(availableWidth, playGroup, danmakuGroup, durationGroup);
+    }
+
+    private static int measureText(AppCompatTextView view) {
+        CharSequence text = view.getText();
+        if (TextUtils.isEmpty(text)) {
+            return 0;
+        }
+        return (int) Math.ceil(view.getPaint().measureText(text, 0, text.length()));
+    }
+
+    static boolean shouldShowDanmaku(int availableWidth, int playGroupWidth,
+            int danmakuGroupWidth, int durationGroupWidth) {
+        if (availableWidth <= 0) {
+            return true;
+        }
+        return playGroupWidth + danmakuGroupWidth + durationGroupWidth <= availableWidth;
     }
 }

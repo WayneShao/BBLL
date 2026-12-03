@@ -1989,7 +1989,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (eVar.isInteractiveVideo) {
             InteractionVideoHandleView handleView = this.interactionView;
             if (handleView != null) {
-                handleView.f(player.getCurrentPosition());
+                handleView.onPlaybackPosition(player.getCurrentPosition());
             }
         }
         this.mainHandler.postDelayed(this.progressUpdateTask, 500L);

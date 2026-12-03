@@ -6,12 +6,12 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentStatePagerAdapter;
 import com.xx.blbl.model.CategoryModel;
 import com.xx.blbl.model.live.LiveAreaCategoryParent;
-import com.xx.blbl.ui.fragment.main.home.i;
-import com.xx.blbl.ui.fragment.main.home.m;
-import com.xx.blbl.ui.fragment.main.me.g;
-import com.xx.blbl.ui.fragment.main.me.l;
-import com.xx.blbl.ui.fragment.main.me.q;
-import com.xx.blbl.ui.fragment.main.me.v;
+import com.xx.blbl.ui.fragment.main.home.LaneFeedFragment;
+import com.xx.blbl.ui.fragment.main.home.RecommendVideosFragment;
+import com.xx.blbl.ui.fragment.main.me.FavoriteFoldersFragment;
+import com.xx.blbl.ui.fragment.main.me.HistoryFragment;
+import com.xx.blbl.ui.fragment.main.me.WatchLaterFragment;
+import com.xx.blbl.ui.fragment.main.me.FollowedSeriesFragment;
 import java.util.ArrayList;
 
 /**
@@ -115,8 +115,8 @@ public final class MainTabPagerAdapter extends FragmentStatePagerAdapter {
             return new Fragment();
         }
         CategoryModel categoryModel = (CategoryModel) this.pageModels.get(i4);
-        com.xx.blbl.ui.fragment.main.category.d dVar =
-                new com.xx.blbl.ui.fragment.main.category.d();
+        com.xx.blbl.ui.fragment.main.category.CategoryVideoListFragment dVar =
+                new com.xx.blbl.ui.fragment.main.category.CategoryVideoListFragment();
         Bundle bundle = new Bundle();
         bundle.putSerializable("model", categoryModel);
         dVar.setArguments(bundle);
@@ -125,10 +125,10 @@ public final class MainTabPagerAdapter extends FragmentStatePagerAdapter {
 
     private Fragment homePage(int i4) {
         if (i4 == 0) {
-            return new m();
+            return new RecommendVideosFragment();
         }
         if (i4 == 1) {
-            return new com.xx.blbl.ui.fragment.main.home.d();
+            return new com.xx.blbl.ui.fragment.main.home.HotVideosFragment();
         }
         if (i4 == 2) {
             return homeTypePage(1);
@@ -140,7 +140,7 @@ public final class MainTabPagerAdapter extends FragmentStatePagerAdapter {
     }
 
     private Fragment homeTypePage(int i4) {
-        i iVar = new i();
+        LaneFeedFragment iVar = new LaneFeedFragment();
         Bundle bundle = new Bundle();
         bundle.putInt("type", i4);
         iVar.setArguments(bundle);
@@ -165,10 +165,10 @@ public final class MainTabPagerAdapter extends FragmentStatePagerAdapter {
 
     private Fragment mePage(int i4) {
         if (i4 == 0) {
-            return new l();
+            return new HistoryFragment();
         }
         if (i4 == 1) {
-            return new g();
+            return new FavoriteFoldersFragment();
         }
         if (i4 == 2) {
             return meTypePage(1);
@@ -177,13 +177,13 @@ public final class MainTabPagerAdapter extends FragmentStatePagerAdapter {
             return meTypePage(2);
         }
         if (i4 == 4) {
-            return new q();
+            return new WatchLaterFragment();
         }
         return new Fragment();
     }
 
     private Fragment meTypePage(int i4) {
-        v vVar = new v();
+        FollowedSeriesFragment vVar = new FollowedSeriesFragment();
         Bundle bundle = new Bundle();
         bundle.putInt("type", i4);
         vVar.setArguments(bundle);

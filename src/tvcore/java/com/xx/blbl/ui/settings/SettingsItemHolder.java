@@ -21,21 +21,21 @@ import com.xx.blbl.ui.adapter.OnItemClickListener;
 public final class SettingsItemHolder extends RecyclerView.ViewHolder {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final AppCompatTextView a;
+    public final AppCompatTextView titleView;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final AppCompatTextView b;
+    public final AppCompatTextView subtitleView;
 
     public SettingsItemHolder(View view, final SettingsAdapter adapter) {
         super(view);
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(adapter, "adapter");
-        this.a = (AppCompatTextView) view.findViewById(R.id.text_title);
-        this.b = (AppCompatTextView) view.findViewById(R.id.text_sub);
+        this.titleView = (AppCompatTextView) view.findViewById(R.id.text_title);
+        this.subtitleView = (AppCompatTextView) view.findViewById(R.id.text_sub);
         View clickView = view.findViewById(R.id.click_view);
         clickView.setOnClickListener(new View.OnClickListener() { // from class: com.xx.blbl.ui.settings.SettingsItemHolder$onItemClickListener$1
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
-                OnItemClickListener listener = adapter.c;
+                OnItemClickListener listener = adapter.itemClickListener;
                 if (listener != null) {
                     listener.onClick(v, getBindingAdapterPosition());
                 }

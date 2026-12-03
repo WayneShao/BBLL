@@ -63,7 +63,7 @@ final class AccountProfileCallback implements NetResultCallback<BaseResponse<Use
         if (activity.leftTabView == null) {
             Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
         }
-        activity.leftTabView.c();
+        activity.leftTabView.refreshAvatar();
     }
 
     private static final class FavoriteFoldersCallback implements NetResultCallback<BaseResponse<FavoriteFoldersWrapper>> {

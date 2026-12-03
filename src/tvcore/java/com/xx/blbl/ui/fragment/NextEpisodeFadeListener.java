@@ -7,15 +7,15 @@ import androidx.recyclerview.widget.RecyclerView;
 public final class NextEpisodeFadeListener implements Animation.AnimationListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ VideoPlayerFragment a;
+    public final /* synthetic */ VideoPlayerFragment fragment;
 
     public NextEpisodeFadeListener(VideoPlayerFragment uVar) {
-        this.a = uVar;
+        this.fragment = uVar;
     }
 
     @Override // android.view.animation.Animation.AnimationListener
     public final void onAnimationEnd(Animation animation) {
-        RecyclerView recyclerView = this.a.relatedRecyclerView;
+        RecyclerView recyclerView = this.fragment.relatedRecyclerView;
         if (recyclerView != null) {
             recyclerView.requestFocus();
         }

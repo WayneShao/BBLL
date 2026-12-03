@@ -10,16 +10,16 @@ import com.xx.blbl.ui.view.subtitles.SubtitleAppearance;
 public final class PlayerControlsVisibilityHandler implements MyPlayerView.ControllerVisibilityListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ VideoPlayerFragment a;
+    public final /* synthetic */ VideoPlayerFragment fragment;
 
     public PlayerControlsVisibilityHandler(VideoPlayerFragment uVar) {
-        this.a = uVar;
+        this.fragment = uVar;
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.MyPlayerView.ControllerVisibilityListener
     public final void onVisibilityChanged(int i4) {
         ProgressBar progressBar;
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         AppCompatTextView appCompatTextView = uVar.subtitleTextView;
         if (appCompatTextView != null) {
             SubtitleAppearance.onControllerVisibilityChanged(appCompatTextView, i4 == android.view.View.VISIBLE);

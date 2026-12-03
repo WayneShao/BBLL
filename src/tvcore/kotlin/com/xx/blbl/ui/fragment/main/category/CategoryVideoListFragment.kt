@@ -32,20 +32,20 @@ import org.koin.java.KoinJavaComponent
  * in the shipped page. Registration follows the shared list pages: EventBus in
  * [onStart]/[onStop], and the adapter is released in [onDestroyView].</p>
  */
-class d : BaseListFragment<VideoModel>() {
+class CategoryVideoListFragment : BaseListFragment<VideoModel>() {
 
     /** Video adapter, created by [j0] and cleared with the view. */
     @JvmField
-    var O0: VideoAdapter? = null
+    var videoAdapter: VideoAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val P0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Category argument, read in [onCreate]; null outside a pager page. */
     @JvmField
-    var Q0: CategoryModel? = null
+    var category: CategoryModel? = null
 
     override fun onStart() {
         super.onStart()
@@ -59,7 +59,7 @@ class d : BaseListFragment<VideoModel>() {
 
     /** Per-category disk-cache key. */
     override fun cacheKey(): String {
-        val category = Q0 ?: return super.cacheKey()
+        val category = category ?: return super.cacheKey()
         return "categoryCacheList" + category.id
     }
 
@@ -67,7 +67,7 @@ class d : BaseListFragment<VideoModel>() {
     override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
-                O0?.replaceItems(obj)
+                videoAdapter?.replaceItems(obj)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -83,12 +83,12 @@ class d : BaseListFragment<VideoModel>() {
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
-        O0 = adapter
+        videoAdapter = adapter
         return adapter
     }
 
     override fun loadPage(page: Int) {
-        val category = Q0 ?: return
+        val category = category ?: return
         isLoadingMore = true
         setLoading(true)
         getIoScope().launch { fetch(category, page) }
@@ -106,18 +106,18 @@ class d : BaseListFragment<VideoModel>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arguments?.let {
-            Q0 = it.getSerializable("model") as CategoryModel
+            category = it.getSerializable("model") as CategoryModel
         }
     }
 
     override fun onDestroyView() {
-        O0 = null
+        videoAdapter = null
         super.onDestroyView()
     }
 
     /** Requests the ranking list for [category] on the IO scope. */
     private suspend fun fetch(category: CategoryModel, page: Int) {
-        P0.value.getRanking(
+        networkManager.value.getRanking(
             category.id,
             object : NetResultCallback<BaseResponse<ListDataModel<VideoModel>>> {
                 override fun onResponse(
@@ -153,7 +153,7 @@ class d : BaseListFragment<VideoModel>() {
         val list = response?.data?.list
         if (list != null && list.isNotEmpty()) {
             showContent()
-            O0?.replaceItems(list)
+            videoAdapter?.replaceItems(list)
             scrollToTop()
         }
         setLoading(false)

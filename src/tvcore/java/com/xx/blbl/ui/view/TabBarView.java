@@ -37,28 +37,28 @@ import org.koin.java.KoinJavaComponent;
 public final class TabBarView extends FrameLayout implements View.OnClickListener, KoinComponent {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final Lazy<com.xx.blbl.session.SessionState> a;
+    public final Lazy<com.xx.blbl.session.SessionState> sessionLazy;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final ArrayList<AppCompatImageView> b;
+    public final ArrayList<AppCompatImageView> tabButtons;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public final AppCompatImageView c;
+    public final AppCompatImageView searchButton;
 
     /* JADX INFO: renamed from: d, reason: collision with root package name */
-    public final AppCompatImageView d;
+    public final AppCompatImageView settingButton;
 
     /* JADX INFO: renamed from: e, reason: collision with root package name */
-    public final AppCompatImageView e;
+    public final AppCompatImageView avatarImageView;
 
     /* JADX INFO: renamed from: f, reason: collision with root package name */
-    public OnTabClickListener f;
+    public OnTabClickListener tabClickListener;
 
     /* JADX INFO: renamed from: p, reason: collision with root package name */
-    public final TypedValue p;
+    public final TypedValue selectedColorValue;
 
     /* JADX INFO: renamed from: v, reason: collision with root package name */
-    public final TypedValue v;
+    public final TypedValue normalColorValue;
 
     /** Callback for a rail entry; the argument is the shipped tab index. */
     public interface OnTabClickListener {
@@ -69,13 +69,13 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
     public TabBarView(Context context, AttributeSet attributeSet) {
         super(context, attributeSet);
         Intrinsics.checkNotNullParameter(context, "context");
-        this.a = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
+        this.sessionLazy = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
         ArrayList<AppCompatImageView> arrayList = new ArrayList<>();
-        this.b = arrayList;
+        this.tabButtons = arrayList;
         TypedValue typedValue = new TypedValue();
-        this.p = typedValue;
+        this.selectedColorValue = typedValue;
         TypedValue typedValue2 = new TypedValue();
-        this.v = typedValue2;
+        this.normalColorValue = typedValue2;
         View.inflate(getContext(), R.layout.view_tab_bar, this);
         View viewFindViewById = findViewById(R.id.button_home);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
@@ -102,55 +102,55 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
         appCompatImageView3.setOnClickListener(this);
         appCompatImageView4.setOnClickListener(this);
         appCompatImageView5.setOnClickListener(this);
-        b(appCompatImageView, true);
-        b(appCompatImageView2, false);
-        b(appCompatImageView3, false);
-        b(appCompatImageView4, false);
-        b(appCompatImageView5, false);
+        updateTabAppearance(appCompatImageView, true);
+        updateTabAppearance(appCompatImageView2, false);
+        updateTabAppearance(appCompatImageView3, false);
+        updateTabAppearance(appCompatImageView4, false);
+        updateTabAppearance(appCompatImageView5, false);
         getContext().getTheme().resolveAttribute(R.attr.tabBarSelected, typedValue, true);
         getContext().getTheme().resolveAttribute(R.attr.tabBarNormal, typedValue2, true);
         View viewFindViewById6 = findViewById(R.id.button_search);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById6, "findViewById(...)");
         AppCompatImageView appCompatImageView6 = (AppCompatImageView) viewFindViewById6;
-        this.c = appCompatImageView6;
+        this.searchButton = appCompatImageView6;
         appCompatImageView6.setOnClickListener(this);
         arrayList.add(appCompatImageView6);
-        b(appCompatImageView6, false);
+        updateTabAppearance(appCompatImageView6, false);
         View viewFindViewById7 = findViewById(R.id.button_setting);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById7, "findViewById(...)");
         AppCompatImageView appCompatImageView7 = (AppCompatImageView) viewFindViewById7;
-        this.d = appCompatImageView7;
+        this.settingButton = appCompatImageView7;
         appCompatImageView7.setOnClickListener(this);
         View viewFindViewById8 = findViewById(R.id.image_avatar);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById8, "findViewById(...)");
         AppCompatImageView appCompatImageView8 = (AppCompatImageView) viewFindViewById8;
-        this.e = appCompatImageView8;
+        this.avatarImageView = appCompatImageView8;
         appCompatImageView8.setOnClickListener(this);
-        c();
+        refreshAvatar();
     }
 
     private com.xx.blbl.session.SessionState getTempManager() {
-        return this.a.getValue();
+        return this.sessionLazy.getValue();
     }
 
-    public final void a(int i4) {
-        int size = this.b.size();
+    public final void selectTab(int i4) {
+        int size = this.tabButtons.size();
         for (int i7 = 0; i7 < size; i7++) {
-            b(this.b.get(i7), i4 == i7);
+            updateTabAppearance(this.tabButtons.get(i7), i4 == i7);
         }
     }
 
-    public final void b(View view, boolean z7) {
+    public final void updateTabAppearance(View view, boolean z7) {
         if (view instanceof AppCompatImageView) {
             AppCompatImageView appCompatImageView = (AppCompatImageView) view;
-            appCompatImageView.setColorFilter((z7 ? this.p : this.v).data);
+            appCompatImageView.setColorFilter((z7 ? this.selectedColorValue : this.normalColorValue).data);
             appCompatImageView.setSelected(z7);
         }
     }
 
     /** Shipped avatar refresh: default avatar when signed out, else the account image. */
-    public final void c() {
-        AppCompatImageView appCompatImageView = this.e;
+    public final void refreshAvatar() {
+        AppCompatImageView appCompatImageView = this.avatarImageView;
         com.xx.blbl.session.SessionState session = getTempManager();
         if (!session.isSignedIn) {
             AccountAvatar.loadDefault(appCompatImageView);
@@ -169,31 +169,31 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
     }
 
     public final OnTabClickListener getOnTabClick() {
-        return this.f;
+        return this.tabClickListener;
     }
 
     @Override // android.view.View.OnClickListener
     public final void onClick(View view) {
-        ArrayList<AppCompatImageView> arrayList = this.b;
+        ArrayList<AppCompatImageView> arrayList = this.tabButtons;
         for (int i4 = 0; i4 < 5; i4++) {
             if (Intrinsics.areEqual(view, arrayList.get(i4))) {
-                a(i4);
+                selectTab(i4);
                 dispatchTabClick(i4);
                 return;
             }
         }
-        if (Intrinsics.areEqual(view, this.c)) {
-            a(5);
+        if (Intrinsics.areEqual(view, this.searchButton)) {
+            selectTab(5);
             dispatchTabClick(5);
             return;
         }
-        if (Intrinsics.areEqual(view, this.d)) {
+        if (Intrinsics.areEqual(view, this.settingButton)) {
             if (getContext() instanceof MainActivity) {
                 ((MainActivity) getContext()).pushFragment(new SettingsFragment(), "setting");
             }
             return;
         }
-        if (Intrinsics.areEqual(view, this.e)) {
+        if (Intrinsics.areEqual(view, this.avatarImageView)) {
             if (getTempManager().isSignedIn) {
                 // Shared with the "me" tab; shows the dialog exactly once
                 // through Presentation.show on both flavours.
@@ -205,13 +205,13 @@ public final class TabBarView extends FrameLayout implements View.OnClickListene
     }
 
     private void dispatchTabClick(int i4) {
-        OnTabClickListener onTabClickListener = this.f;
+        OnTabClickListener onTabClickListener = this.tabClickListener;
         if (onTabClickListener != null) {
             onTabClickListener.onTabClick(i4);
         }
     }
 
     public final void setOnTabClick(OnTabClickListener onTabClickListener) {
-        this.f = onTabClickListener;
+        this.tabClickListener = onTabClickListener;
     }
 }

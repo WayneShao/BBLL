@@ -27,10 +27,10 @@ import com.xx.blbl.ui.adapter.video.RelatedVideoAdapter;
 public final class PlayInfoResponseCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int requestType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ PlaybackController b;
+    public final /* synthetic */ PlaybackController controller;
 
     private final PlaybackReloadSession reloadSession;
 
@@ -45,15 +45,15 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
     }
 
     public PlayInfoResponseCallback(PlaybackController eVar, int i4, PlaybackReloadSession reloadSession) {
-        this.a = i4;
-        this.b = eVar;
+        this.requestType = i4;
+        this.controller = eVar;
         this.reloadSession = reloadSession;
         this.seekPreviewRequest = null;
     }
 
     public PlayInfoResponseCallback(PlaybackController eVar, int i4, SeekPreviewRequestToken seekPreviewRequest) {
-        this.a = i4;
-        this.b = eVar;
+        this.requestType = i4;
+        this.controller = eVar;
         this.reloadSession = null;
         this.seekPreviewRequest = seekPreviewRequest;
     }
@@ -68,18 +68,18 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
         if (request == null) {
             return true;
         }
-        VideoPlayerFragment owner = (VideoPlayerFragment) this.b.fragmentRef.get();
+        VideoPlayerFragment owner = (VideoPlayerFragment) this.controller.fragmentRef.get();
         return owner != null && owner.isSeekPreviewRequestCurrent(request);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.requestType) {
             case 1:
                 if (!isSeekPreviewRequestCurrent()) {
                     break;
                 }
-                PlaybackController eVar = this.b;
+                PlaybackController eVar = this.controller;
                 VideoPlayerFragment uVar = (VideoPlayerFragment) eVar.fragmentRef.get();
                 if (uVar != null) {
                     uVar.showPlaybackError(String.valueOf(th != null ? th.getMessage() : null));
@@ -98,7 +98,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 if (!isSeekPreviewRequestCurrent()) {
                     break;
                 }
-                PlaybackController eVar2 = this.b;
+                PlaybackController eVar2 = this.controller;
                 VideoPlayerFragment uVar2 = (VideoPlayerFragment) eVar2.fragmentRef.get();
                 if (uVar2 != null) {
                     uVar2.showPlaybackError(String.valueOf(th != null ? th.getMessage() : null));
@@ -112,14 +112,14 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 }
                 break;
             case 4:
-                VideoPlayerFragment uVar3 = (VideoPlayerFragment) this.b.fragmentRef.get();
+                VideoPlayerFragment uVar3 = (VideoPlayerFragment) this.controller.fragmentRef.get();
                 if (uVar3 != null) {
                     uVar3.setRelatedButtonVisible(false);
                 }
                 break;
             case 6:
             case 7:
-                this.b.reloadSlot.fail(this.reloadSession);
+                this.controller.reloadSlot.fail(this.reloadSession);
                 break;
         }
     }
@@ -142,11 +142,11 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
         RelatedVideoAdapter hVar;
         WatchingTotalNumberModel watchingTotalNumberModel;
         String total;
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 List list2 = (List) obj;
                 if (list2 != null) {
-                    PlaybackController eVar = this.b;
+                    PlaybackController eVar = this.controller;
                     VideoPlayerFragment uVar2 = (VideoPlayerFragment) eVar.fragmentRef.get();
                     if (uVar2 != null && uVar2.isAdded() && (myPlayerView = uVar2.playerView) != null) {
                         myPlayerView.initDmPlayer();
@@ -162,7 +162,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                     break;
                 }
                 Base2Response base2Response = (Base2Response) obj;
-                PlaybackController eVar2 = this.b;
+                PlaybackController eVar2 = this.controller;
                 boolean playInfoSucceeded = base2Response != null && base2Response.getCode() == 0;
                 playInfoModel = playInfoSucceeded
                         ? (PlayInfoModel) base2Response.getResult() : null;
@@ -190,7 +190,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 break;
             case 3:
                 BaseResponse<PlayerInfoDataWrapper> baseResponse2 = (BaseResponse<PlayerInfoDataWrapper>) obj;
-                PlaybackController eVar4 = this.b;
+                PlaybackController eVar4 = this.controller;
                 eVar4.applyPlayerInfo(baseResponse2 == null ? null : baseResponse2.getData());
                 if ((baseResponse2 == null || baseResponse2.getCode() != 0) && (videoModel = eVar4.currentVideo) != null) {
                     eVar4.network().getPlayerInfo(Long.valueOf(videoModel.getAid()), videoModel.getBvid(), videoModel.getCid(), new StreamAndSubtitleCallback(eVar4, 2));
@@ -198,7 +198,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 break;
             case 4:
                 BaseResponse baseResponse3 = (BaseResponse) obj;
-                PlaybackController eVar5 = this.b;
+                PlaybackController eVar5 = this.controller;
                 boolean viewUpdated = false;
                 String mid = null;
                 if (baseResponse3 != null && (videoDetailModel = (VideoDetailModel) baseResponse3.getData()) != null) {
@@ -292,15 +292,15 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 Base2Response reloadResponse = (Base2Response) obj;
                 PlayInfoModel reloadInfo = reloadResponse == null ? null : (PlayInfoModel) reloadResponse.getResult();
                 if (reloadResponse != null && reloadResponse.getCode() == 0 && reloadInfo != null) {
-                    this.b.applyReloadResponse(this.reloadSession, reloadInfo);
+                    this.controller.applyReloadResponse(this.reloadSession, reloadInfo);
                 } else {
-                    this.b.reloadSlot.fail(this.reloadSession);
+                    this.controller.reloadSlot.fail(this.reloadSession);
                 }
                 break;
             default:
                 BaseResponse baseResponse4 = (BaseResponse) obj;
                 if (baseResponse4 != null && (watchingTotalNumberModel = (WatchingTotalNumberModel) baseResponse4.getData()) != null && (total = watchingTotalNumberModel.getTotal()) != null) {
-                    PlaybackController eVar6 = this.b;
+                    PlaybackController eVar6 = this.controller;
                     eVar6.getClass();
                     eVar6.watchingCountText = total;
                     VideoPlayerFragment uVar16 = (VideoPlayerFragment) eVar6.fragmentRef.get();
@@ -325,7 +325,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
      */
     private void onWbiPlayInfo(BaseResponse<PlayInfoModel> response,
             SeekPreviewRequestToken seekPreviewRequest) {
-        PlaybackController controller = this.b;
+        PlaybackController controller = this.controller;
         PlayInfoModel info = response == null ? null : response.getData();
         boolean apiSucceeded = response != null && response.getCode() == 0;
         DashInfoModel dash = info == null ? null : info.getDash();
@@ -358,9 +358,9 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
             hasDashVideo = dash != null && dash.getVideo() != null && !dash.getVideo().isEmpty();
         }
         if (succeeded && hasDashVideo) {
-            this.b.applyReloadResponse(this.reloadSession, info);
+            this.controller.applyReloadResponse(this.reloadSession, info);
         } else {
-            this.b.reloadOrdinary(this.reloadSession);
+            this.controller.reloadOrdinary(this.reloadSession);
         }
     }
 }

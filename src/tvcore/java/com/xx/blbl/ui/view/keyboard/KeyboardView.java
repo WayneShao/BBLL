@@ -102,7 +102,7 @@ public final class KeyboardView extends LinearLayout
      * Builds the QWERTY keypad.  Kept under its shipped name because the
      * original class exposes it publicly.
      */
-    public final void a() {
+    public final void showQwertyKeypad() {
         if (keypad != null) {
             keypad.removeAllViews();
         }
@@ -132,7 +132,7 @@ public final class KeyboardView extends LinearLayout
      * Builds the T9 keypad.  Kept under its shipped name because the original
      * class exposes it publicly.
      */
-    public final void b() {
+    public final void showT9Keypad() {
         if (keypad != null) {
             keypad.removeAllViews();
         }
@@ -216,7 +216,7 @@ public final class KeyboardView extends LinearLayout
                 if (t9Button != null) {
                     t9Button.setTextColor(ContextCompat.getColor(getContext(), R.color.white));
                 }
-                a();
+                showQwertyKeypad();
                 getContext()
                         .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                         .edit()
@@ -235,7 +235,7 @@ public final class KeyboardView extends LinearLayout
                 if (qweButton != null) {
                     qweButton.setTextColor(ContextCompat.getColor(getContext(), R.color.white));
                 }
-                b();
+                showT9Keypad();
                 getContext()
                         .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                         .edit()
@@ -282,9 +282,9 @@ public final class KeyboardView extends LinearLayout
         addView(keypad, 1, keypadParams);
 
         if (t9Mode) {
-            b();
+            showT9Keypad();
         } else {
-            a();
+            showQwertyKeypad();
         }
 
         clearButton = (AppCompatTextView) findViewById(R.id.button_clear);

@@ -13,44 +13,44 @@ import com.xx.blbl.player.PlaybackController;
 public final class PlayerSettingHandler implements OnPlayerSettingChange, InteractionVideoHandleCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ VideoPlayerFragment a;
+    public final /* synthetic */ VideoPlayerFragment fragment;
 
     public /* synthetic */ PlayerSettingHandler(VideoPlayerFragment uVar) {
-        this.a = uVar;
+        this.fragment = uVar;
     }
 
     @Override
     public void onReloadPlayback() {
-        if (a.playerView != null) {
-            a.playerView.showHideSettingView(false);
+        if (fragment.playerView != null) {
+            fragment.playerView.showHideSettingView(false);
         }
-        a.reloadCurrentPlayback();
+        fragment.reloadCurrentPlayback();
     }
 
     @Override
     public void onPlaybackDiagnostics() {
-        if (a.getView() != null) {
-            DiagnosticsDialog.show(a.requireContext());
+        if (fragment.getView() != null) {
+            DiagnosticsDialog.show(fragment.requireContext());
         }
     }
 
     @Override
     public void onSubtitleAppearance() {
-        if (a.subtitleTextView != null) {
-            SubtitleStyleDialog.show(a.subtitleTextView.getContext(), a.subtitleTextView);
+        if (fragment.subtitleTextView != null) {
+            SubtitleStyleDialog.show(fragment.subtitleTextView.getContext(), fragment.subtitleTextView);
         }
     }
 
     @Override
     public void onDanmakuDisplayOptions() {
-        if (a.playerView != null) {
-            a.playerView.showDanmakuDisplayOptions();
+        if (fragment.playerView != null) {
+            fragment.playerView.showDanmakuDisplayOptions();
         }
     }
 
     @Override // com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback
     public void pauseVideo() {
-        MyPlayerView myPlayerView = this.a.playerView;
+        MyPlayerView myPlayerView = this.fragment.playerView;
         if (myPlayerView != null) {
             myPlayerView.pause();
         }
@@ -58,7 +58,7 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
 
     @Override // com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback
     public void onChoiceSelected(InteractionEdgeQuestionChoiceModel choice) {
-        PlaybackController eVar = this.a.controller;
+        PlaybackController eVar = this.fragment.controller;
         if (choice.getCid() != 0) {
             VideoModel videoModel = eVar.currentVideo;
             if (videoModel != null) {
@@ -71,7 +71,7 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingChange
     public void onAudioChange(int i4) {
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         VideoPlayerFragment.switchAudioTrack(uVar, i4);
         MyPlayerView myPlayerView = uVar.playerView;
         if (myPlayerView != null) {
@@ -81,7 +81,7 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingChange
     public void onSubtitleChange(int i4) {
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         com.xx.blbl.player.PlaybackController eVar = uVar.controller;
         eVar.selectedSubtitleIndex = i4;
         eVar.fetchSelectedSubtitle();
@@ -93,7 +93,7 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingChange
     public void onVideoCodecChange(int i4) {
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         VideoPlayerFragment.switchVideoCodec(uVar, i4);
         MyPlayerView myPlayerView = uVar.playerView;
         if (myPlayerView != null) {
@@ -103,7 +103,7 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingChange
     public void onVideoQualityChange(int i4) {
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         VideoPlayerFragment.switchVideoQuality(uVar, i4);
         MyPlayerView myPlayerView = uVar.playerView;
         if (myPlayerView != null) {

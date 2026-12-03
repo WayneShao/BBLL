@@ -33,28 +33,28 @@ import org.koin.java.KoinJavaComponent
  * raw page marks the list complete. The cursor is the response
  * {@code next_cursor}, not the page number.</p>
  */
-class i : BaseListFragment<LaneInfoModel>() {
+class LaneFeedFragment : BaseListFragment<LaneInfoModel>() {
 
     /** Lane adapter, created by [j0]. */
     @JvmField
-    var O0: LaneAdapter? = null
+    var laneAdapter: LaneAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val P0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Number of lane modules requested per page. */
     @JvmField
-    val Q0: Int = 20
+    val pageSize: Int = 20
 
     /** Paging cursor returned by the previous response. */
     @JvmField
-    var R0: Long = 0L
+    var nextCursor: Long = 0L
 
     /** Lane id: 1 anime, 2 domestic anime (from the fragment arguments). */
     @JvmField
-    var S0: Int = 1
+    var feedType: Int = 1
 
     override fun onStart() {
         super.onStart()
@@ -66,7 +66,7 @@ class i : BaseListFragment<LaneInfoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun cacheKey(): String = "laneCacheList$S0"
+    override fun cacheKey(): String = "laneCacheList$feedType"
 
     override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
@@ -80,7 +80,7 @@ class i : BaseListFragment<LaneInfoModel>() {
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = LaneAdapter()
-        O0 = adapter
+        laneAdapter = adapter
         return adapter
     }
 
@@ -88,7 +88,7 @@ class i : BaseListFragment<LaneInfoModel>() {
 
     override fun loadPage(page: Int) {
         if (page == 1) {
-            R0 = 0L
+            nextCursor = 0L
         }
         isLoadingMore = true
         if (page == 1) {
@@ -100,8 +100,8 @@ class i : BaseListFragment<LaneInfoModel>() {
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onMessageEvent(str: String) {
         if ((str == "clickTab0" ||
-                (str == "clickTopTab2" && S0 == 1) ||
-                (str == "clickTopTab3" && S0 == 2)) &&
+                (str == "clickTopTab2" && feedType == 1) ||
+                (str == "clickTopTab3" && feedType == 2)) &&
             !isHidden
         ) {
             reloadFirstPage()
@@ -115,24 +115,24 @@ class i : BaseListFragment<LaneInfoModel>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        arguments?.let { S0 = it.getInt("type") }
+        arguments?.let { feedType = it.getInt("type") }
     }
 
     /** Requests one lane page on the IO scope. */
     private suspend fun fetch(page: Int) {
-        P0.value.getLane(
-            S0,
+        networkManager.value.getLane(
+            feedType,
             if (page == 1) 0 else 1,
-            R0,
+            nextCursor,
             object : NetResultCallback<BaseResponse<GetLaneWrapper>> {
                 override fun onResponse(response: BaseResponse<GetLaneWrapper>?) {
                     isLoadingMore = false
                     mainScope.launch { handleResponse(page, response) }
                     val data = response?.data
                     if (data != null) {
-                        R0 = data.next_cursor
+                        nextCursor = data.next_cursor
                     }
-                    if (S0 == 1) {
+                    if (feedType == 1) {
                         fetchTimeline()
                     }
                 }
@@ -172,7 +172,7 @@ class i : BaseListFragment<LaneInfoModel>() {
         } else {
             adapter().appendItems(filtered)
         }
-        if (modules.size < Q0) {
+        if (modules.size < pageSize) {
             setHasMorePages(false)
         }
     }
@@ -195,7 +195,7 @@ class i : BaseListFragment<LaneInfoModel>() {
      * under the first real lane.</p>
      */
     private fun fetchTimeline() {
-        P0.value.getSeriesTimeLine(
+        networkManager.value.getSeriesTimeLine(
             object : NetResultCallback<GetTimeLineWrapper> {
                 override fun onResponse(response: GetTimeLineWrapper?) {
                     mainScope.launch { insertTimeline(response) }
@@ -247,7 +247,7 @@ class i : BaseListFragment<LaneInfoModel>() {
     }
 
     private fun adapter(): LaneAdapter =
-        O0 ?: throw UninitializedPropertyAccessException(
+        laneAdapter ?: throw UninitializedPropertyAccessException(
             "lateinit property adapter has not been initialized",
         )
 }

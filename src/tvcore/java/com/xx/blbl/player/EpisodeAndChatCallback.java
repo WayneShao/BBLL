@@ -20,13 +20,13 @@ import java.util.List;
 public final class EpisodeAndChatCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int requestType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ PlaybackController b;
+    public final /* synthetic */ PlaybackController controller;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public final /* synthetic */ VideoModel c;
+    public final /* synthetic */ VideoModel video;
 
     /**
      * The preview request this pre-request answers; {@code null} for callers
@@ -40,9 +40,9 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
 
     public EpisodeAndChatCallback(PlaybackController eVar, VideoModel videoModel, int i4,
             SeekPreviewRequestToken seekPreviewRequest) {
-        this.a = i4;
-        this.b = eVar;
-        this.c = videoModel;
+        this.requestType = i4;
+        this.controller = eVar;
+        this.video = videoModel;
         this.seekPreviewRequest = seekPreviewRequest;
     }
 
@@ -55,20 +55,20 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
         if (request == null) {
             return true;
         }
-        VideoPlayerFragment owner = (VideoPlayerFragment) this.b.fragmentRef.get();
+        VideoPlayerFragment owner = (VideoPlayerFragment) this.controller.fragmentRef.get();
         return owner != null && owner.isSeekPreviewRequestCurrent(request);
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 break;
             default:
                 if (!isSeekPreviewRequestCurrent()) {
                     break;
                 }
-                PlaybackController eVar = this.b;
+                PlaybackController eVar = this.controller;
                 Context context = eVar.context;
                 if (context instanceof MainActivity) {
                     if (!((MainActivity) context).isFinishing()) {
@@ -90,7 +90,7 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
         String title;
         VideoModel videoModel;
         EpisodesDetailModel episodesDetailModel4;
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 if (baseResponse != null && (chatRoomWrapper = (ChatRoomWrapper) baseResponse.getData()) != null) {
@@ -102,16 +102,16 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                         str = "wss://" + chatHostUrlModel.getHost() + ':' + chatHostUrlModel.getWss_port() + "/sub";
                     }
                     if (!TextUtils.isEmpty(str) && !TextUtils.isEmpty(token)) {
-                        PlaybackController eVar = this.b;
+                        PlaybackController eVar = this.controller;
                         WebSocketEcho webSocketEcho = eVar.liveChatClient;
                         if (webSocketEcho != null) {
                             webSocketEcho.release();
                             eVar.liveChatClient = null;
                         }
-                        WebSocketEcho webSocketEchoBuild = WebSocketEcho.build(str, token, Long.valueOf(this.c.getAid()), Long.valueOf(eVar.appSession.userMid));
+                        WebSocketEcho webSocketEchoBuild = WebSocketEcho.build(str, token, Long.valueOf(this.video.getAid()), Long.valueOf(eVar.appSession.userMid));
                         eVar.liveChatClient = webSocketEchoBuild;
                         if (webSocketEchoBuild != null) {
-                            webSocketEchoBuild.setOnDanmakuListener(eVar.liveDanmakuCallback::c);
+                            webSocketEchoBuild.setOnDanmakuListener(eVar.liveDanmakuCallback::appendLiveDanmaku);
                         }
                         break;
                     }
@@ -122,7 +122,7 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                     break;
                 }
                 Base2Response base2Response = (Base2Response) obj;
-                PlaybackController eVar2 = this.b;
+                PlaybackController eVar2 = this.controller;
                 if (base2Response == null || base2Response.getCode() != 0) {
                     Context context = eVar2.context;
                     if (context instanceof MainActivity) {
@@ -144,7 +144,7 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                 if (base2Response != null && (episodesDetailModel2 = (EpisodesDetailModel) base2Response.getResult()) != null && (episodes = episodesDetailModel2.getEpisodes()) != null && !episodes.isEmpty()) {
                     eVar2.seasonEpisodes = episodes;
                     EpisodeModel episodeModel = episodes.get(episodes.size() - 1);
-                    VideoModel videoModel3 = this.c;
+                    VideoModel videoModel3 = this.video;
                     if (TextUtils.isEmpty(videoModel3.getBvid()) && videoModel3.getAid() == 0) {
                         int i4 = eVar2.startEpisodeIndex;
                         if (i4 > 0 && i4 < episodes.size()) {
@@ -176,6 +176,6 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
         }
     }
 
-    private final void a(Throwable th) {
+    private final void ignoreFailure(Throwable th) {
     }
 }

@@ -160,7 +160,7 @@ public final class MainActivity extends FragmentActivity {
                     Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                     throw null;
                 }
-                tabBarView.a(0);
+                tabBarView.selectTab(0);
                 switchTab(0);
                 return;
             }
@@ -320,7 +320,7 @@ public final class MainActivity extends FragmentActivity {
             Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
             throw null;
         }
-        tabBarView2.a(i4);
+        tabBarView2.selectTab(i4);
         switchTab(i4);
         List listP = getSupportFragmentManager().getFragments();
         Intrinsics.checkNotNullExpressionValue(listP, "getFragments(...)");
@@ -340,7 +340,7 @@ public final class MainActivity extends FragmentActivity {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
-                    tabBarView3.a(0);
+                    tabBarView3.selectTab(0);
                     this.currentTabIndex = 0;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.CategoryTabFragment) {
                     TabBarView tabBarView4 = this.leftTabView;
@@ -348,7 +348,7 @@ public final class MainActivity extends FragmentActivity {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
-                    tabBarView4.a(1);
+                    tabBarView4.selectTab(1);
                     this.currentTabIndex = 1;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.DynamicTabFragment) {
                     TabBarView tabBarView5 = this.leftTabView;
@@ -356,7 +356,7 @@ public final class MainActivity extends FragmentActivity {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
-                    tabBarView5.a(2);
+                    tabBarView5.selectTab(2);
                     this.currentTabIndex = 2;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.LiveTabFragment) {
                     TabBarView tabBarView6 = this.leftTabView;
@@ -364,7 +364,7 @@ public final class MainActivity extends FragmentActivity {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
-                    tabBarView6.a(3);
+                    tabBarView6.selectTab(3);
                     this.currentTabIndex = 3;
                 } else if (lVar instanceof com.xx.blbl.ui.fragment.main.MeTabFragment) {
                     TabBarView tabBarView7 = this.leftTabView;
@@ -372,7 +372,7 @@ public final class MainActivity extends FragmentActivity {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
-                    tabBarView7.a(4);
+                    tabBarView7.selectTab(4);
                     this.currentTabIndex = 4;
                 } else if (lVar instanceof SearchFragment) {
                     TabBarView tabBarView8 = this.leftTabView;
@@ -380,7 +380,7 @@ public final class MainActivity extends FragmentActivity {
                         Intrinsics.throwUninitializedPropertyAccessException("leftTabView");
                         throw null;
                     }
-                    tabBarView8.a(5);
+                    tabBarView8.selectTab(5);
                     this.currentTabIndex = 5;
                 }
             }

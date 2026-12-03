@@ -15,7 +15,7 @@ import com.xx.blbl.ui.adapter.video.CardNavigator
 import com.xx.blbl.ui.adapter.video.FolderCardHolder
 import com.xx.blbl.ui.adapter.video.ItemClick
 import com.xx.blbl.ui.adapter.video.MovieCardHolder
-import com.xx.blbl.ui.fragment.main.me.b as FavoriteDetailFragment
+import com.xx.blbl.ui.fragment.main.me.FavoriteFolderDetailFragment as FavoriteDetailFragment
 
 /**
  * Grid adapter shared by the lane rails, the weekly timeline and the favorite

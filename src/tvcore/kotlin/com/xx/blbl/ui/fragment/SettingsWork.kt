@@ -205,8 +205,8 @@ object SettingsWork {
     /** Selects the common tab and installs its list, on the main thread. */
     private fun showCommon(fragment: SettingsFragment) {
         fragment.currentSection = 0
-        fragment.settingsAdapter.b(commonRows(fragment))
-        fragment.settingsAdapter.c = fragment.commonClickListener
+        fragment.settingsAdapter.submitItems(commonRows(fragment))
+        fragment.settingsAdapter.itemClickListener = fragment.commonClickListener
         fragment.commonTabButton.setSelected(true)
     }
 

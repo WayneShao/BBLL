@@ -29,24 +29,24 @@ import org.koin.java.KoinJavaComponent
  * {@code fav<id>}, replaces the adapter contents and caches the raw list. The
  * screen reloads on sign-in/user/tab events while it is the visible page.</p>
  */
-class g : BaseFragment() {
+class FavoriteFoldersFragment : BaseFragment() {
 
     /** Folder grid. */
     @JvmField
-    var G0: RecyclerView? = null
+    var recyclerView: RecyclerView? = null
 
     /** Folder adapter, created by [i0]. */
     @JvmField
-    var H0: FolderAdapter? = null
+    var folderAdapter: FolderAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val I0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Session state, resolved lazily from Koin. */
     @JvmField
-    val J0: Lazy<SessionState> =
+    val session: Lazy<SessionState> =
         lazy { KoinJavaComponent.get(SessionState::class.java) }
 
     override fun onStart() {
@@ -66,7 +66,7 @@ class g : BaseFragment() {
     override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
-                val adapter = H0
+                val adapter = folderAdapter
                 if (adapter != null) {
                     adapter.items.clear()
                     @Suppress("UNCHECKED_CAST")
@@ -80,22 +80,22 @@ class g : BaseFragment() {
     }
 
     override fun onRetryLoad() {
-        j0()
+        loadFolders()
     }
 
     override fun bindContentView(view: View) {
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
-        G0 = recyclerView
+        this.recyclerView = recyclerView
         recyclerView?.layoutManager = GridLayoutManager(view.context, 4)
         val adapter = FolderAdapter(1)
-        H0 = adapter
-        G0?.adapter = adapter
-        j0()
+        folderAdapter = adapter
+        recyclerView?.adapter = adapter
+        loadFolders()
     }
 
     /** Loads the folder list, or shows the sign-in panel when signed out. */
-    fun j0() {
-        if (J0.value.isSignedIn) {
+    fun loadFolders() {
+        if (session.value.isSignedIn) {
             setLoading(true)
             restoreCacheOnce()
             getIoScope().launch { fetch() }
@@ -110,14 +110,14 @@ class g : BaseFragment() {
                 str == "clickTopTab0" || str == "keyMenuPress") &&
             !isHidden
         ) {
-            j0()
+            loadFolders()
         }
     }
 
     /** Requests the folder list on the IO scope. */
     private suspend fun fetch() {
-        I0.value.getFavoriteFolders(
-            J0.value.userMid,
+        networkManager.value.getFavoriteFolders(
+            session.value.userMid,
             object : NetResultCallback<BaseResponse<FavoriteFoldersWrapper>> {
                 override fun onResponse(
                     response: BaseResponse<FavoriteFoldersWrapper>?,
@@ -149,7 +149,7 @@ class g : BaseFragment() {
                 folder.imageUrl = stored
             }
         }
-        val adapter = H0
+        val adapter = folderAdapter
         if (adapter != null) {
             adapter.items.clear()
             adapter.items.addAll(list)

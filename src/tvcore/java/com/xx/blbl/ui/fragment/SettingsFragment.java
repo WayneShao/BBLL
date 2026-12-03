@@ -107,7 +107,7 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
             }
             kotlin.jvm.internal.Intrinsics.checkNotNullParameter(text, "text");
             if (i7 >= 0) {
-                ArrayList arrayList = (ArrayList) jVar.b;
+                ArrayList arrayList = (ArrayList) jVar.items;
                 if (i7 < arrayList.size()) {
                     ((SettingModel) arrayList.get(i7)).setInfo(text);
                     jVar.notifyItemChanged(i7);
@@ -255,13 +255,13 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceCommon");
             throw null;
         }
-        jVar2.b(list);
+        jVar2.submitItems(list);
         SettingsAdapter jVar3 = this.settingsAdapter;
         if (jVar3 == null) {
             kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
             throw null;
         }
-        jVar3.c = this.commonClickListener;
+        jVar3.itemClickListener = this.commonClickListener;
         View viewFindViewById2 = view.findViewById(com.xx.blbl.R.id.container_about);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
         this.aboutContainer = (LinearLayoutCompat) viewFindViewById2;
@@ -333,13 +333,13 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceCommon");
                 throw null;
             }
-            jVar.b(list);
+            jVar.submitItems(list);
             SettingsAdapter jVar2 = this.settingsAdapter;
             if (jVar2 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar2.c = this.commonClickListener;
+            jVar2.itemClickListener = this.commonClickListener;
             LinearLayoutCompat linearLayoutCompat3 = this.commonTabButton;
             if (linearLayoutCompat3 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
@@ -402,13 +402,13 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourcePlayer");
                 throw null;
             }
-            jVar3.b(list2);
+            jVar3.submitItems(list2);
             SettingsAdapter jVar4 = this.settingsAdapter;
             if (jVar4 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar4.c = this.playerClickListener;
+            jVar4.itemClickListener = this.playerClickListener;
             LinearLayoutCompat linearLayoutCompat10 = this.commonTabButton;
             if (linearLayoutCompat10 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
@@ -471,13 +471,13 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("dataSourceDm");
                 throw null;
             }
-            jVar5.b(list3);
+            jVar5.submitItems(list3);
             SettingsAdapter jVar6 = this.settingsAdapter;
             if (jVar6 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar6.c = this.danmakuClickListener;
+            jVar6.itemClickListener = this.danmakuClickListener;
             LinearLayoutCompat linearLayoutCompat17 = this.commonTabButton;
             if (linearLayoutCompat17 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");
@@ -585,13 +585,13 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar7.b(this.deviceSettings);
+            jVar7.submitItems(this.deviceSettings);
             SettingsAdapter jVar8 = this.settingsAdapter;
             if (jVar8 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("adapter");
                 throw null;
             }
-            jVar8.c = this.zoneCallback;
+            jVar8.itemClickListener = this.zoneCallback;
             LinearLayoutCompat linearLayoutCompat31 = this.commonTabButton;
             if (linearLayoutCompat31 == null) {
                 kotlin.jvm.internal.Intrinsics.throwUninitializedPropertyAccessException("buttonCategoryCommon");

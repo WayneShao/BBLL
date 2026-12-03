@@ -15,20 +15,20 @@ import java.util.List;
 public final class DanmakuSegmentCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ PlaybackController a;
+    public final /* synthetic */ PlaybackController controller;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ VideoModel b;
+    public final /* synthetic */ VideoModel video;
 
     public DanmakuSegmentCallback(PlaybackController eVar, VideoModel videoModel) {
-        this.a = eVar;
-        this.b = videoModel;
+        this.controller = eVar;
+        this.video = videoModel;
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        long cid = this.b.getCid();
-        PlaybackController eVar = this.a;
+        long cid = this.video.getCid();
+        PlaybackController eVar = this.controller;
         eVar.network().getDm(cid, new com.xx.blbl.player.PlayInfoResponseCallback(eVar, 0));
         eVar.danmakuXmlFallbackActive = true;
     }
@@ -42,7 +42,7 @@ public final class DanmakuSegmentCallback implements NetResultCallback {
         if (dmSegMobileReply == null || (elemsList = dmSegMobileReply.getElemsList()) == null) {
             return;
         }
-        PlaybackController eVar = this.a;
+        PlaybackController eVar = this.controller;
         int i4 = eVar.danmakuSegmentIndex;
         WeakReference weakReference = eVar.fragmentRef;
         if (i4 == 1 && (uVar = (VideoPlayerFragment) weakReference.get()) != null && uVar.isAdded() && (myPlayerView = uVar.playerView) != null) {

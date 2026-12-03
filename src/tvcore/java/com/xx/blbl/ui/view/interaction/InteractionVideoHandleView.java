@@ -95,7 +95,7 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
                 showBottomChoices(choices);
             }
         }
-        e();
+        updateVariableReadout();
     }
 
     private void showPositionedChoices(List<InteractionEdgeQuestionChoiceModel> choices) {
@@ -184,7 +184,7 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
      * Re-renders the edge questions when the story reaches one of its
      * {@code story_list} entries.  Called from the player progress path.
      */
-    public final void d() {
+    public final void refreshEdgeQuestions() {
         InteractionModel current = this.model;
         if (current == null) {
             return;
@@ -206,7 +206,7 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
     }
 
     /** Refreshes the visible-variable readout. */
-    public final void e() {
+    public final void updateVariableReadout() {
         if (this.variables.isEmpty()) {
             return;
         }
@@ -221,7 +221,7 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
      * Re-renders the edge questions when playback reaches a story position for
      * the current cid.
      */
-    public final void f(long position) {
+    public final void onPlaybackPosition(long position) {
         InteractionModel current = this.model;
         if (current == null) {
             return;
@@ -300,6 +300,6 @@ public final class InteractionVideoHandleView extends FrameLayout implements Vie
                 }
             }
         }
-        e();
+        updateVariableReadout();
     }
 }

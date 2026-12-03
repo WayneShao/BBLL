@@ -27,33 +27,33 @@ import com.xx.blbl.ui.adapter.OnItemClickListener;
 public final class SettingsAdapter extends RecyclerView.Adapter<SettingsItemHolder> {
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final ArrayList b = new ArrayList();
+    public final ArrayList items = new ArrayList();
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public OnItemClickListener c;
+    public OnItemClickListener itemClickListener;
 
     /** Replace the whole list, mirroring the shipped {@code b(List)}. */
-    public final void b(List data) {
+    public final void submitItems(List data) {
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(data, "data");
-        int size = this.b.size();
-        this.b.clear();
+        int size = this.items.size();
+        this.items.clear();
         notifyItemRangeRemoved(0, size);
-        this.b.addAll(data);
+        this.items.addAll(data);
         notifyItemRangeChanged(0, data.size());
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
-        return this.b.size();
+        return this.items.size();
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final void onBindViewHolder(SettingsItemHolder holder, int i4) {
         Presentation.bound(holder.itemView);
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(holder, "holder");
-        SettingModel settingModel = (SettingModel) this.b.get(i4);
-        holder.a.setText(settingModel.getTitle());
-        holder.b.setText(settingModel.getInfo());
+        SettingModel settingModel = (SettingModel) this.items.get(i4);
+        holder.titleView.setText(settingModel.getTitle());
+        holder.subtitleView.setText(settingModel.getInfo());
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter

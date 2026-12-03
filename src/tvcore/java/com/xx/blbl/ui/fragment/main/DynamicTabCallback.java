@@ -32,19 +32,19 @@ import kotlinx.coroutines.CoroutineStart;
 public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final int a;
+    public final int actionType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final DynamicTabFragment b;
+    public final DynamicTabFragment fragment;
 
     public DynamicTabCallback(DynamicTabFragment lVar, int i4) {
-        this.a = i4;
-        this.b = lVar;
+        this.actionType = i4;
+        this.fragment = lVar;
     }
 
     @Override // a5.c
     public void onClick(View view, int i4) {
-        DynamicTabFragment lVar = this.b;
+        DynamicTabFragment lVar = this.fragment;
         lVar.videoPage = 1;
         lVar.dynamicOffset = 0L;
         DynamicTabFragment.loadDynamicVideos(lVar);
@@ -52,14 +52,14 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.actionType) {
             case 0:
-                DynamicTabFragment lVar = this.b;
+                DynamicTabFragment lVar = this.fragment;
                 lVar.isLoadingVideos = false;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicFailureHop(lVar, th, null));
                 break;
             default:
-                DynamicTabFragment lVar2 = this.b;
+                DynamicTabFragment lVar2 = this.fragment;
                 Context context = lVar2.getContext();
                 if (context != null) {
                     InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
@@ -74,14 +74,14 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
     public void onResponse(Object obj) {
         UserDynamicResponse userDynamicResponse;
         List<VideoModel> archives;
-        switch (this.a) {
+        switch (this.actionType) {
             case 0:
-                DynamicTabFragment lVar = this.b;
+                DynamicTabFragment lVar = this.fragment;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicResponseHop((BaseResponse) obj, lVar, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                DynamicTabFragment lVar2 = this.b;
+                DynamicTabFragment lVar2 = this.fragment;
                 if (baseResponse != null && (userDynamicResponse = (UserDynamicResponse) baseResponse.getData()) != null && (archives = userDynamicResponse.getArchives()) != null) {
                     if (lVar2.videoPage == 1) {
                         lVar2.hasMoreVideos = true;

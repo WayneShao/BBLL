@@ -25,20 +25,20 @@ import org.koin.java.KoinJavaComponent
  * scrolls back to the top on the page-level "backPressed" action, but only
  * while this tab is the visible one.</p>
  */
-class d : BaseListFragment<VideoModel>() {
+class HotVideosFragment : BaseListFragment<VideoModel>() {
 
     /** Video adapter, created lazily by [j0]. */
     @JvmField
-    var O0: VideoAdapter? = null
+    var videoAdapter: VideoAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val P0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Number of items requested per page. */
     @JvmField
-    val Q0: Int = 24
+    val pageSize: Int = 24
 
     override fun onStart() {
         super.onStart()
@@ -55,7 +55,7 @@ class d : BaseListFragment<VideoModel>() {
     override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
             try {
-                val adapter = O0 ?: throw UninitializedPropertyAccessException(
+                val adapter = videoAdapter ?: throw UninitializedPropertyAccessException(
                     "lateinit property adapter has not been initialized",
                 )
                 adapter.replaceItems(obj)
@@ -67,7 +67,7 @@ class d : BaseListFragment<VideoModel>() {
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
-        O0 = adapter
+        videoAdapter = adapter
         return adapter
     }
 
@@ -95,9 +95,9 @@ class d : BaseListFragment<VideoModel>() {
 
     /** Requests one page of hot videos on the IO scope. */
     private suspend fun fetch(page: Int) {
-        P0.value.getHotVideos(
+        networkManager.value.getHotVideos(
             page,
-            Q0,
+            pageSize,
             object : NetResultCallback<BaseResponse<ListDataModel<VideoModel>>> {
                 override fun onResponse(
                     response: BaseResponse<ListDataModel<VideoModel>>?,
@@ -120,7 +120,7 @@ class d : BaseListFragment<VideoModel>() {
      */
     private fun handleFailure(page: Int, throwable: Throwable?) {
         if (page == 1) {
-            val adapter = O0 ?: throw UninitializedPropertyAccessException(
+            val adapter = videoAdapter ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
             if (adapter.items.size < 1) {
@@ -139,7 +139,7 @@ class d : BaseListFragment<VideoModel>() {
      *
      * <p>Page one replaces the adapter, flags the list as loaded and writes the
      * raw page to the screen cache; later pages append. A page shorter than
-     * [Q0] marks the list complete, and an empty first page shows the empty
+     * [pageSize] marks the list complete, and an empty first page shows the empty
      * panel.</p>
      */
     private fun handleResponse(
@@ -156,7 +156,7 @@ class d : BaseListFragment<VideoModel>() {
         }
         showContent()
         if (page == 1) {
-            val adapter = O0 ?: throw UninitializedPropertyAccessException(
+            val adapter = videoAdapter ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
             adapter.replaceItems(list)
@@ -164,12 +164,12 @@ class d : BaseListFragment<VideoModel>() {
             saveCache(list)
             scrollToTop()
         } else {
-            val adapter = O0 ?: throw UninitializedPropertyAccessException(
+            val adapter = videoAdapter ?: throw UninitializedPropertyAccessException(
                 "lateinit property adapter has not been initialized",
             )
             adapter.appendItems(list)
         }
-        if (list.size < Q0) {
+        if (list.size < pageSize) {
             setHasMorePages(false)
         }
     }

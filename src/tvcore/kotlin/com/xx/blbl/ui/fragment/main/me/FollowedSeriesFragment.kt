@@ -1,15 +1,17 @@
 package com.xx.blbl.ui.fragment.main.me
 
+import android.os.Bundle
 import com.xx.blbl.R
-import com.xx.blbl.model.video.HistoryVideoModel
+import com.xx.blbl.model.series.SeriesModel
 import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.network.response.BaseResponse
-import com.xx.blbl.network.response.HistoryListResponse
+import com.xx.blbl.network.response.MyFollowingResponseWrapper
 import com.xx.blbl.ui.BaseListAdapter
 import com.xx.blbl.ui.fragment.BaseListFragment
 import com.xx.blbl.session.SessionState
-import com.xx.blbl.ui.adapter.video.VideoCardAdapter as VideoAdapter
+import com.xx.blbl.ui.adapter.video.SeriesCardAdapter as SeriesAdapter
+import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -17,37 +19,38 @@ import org.greenrobot.eventbus.ThreadMode
 import org.koin.java.KoinJavaComponent
 
 /**
- * The "history" tab.
+ * The "following" tab: followed series or followed animation.
  *
- * <p>Paging is cursor based: the cursor is the {@code view_at} of the last raw
- * item, reset to zero on page one. Items that carry a {@code covers} array are
- * dropped before reaching the adapter, but the raw page still drives the cache
- * write and the end-of-list check. The screen reloads on sign-in/user/tab
- * events and applies the player's {@code playUgc} progress event to the row.</p>
+ * <p>The same fragment is created twice by the pager with {@code type=1}
+ * (series) and {@code type=2} (animation); the type selects the request and the
+ * cache key. Page one replaces the adapter and caches the list, later pages
+ * append, and a short page marks the list complete. An empty page shows the
+ * empty panel and stops paging. The screen reloads on sign-in/user/tab
+ * events.</p>
  */
-class l : BaseListFragment<HistoryVideoModel>() {
+class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
 
-    /** History adapter, created by [j0]. */
+    /** Following adapter, created by [j0]. */
     @JvmField
-    var O0: VideoAdapter? = null
+    var seriesAdapter: SeriesAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val P0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Session state, resolved lazily from Koin. */
     @JvmField
-    val Q0: Lazy<SessionState> =
+    val session: Lazy<SessionState> =
         lazy { KoinJavaComponent.get(SessionState::class.java) }
 
-    /** Number of history items requested per page. */
+    /** Number of items requested per page. */
     @JvmField
-    val R0: Int = 20
+    val pageSize: Int = 20
 
-    /** Paging cursor: the {@code view_at} of the last raw item. */
+    /** Following type: 1 series, 2 animation (from the fragment arguments). */
     @JvmField
-    var S0: Long = 0L
+    var seriesType: Int = 1
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
@@ -67,7 +70,8 @@ class l : BaseListFragment<HistoryVideoModel>() {
         EventBus.getDefault().unregister(this)
     }
 
-    override fun cacheKey(): String = "historyCacheList"
+    override fun cacheKey(): String =
+        if (seriesType == 2) "followingSeriesCacheList" else "followingAnimationCacheList"
 
     override fun onCacheRestored(obj: Any) {
         if (obj is List<*>) {
@@ -80,7 +84,7 @@ class l : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun onRetryLoad() {
-        if (Q0.value.isSignedIn) {
+        if (session.value.isSignedIn) {
             reloadFirstPage()
             return
         }
@@ -89,64 +93,54 @@ class l : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun createAdapter(): BaseListAdapter {
-        val adapter = VideoAdapter(1)
-        O0 = adapter
+        val adapter = SeriesAdapter(0)
+        seriesAdapter = adapter
         return adapter
     }
 
+    override fun spanCount(): Int = 6
+
     override fun loadPage(page: Int) {
-        if (!Q0.value.isSignedIn) {
+        if (!session.value.isSignedIn) {
             showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
+            isLoadingMore = true
             if (page == 1) {
-                S0 = 0L
                 restoreCacheOnce()
             }
-            isLoadingMore = true
             getIoScope().launch { fetch(page) }
         }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onMessageEvent(str: String) {
-        if ((str == "signIn" || str == "updateUserInfo" || str == "clickTab4" ||
-                str == "clickTopTab0" || str == "keyMenuPress") &&
-            !isHidden
-        ) {
+        if (str == "clickTab4" || str == "updateUserInfo" || str == "signIn") {
             reloadFirstPage()
-            return
-        }
-        if (!str.startsWith("playUgc")) {
-            return
-        }
-        try {
-            val parts = str.split("|")
-            if (parts.size == 4) {
-                adapter().updateHistoryProgress(
-                    parts[1].toLong(),
-                    parts[2].toLong(),
-                    parts[3].toLong(),
-                )
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
-    /** Requests one history page on the IO scope. */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        arguments?.let { seriesType = it.getInt("type") }
+    }
+
+    /** Requests one following page on the IO scope. */
     private suspend fun fetch(page: Int) {
-        P0.value.getHistory(
-            S0,
-            R0,
-            object : NetResultCallback<BaseResponse<HistoryListResponse>> {
-                override fun onResponse(response: BaseResponse<HistoryListResponse>?) {
+        networkManager.value.getMyFollowingSeries(
+            seriesType,
+            page,
+            pageSize,
+            session.value.userMid,
+            object : NetResultCallback<BaseResponse<MyFollowingResponseWrapper>> {
+                override fun onResponse(
+                    response: BaseResponse<MyFollowingResponseWrapper>?,
+                ) {
                     isLoadingMore = false
                     mainScope.launch { handleResponse(page, response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
                     mainScope.launch { handleFailure(page) }
-                    isLoadingMore = false
                 }
             },
         )
@@ -155,35 +149,34 @@ class l : BaseListFragment<HistoryVideoModel>() {
     /**
      * Success path.
      *
-     * <p>Only items without a {@code covers} array are listed. The raw page
-     * still decides when the list is complete, and the cursor advances to the
-     * last raw item's {@code view_at}.</p>
+     * <p>An empty page shows the empty panel and stops paging; otherwise page
+     * one replaces the adapter and caches the list, later pages append, and a
+     * short raw page marks the list complete.</p>
      */
-    private fun handleResponse(page: Int, response: BaseResponse<HistoryListResponse>?) {
+    private fun handleResponse(
+        page: Int,
+        response: BaseResponse<MyFollowingResponseWrapper>?,
+    ) {
         setLoading(false)
         val list = response?.data?.list ?: return
-        val filtered = ArrayList<HistoryVideoModel>()
-        for (item in list) {
-            if (item.covers == null) {
-                filtered.add(item)
-            }
-        }
-        if (filtered.isEmpty()) {
+        if (list.isEmpty()) {
+            showEmpty()
+            setHasMorePages(false)
             return
         }
         showContent()
         if (page == 1) {
+            adapter().replaceItems(list)
             setHasMorePages(true)
-            adapter().replaceItems(filtered)
-            saveCache(filtered)
+            @Suppress("UNCHECKED_CAST")
+            saveCache(list as Serializable)
             scrollToTop()
         } else {
-            adapter().appendItems(filtered)
+            adapter().appendItems(list)
         }
-        if (list.size < R0) {
+        if (list.size < pageSize) {
             setHasMorePages(false)
         }
-        S0 = list.last().view_at
     }
 
     /** Failure path: page one shows the network error panel. */
@@ -192,10 +185,11 @@ class l : BaseListFragment<HistoryVideoModel>() {
             showNetworkError()
         }
         setLoading(false)
+        isLoadingMore = false
     }
 
-    private fun adapter(): VideoAdapter =
-        O0 ?: throw UninitializedPropertyAccessException(
+    private fun adapter(): SeriesAdapter =
+        seriesAdapter ?: throw UninitializedPropertyAccessException(
             "lateinit property adapter has not been initialized",
         )
 }

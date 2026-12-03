@@ -26,20 +26,20 @@ import org.koin.java.KoinJavaComponent
  * sign-in/user/tab events and scrolls to the top on the page-level
  * "backPressed" action while it is the visible page.</p>
  */
-class q : BaseListFragment<VideoModel>() {
+class WatchLaterFragment : BaseListFragment<VideoModel>() {
 
     /** Watch-later adapter, created by [j0]. */
     @JvmField
-    var O0: VideoAdapter? = null
+    var videoAdapter: VideoAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val P0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Session state, resolved lazily from Koin. */
     @JvmField
-    val Q0: Lazy<SessionState> =
+    val session: Lazy<SessionState> =
         lazy { KoinJavaComponent.get(SessionState::class.java) }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -73,7 +73,7 @@ class q : BaseListFragment<VideoModel>() {
     }
 
     override fun onRetryLoad() {
-        if (Q0.value.isSignedIn) {
+        if (session.value.isSignedIn) {
             reloadFirstPage()
             return
         }
@@ -83,12 +83,12 @@ class q : BaseListFragment<VideoModel>() {
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
-        O0 = adapter
+        videoAdapter = adapter
         return adapter
     }
 
     override fun loadPage(page: Int) {
-        if (!Q0.value.isSignedIn) {
+        if (!session.value.isSignedIn) {
             showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             isLoadingMore = true
@@ -115,7 +115,7 @@ class q : BaseListFragment<VideoModel>() {
 
     /** Requests the watch-later list on the IO scope. */
     private suspend fun fetch(page: Int) {
-        P0.value.getLaterWatch(
+        networkManager.value.getLaterWatch(
             object : NetResultCallback<BaseResponse<LaterWatchWrapper>> {
                 override fun onResponse(response: BaseResponse<LaterWatchWrapper>?) {
                     isLoadingMore = false
@@ -154,7 +154,7 @@ class q : BaseListFragment<VideoModel>() {
     }
 
     private fun adapter(): VideoAdapter =
-        O0 ?: throw UninitializedPropertyAccessException(
+        videoAdapter ?: throw UninitializedPropertyAccessException(
             "lateinit property adapter has not been initialized",
         )
 }

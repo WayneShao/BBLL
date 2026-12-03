@@ -28,25 +28,25 @@ import kotlinx.coroutines.CoroutineStart;
 public final class FollowingPageCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final int a;
+    public final int actionType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final DynamicTabFragment b;
+    public final DynamicTabFragment fragment;
 
     public FollowingPageCallback(DynamicTabFragment lVar, int i4) {
-        this.a = i4;
-        this.b = lVar;
+        this.actionType = i4;
+        this.fragment = lVar;
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
     public final void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.actionType) {
             case 0:
-                DynamicTabFragment lVar = this.b;
+                DynamicTabFragment lVar = this.fragment;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFailureHop(lVar, th, null));
                 break;
             default:
-                DynamicTabFragment lVar2 = this.b;
+                DynamicTabFragment lVar2 = this.fragment;
                 lVar2.isLoadingUploaders = false;
                 lVar2.uploaderPage--;
                 break;
@@ -58,15 +58,15 @@ public final class FollowingPageCallback implements NetResultCallback {
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar;
         GetFollowUserWrapper getFollowUserWrapper;
         List<UserInfoModel> list;
-        switch (this.a) {
+        switch (this.actionType) {
             case 0:
-                DynamicTabFragment lVar = this.b;
+                DynamicTabFragment lVar = this.fragment;
                 lVar.isLoadingVideos = true;
                 BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new FollowingFirstPageHop((BaseResponse) obj, lVar, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                DynamicTabFragment lVar2 = this.b;
+                DynamicTabFragment lVar2 = this.fragment;
                 lVar2.isLoadingUploaders = false;
                 ArrayList arrayList = new ArrayList();
                 if (baseResponse != null && (getFollowUserWrapper = (GetFollowUserWrapper) baseResponse.getData()) != null && (list = getFollowUserWrapper.getList()) != null) {

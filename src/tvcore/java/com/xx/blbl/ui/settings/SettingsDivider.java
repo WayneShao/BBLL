@@ -18,18 +18,18 @@ import com.xx.blbl.R;
 public final class SettingsDivider extends RecyclerView.ItemDecoration {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final Drawable a;
+    public final Drawable dividerDrawable;
 
     public SettingsDivider(Context context) {
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(context, "context");
-        this.a = context.getDrawable(R.drawable.divider);
+        this.dividerDrawable = context.getDrawable(R.drawable.divider);
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.ItemDecoration
     public final void onDraw(Canvas c8, RecyclerView recyclerView, RecyclerView.State state) {
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(c8, "c");
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(state, "state");
-        Drawable drawable = this.a;
+        Drawable drawable = this.dividerDrawable;
         if (drawable != null) {
             int dimension = (int) recyclerView.getContext().getResources().getDimension(R.dimen.px50);
             int width = recyclerView.getWidth() - dimension;

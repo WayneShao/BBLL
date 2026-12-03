@@ -29,33 +29,33 @@ import org.koin.java.KoinJavaComponent
  * pages append. A short raw page marks the list complete and a missing or empty
  * page shows the empty panel.</p>
  */
-class b : BaseListFragment<HistoryVideoModel>() {
+class FavoriteFolderDetailFragment : BaseListFragment<HistoryVideoModel>() {
 
     /** Folder detail adapter, created by [j0]. */
     @JvmField
-    var O0: FolderDetailAdapter? = null
+    var folderAdapter: FolderDetailAdapter? = null
 
     /** Lazily resolved network service. */
     @JvmField
-    val P0: Lazy<NetworkManager> =
+    val networkManager: Lazy<NetworkManager> =
         lazy { KoinJavaComponent.get(NetworkManager::class.java) }
 
     /** Session state, resolved lazily from Koin. */
     @JvmField
-    val Q0: Lazy<SessionState> =
+    val session: Lazy<SessionState> =
         lazy { KoinJavaComponent.get(SessionState::class.java) }
 
     /** Number of media requested per page. */
     @JvmField
-    val R0: Int = 20
+    val pageSize: Int = 20
 
     /** Folder id from the arguments. */
     @JvmField
-    var S0: Long = 0L
+    var mediaId: Long = 0L
 
     /** Folder title from the arguments. */
     @JvmField
-    var T0: String = ""
+    var folderTitle: String = ""
 
     override fun onStart() {
         super.onStart()
@@ -68,7 +68,7 @@ class b : BaseListFragment<HistoryVideoModel>() {
     }
 
     override fun onRetryLoad() {
-        if (Q0.value.isSignedIn) {
+        if (session.value.isSignedIn) {
             reloadFirstPage()
             return
         }
@@ -80,24 +80,24 @@ class b : BaseListFragment<HistoryVideoModel>() {
 
     override fun bindContentView(view: View) {
         super.bindContentView(view)
-        setTitle(T0)
+        setTitle(folderTitle)
     }
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = FolderDetailAdapter()
-        O0 = adapter
+        folderAdapter = adapter
         return adapter
     }
 
     override fun loadPage(page: Int) {
-        if (!Q0.value.isSignedIn) {
+        if (!session.value.isSignedIn) {
             showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             isLoadingMore = true
-            P0.value.getFavoriteFolderDetail(
-                S0,
+            networkManager.value.getFavoriteFolderDetail(
+                mediaId,
                 page,
-                R0,
+                pageSize,
                 object : NetResultCallback<BaseResponse<FavoriteFolderDetailWrapper>> {
                     override fun onResponse(
                         response: BaseResponse<FavoriteFolderDetailWrapper>?,
@@ -125,8 +125,8 @@ class b : BaseListFragment<HistoryVideoModel>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bundle = arguments ?: return
-        S0 = bundle.getLong("id")
-        T0 = bundle.getString("title").toString()
+        mediaId = bundle.getLong("id")
+        folderTitle = bundle.getString("title").toString()
     }
 
     /**
@@ -161,12 +161,12 @@ class b : BaseListFragment<HistoryVideoModel>() {
             AppController.accessor.get()
                 .getSharedPreferences("BLBL", 0)
                 .edit()
-                .putString("fav$S0", cover)
+                .putString("fav$mediaId", cover)
                 .apply()
         } else {
             adapter().appendItems(medias)
         }
-        if (medias.size < R0) {
+        if (medias.size < pageSize) {
             setHasMorePages(false)
         }
     }
@@ -181,7 +181,7 @@ class b : BaseListFragment<HistoryVideoModel>() {
     }
 
     private fun adapter(): FolderDetailAdapter =
-        O0 ?: throw UninitializedPropertyAccessException(
+        folderAdapter ?: throw UninitializedPropertyAccessException(
             "lateinit property adapter has not been initialized",
         )
 }

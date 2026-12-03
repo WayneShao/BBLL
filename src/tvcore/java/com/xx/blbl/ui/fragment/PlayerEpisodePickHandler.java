@@ -10,27 +10,27 @@ import java.util.List;
 public final class PlayerEpisodePickHandler implements com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int mode;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ VideoPlayerFragment b;
+    public final /* synthetic */ VideoPlayerFragment fragment;
 
     /* JADX INFO: renamed from: c, reason: collision with root package name */
-    public final /* synthetic */ List c;
+    public final /* synthetic */ List episodes;
 
     public /* synthetic */ PlayerEpisodePickHandler(VideoPlayerFragment uVar, List list, int i4) {
-        this.a = i4;
-        this.b = uVar;
-        this.c = list;
+        this.mode = i4;
+        this.fragment = uVar;
+        this.episodes = list;
     }
 
     @Override // a5.c
     public final void onClick(View view, int i4) {
-        switch (this.a) {
+        switch (this.mode) {
             case 0:
-                VideoPlayerFragment uVar = this.b;
+                VideoPlayerFragment uVar = this.fragment;
                 VideoModel videoModel = uVar.controller.currentVideo;
-                List list = this.c;
+                List list = this.episodes;
                 if (videoModel != null) {
                     videoModel.setCid(((EpisodeModel) list.get(i4)).getCid());
                 }
@@ -50,9 +50,9 @@ public final class PlayerEpisodePickHandler implements com.xx.blbl.ui.adapter.On
                 uVar.refreshBangumiMetadata();
                 break;
             default:
-                VideoPlayerFragment uVar2 = this.b;
+                VideoPlayerFragment uVar2 = this.fragment;
                 VideoModel videoModel5 = uVar2.controller.currentVideo;
-                List list2 = this.c;
+                List list2 = this.episodes;
                 if (videoModel5 != null) {
                     videoModel5.setCid(((UgcEpisodeModel) list2.get(i4)).getCid());
                 }

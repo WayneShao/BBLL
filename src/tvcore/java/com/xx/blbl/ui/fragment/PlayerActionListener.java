@@ -18,16 +18,16 @@ import java.util.List;
 public final class PlayerActionListener implements OnVideoSettingChangeListener, com.xx.blbl.ui.adapter.OnItemClickListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ VideoPlayerFragment a;
+    public final /* synthetic */ VideoPlayerFragment fragment;
 
     public /* synthetic */ PlayerActionListener(VideoPlayerFragment uVar) {
-        this.a = uVar;
+        this.fragment = uVar;
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onAspectRatioChange(int i4) {
         MyPlayerView myPlayerView;
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         if (uVar.isAdded() && (myPlayerView = uVar.playerView) != null) {
             myPlayerView.setResizeMode(i4);
         }
@@ -35,14 +35,14 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onAudioChange(int i4) {
-        VideoPlayerFragment.switchAudioTrack(this.a, i4);
+        VideoPlayerFragment.switchAudioTrack(this.fragment, i4);
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onButtonClick(int i4) {
         VideoModel videoModel;
         Context contextJ;
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         if (i4 == -1) {
             if (!uVar.isAdded() || (videoModel = uVar.controller.currentVideo) == null || (contextJ = uVar.getContext()) == null) {
                 return;
@@ -89,7 +89,7 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // a5.c
     public void onClick(View view, int i4) {
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         List list = uVar.controller.relatedVideos;
         if (list == null || i4 < 0 || i4 >= list.size()) {
             return;
@@ -102,7 +102,7 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onLiveQualityChange(int i4) {
         LiveQuality liveQuality;
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         if (i4 == 0) {
             liveQuality = LiveQuality.Fluent;
         } else if (i4 == 1) {
@@ -122,7 +122,7 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onMenuDown() {
-        VideoPlayerFragment uVar = this.a;
+        VideoPlayerFragment uVar = this.fragment;
         com.xx.blbl.player.PlaybackController eVar = uVar.controller;
         int i4 = eVar.playbackType;
         if (i4 != 0) {
@@ -138,7 +138,7 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onNext() {
-        this.a.controller.playNext(true);
+        this.fragment.controller.playNext(true);
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
@@ -147,7 +147,7 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onPrevious() {
-        com.xx.blbl.player.PlaybackController controller = this.a.controller;
+        com.xx.blbl.player.PlaybackController controller = this.fragment.controller;
         PreviousEpisode result = PreviousEpisode.select(controller.playbackType, controller.currentEpisodeIndex, controller.currentVideo,
                 controller.seasonEpisodes, controller.ugcSeries, controller.videoPages);
         if (result == PreviousEpisode.NONE) return;
@@ -160,18 +160,18 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onResolutionChange(int i4) {
-        VideoPlayerFragment.switchVideoQuality(this.a, i4);
+        VideoPlayerFragment.switchVideoQuality(this.fragment, i4);
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onSubtitleChange(int i4) {
-        com.xx.blbl.player.PlaybackController eVar = this.a.controller;
+        com.xx.blbl.player.PlaybackController eVar = this.fragment.controller;
         eVar.selectedSubtitleIndex = i4;
         eVar.fetchSelectedSubtitle();
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onVideoCodecChange(int i4) {
-        VideoPlayerFragment.switchVideoCodec(this.a, i4);
+        VideoPlayerFragment.switchVideoCodec(this.fragment, i4);
     }
 }

@@ -7,21 +7,21 @@ import androidx.media3.exoplayer.ExoPlayer;
 public final /* synthetic */ class PlayerDialogActionHandler implements DialogInterface.OnDismissListener {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int actionType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ VideoPlayerFragment b;
+    public final /* synthetic */ VideoPlayerFragment fragment;
 
     public /* synthetic */ PlayerDialogActionHandler(VideoPlayerFragment uVar, int i4) {
-        this.a = i4;
-        this.b = uVar;
+        this.actionType = i4;
+        this.fragment = uVar;
     }
 
     @Override // android.content.DialogInterface.OnDismissListener
     public final void onDismiss(DialogInterface dialogInterface) {
-        switch (this.a) {
+        switch (this.actionType) {
             case 0:
-                VideoPlayerFragment this$0 = this.b;
+                VideoPlayerFragment this$0 = this.fragment;
                 kotlin.jvm.internal.Intrinsics.checkNotNullParameter(this$0, "this$0");
                 ExoPlayer f7 = this$0.player;
                 if (f7 != null) {
@@ -29,7 +29,7 @@ public final /* synthetic */ class PlayerDialogActionHandler implements DialogIn
                 }
                 break;
             case 1:
-                VideoPlayerFragment this$1 = this.b;
+                VideoPlayerFragment this$1 = this.fragment;
                 kotlin.jvm.internal.Intrinsics.checkNotNullParameter(this$1, "this$0");
                 ExoPlayer f8 = this$1.player;
                 if (f8 != null) {
@@ -37,7 +37,7 @@ public final /* synthetic */ class PlayerDialogActionHandler implements DialogIn
                 }
                 break;
             case 2:
-                VideoPlayerFragment this$2 = this.b;
+                VideoPlayerFragment this$2 = this.fragment;
                 kotlin.jvm.internal.Intrinsics.checkNotNullParameter(this$2, "this$0");
                 ExoPlayer f9 = this$2.player;
                 if (f9 != null) {
@@ -45,7 +45,7 @@ public final /* synthetic */ class PlayerDialogActionHandler implements DialogIn
                 }
                 break;
             case 3:
-                VideoPlayerFragment this$3 = this.b;
+                VideoPlayerFragment this$3 = this.fragment;
                 kotlin.jvm.internal.Intrinsics.checkNotNullParameter(this$3, "this$0");
                 ExoPlayer f10 = this$3.player;
                 if (f10 != null) {
@@ -53,7 +53,7 @@ public final /* synthetic */ class PlayerDialogActionHandler implements DialogIn
                 }
                 break;
             default:
-                VideoPlayerFragment this$4 = this.b;
+                VideoPlayerFragment this$4 = this.fragment;
                 kotlin.jvm.internal.Intrinsics.checkNotNullParameter(this$4, "this$0");
                 ExoPlayer f11 = this$4.player;
                 if (f11 != null) {

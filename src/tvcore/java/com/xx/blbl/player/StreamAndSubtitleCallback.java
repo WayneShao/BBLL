@@ -24,10 +24,10 @@ import java.util.List;
 public final class StreamAndSubtitleCallback implements NetResultCallback {
 
     /* JADX INFO: renamed from: a, reason: collision with root package name */
-    public final /* synthetic */ int a;
+    public final /* synthetic */ int requestType;
 
     /* JADX INFO: renamed from: b, reason: collision with root package name */
-    public final /* synthetic */ PlaybackController b;
+    public final /* synthetic */ PlaybackController controller;
 
     private final PlaybackReloadSession reloadSession;
 
@@ -52,8 +52,8 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
 
     private StreamAndSubtitleCallback(PlaybackController eVar, int i4, PlaybackReloadSession reloadSession,
             SeekPreviewRequestToken seekPreviewRequest) {
-        this.a = i4;
-        this.b = eVar;
+        this.requestType = i4;
+        this.controller = eVar;
         this.reloadSession = reloadSession;
         this.seekPreviewRequest = seekPreviewRequest;
     }
@@ -68,14 +68,14 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
         if (request == null) {
             return true;
         }
-        VideoPlayerFragment owner = (VideoPlayerFragment) this.b.fragmentRef.get();
+        VideoPlayerFragment owner = (VideoPlayerFragment) this.controller.fragmentRef.get();
         return owner != null && owner.isSeekPreviewRequestCurrent(request);
     }
 
-    public void c(DmModel dmModel) {
+    public void appendLiveDanmaku(DmModel dmModel) {
         VideoPlayerFragment uVar;
         MyPlayerView myPlayerView;
-        PlaybackController eVar = this.b;
+        PlaybackController eVar = this.controller;
         if (!eVar.danmakuEnabled || (uVar = (VideoPlayerFragment) eVar.fragmentRef.get()) == null || !uVar.isAdded() || (myPlayerView = uVar.playerView) == null) {
             return;
         }
@@ -92,9 +92,9 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
 
     @Override // com.xx.blbl.network.NetResultCallback
     public void onFailure(Throwable th) {
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
-                VideoPlayerFragment uVar = (VideoPlayerFragment) this.b.fragmentRef.get();
+                VideoPlayerFragment uVar = (VideoPlayerFragment) this.controller.fragmentRef.get();
                 if (uVar != null) {
                     uVar.showPlaybackError(String.valueOf(th != null ? th.getMessage() : null));
                 }
@@ -103,7 +103,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                 if (!isSeekPreviewRequestCurrent()) {
                     break;
                 }
-                PlaybackController eVar = this.b;
+                PlaybackController eVar = this.controller;
                 VideoPlayerFragment uVar2 = (VideoPlayerFragment) eVar.fragmentRef.get();
                 if (uVar2 != null) {
                     uVar2.showPlaybackError(String.valueOf(th != null ? th.getMessage() : null));
@@ -121,13 +121,13 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
             case 3:
                 break;
             case 8:
-                this.b.reloadSlot.fail(this.reloadSession);
+                this.controller.reloadSlot.fail(this.reloadSession);
                 break;
             default:
                 if (!isSeekPreviewRequestCurrent()) {
                     break;
                 }
-                PlaybackController eVar2 = this.b;
+                PlaybackController eVar2 = this.controller;
                 Context context2 = eVar2.context;
                 if (context2 != null) {
                     com.xx.blbl.ui.view.InAppToast.show(context2, String.valueOf(th != null ? th.getMessage() : null), 0);
@@ -148,10 +148,10 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
         PlayInfoModel playInfoModel;
         List<SubtitleModel> body;
         List list;
-        switch (this.a) {
+        switch (this.requestType) {
             case 0:
                 BaseResponse baseResponse = (BaseResponse) obj;
-                PlaybackController eVar = this.b;
+                PlaybackController eVar = this.controller;
                 if (baseResponse != null && (livePlayUrlDataModel = (LivePlayUrlDataModel) baseResponse.getData()) != null && (durl = livePlayUrlDataModel.getDurl()) != null) {
                     eVar.liveStreamUrls = durl;
                     VideoPlayerFragment uVar2 = (VideoPlayerFragment) eVar.fragmentRef.get();
@@ -178,7 +178,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                     break;
                 }
                 BaseResponse baseResponse2 = (BaseResponse) obj;
-                PlaybackController eVar2 = this.b;
+                PlaybackController eVar2 = this.controller;
                 boolean playInfoSucceeded = baseResponse2 != null && baseResponse2.getCode() == 0;
                 playInfoModel = playInfoSucceeded
                         ? (PlayInfoModel) baseResponse2.getData() : null;
@@ -200,12 +200,12 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                 break;
             case 2:
                 BaseResponse<PlayerInfoDataWrapper> info = (BaseResponse<PlayerInfoDataWrapper>) obj;
-                this.b.applyPlayerInfo(info == null ? null : info.getData());
+                this.controller.applyPlayerInfo(info == null ? null : info.getData());
                 break;
             case 3:
                 SubtitleResponse subtitleResponse = (SubtitleResponse) obj;
                 if (subtitleResponse != null && (body = subtitleResponse.getBody()) != null) {
-                    this.b.subtitleCues = body;
+                    this.controller.subtitleCues = body;
                     break;
                 }
                 break;
@@ -213,9 +213,9 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                 BaseResponse reloadOrdinary = (BaseResponse) obj;
                 PlayInfoModel reloadOrdinaryInfo = reloadOrdinary == null ? null : (PlayInfoModel) reloadOrdinary.getData();
                 if (reloadOrdinary != null && reloadOrdinary.getCode() == 0 && reloadOrdinaryInfo != null) {
-                    this.b.applyReloadResponse(this.reloadSession, reloadOrdinaryInfo);
+                    this.controller.applyReloadResponse(this.reloadSession, reloadOrdinaryInfo);
                 } else {
-                    this.b.reloadSlot.fail(this.reloadSession);
+                    this.controller.reloadSlot.fail(this.reloadSession);
                 }
                 break;
             default:
@@ -223,7 +223,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                     break;
                 }
                 BaseResponse baseResponse4 = (BaseResponse) obj;
-                PlaybackController eVar4 = this.b;
+                PlaybackController eVar4 = this.controller;
                 if (baseResponse4 == null || baseResponse4.getCode() != 0) {
                     Context context3 = eVar4.context;
                     if (context3 instanceof MainActivity) {
@@ -244,9 +244,9 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
         }
     }
 
-    private final void a(Throwable th) {
+    private final void ignoreFailure(Throwable th) {
     }
 
-    private final void b(Throwable th) {
+    private final void ignoreSubtitleFailure(Throwable th) {
     }
 }

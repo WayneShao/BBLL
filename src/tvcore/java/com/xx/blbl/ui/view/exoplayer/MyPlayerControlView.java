@@ -4,9 +4,12 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Looper;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -29,9 +32,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.model.live.LiveQuality;
 import com.xx.blbl.platform.Presentation;
+import com.xx.blbl.playback.pbp.TimelineNode;
 import com.xx.blbl.ui.view.seekpreview.SeekPreviewController;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Formatter;
 import java.util.Iterator;
 import java.util.List;
@@ -108,12 +113,20 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     private final int settingsWindowMargin;
     private final SeekPreviewController seekPreviewController;
     private final HighEnergyOverlayView highEnergyOverlay;
+    private final ProgressBarChapterOverlayView progressChapterOverlay;
+    private final TextView currentChapterPill;
+    private final ChapterNodeCardView chapterNodeCard;
+    private List<TimelineNode> timelineNodes = Collections.emptyList();
+    private OnTimelineNodeJumpListener timelineNodeJumpListener;
+    private long lastKnownPositionMs;
     private boolean showMultiWindowTimeBar;
     private int showTimeoutMs;
     private final View subtitleButton;
     private final Lazy<com.xx.blbl.session.SessionState> tempManager$delegate;
     private final TextView textSubTitle;
     private final TextView textTitle;
+    private final View viewTitle;
+    private boolean titleHiddenForNodeCard;
     private DefaultTimeBar timeBar;
     private long timeBarDurationMs;
     private int timeBarMinUpdateIntervalMs;
@@ -315,6 +328,11 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             if (MyPlayerControlView.this.positionView != null) {
                 MyPlayerControlView.this.positionView.setText(Util.getStringForTime(MyPlayerControlView.this.formatBuilder, MyPlayerControlView.this.formatter, j7));
             }
+            MyPlayerControlView.this.lastKnownPositionMs = j7;
+            if (MyPlayerControlView.this.highEnergyOverlay != null) {
+                MyPlayerControlView.this.highEnergyOverlay.setCurrentPositionMs(j7);
+            }
+            MyPlayerControlView.this.updateCurrentChapterPill(j7);
             MyPlayerControlView.this.seekPreviewController.onScrubMove(MyPlayerControlView.this.timeBar, j7, MyPlayerControlView.this.timeBarDurationMs);
         }
 
@@ -322,9 +340,14 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         public void onScrubStart(TimeBar timeBar, long j7) {
             Intrinsics.checkNotNullParameter(timeBar, "timeBar");
             MyPlayerControlView.this.scrubbing = true;
+            MyPlayerControlView.this.lastKnownPositionMs = j7;
             if (MyPlayerControlView.this.positionView != null) {
                 MyPlayerControlView.this.positionView.setText(Util.getStringForTime(MyPlayerControlView.this.formatBuilder, MyPlayerControlView.this.formatter, j7));
             }
+            if (MyPlayerControlView.this.highEnergyOverlay != null) {
+                MyPlayerControlView.this.highEnergyOverlay.setCurrentPositionMs(j7);
+            }
+            MyPlayerControlView.this.refreshTimelineRailState();
             MyPlayerControlView.this.controlViewLayoutManager.removeHideCallbacks();
             MyPlayerControlView.this.controlViewLayoutManager.hideInfoOnlyLeftTimeBar();
             MyPlayerControlView.this.seekPreviewController.onScrubStart(MyPlayerControlView.this.timeBar, j7, MyPlayerControlView.this.timeBarDurationMs);
@@ -343,6 +366,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             MyPlayerControlView.this.controlViewLayoutManager.resetHideCallbacks();
             MyPlayerControlView.this.controlViewLayoutManager.showInfoAfterEndFF();
             MyPlayerControlView.this.seekPreviewController.onScrubStop();
+            MyPlayerControlView.this.refreshTimelineRailState();
         }
 
     }
@@ -472,13 +496,84 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         this.settingsButton = viewFindViewById;
         viewFindViewById.setOnClickListener(componentListener);
         this.highEnergyOverlay = (HighEnergyOverlayView) findViewById(com.xx.blbl.R.id.view_high_energy);
+        this.progressChapterOverlay = (ProgressBarChapterOverlayView) findViewById(com.xx.blbl.R.id.view_progress_chapters);
+        this.currentChapterPill = (TextView) findViewById(com.xx.blbl.R.id.text_current_chapter);
+        if (this.currentChapterPill != null) {
+            float density = getResources().getDisplayMetrics().density;
+            GradientDrawable pillBg = new GradientDrawable();
+            pillBg.setColor(0xC8141926);
+            pillBg.setCornerRadius(14f * density);
+            pillBg.setStroke(Math.max(1, Math.round(density)), 0x45FFFFFF);
+            this.currentChapterPill.setBackground(pillBg);
+        }
+        this.chapterNodeCard = new ChapterNodeCardView(context);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.gravity = Gravity.TOP | Gravity.START;
+        addView(this.chapterNodeCard, cardParams);
+        this.seekPreviewController.setTopAnchorView(this.highEnergyOverlay);
+
         DefaultTimeBar defaultTimeBar = (DefaultTimeBar) findViewById(com.xx.blbl.R.id.exo_progress);
         this.timeBar = defaultTimeBar;
-        if (defaultTimeBar != null && this.highEnergyOverlay != null) {
-            this.highEnergyOverlay.setTrackHorizontalInsets(defaultTimeBar.getPaddingLeft(), defaultTimeBar.getPaddingRight());
-        }
+        syncTrackHorizontalInsets();
         if (defaultTimeBar != null) {
             defaultTimeBar.addListener(componentListener);
+            defaultTimeBar.setOnFocusChangeListener((v, hasFocus) -> refreshTimelineRailState());
+        }
+        if (this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.setOnFocusChangeListener((v, hasFocus) -> {
+                refreshTimelineRailState();
+                if (hasFocus) {
+                    resetControllerHideCallbacks();
+                }
+            });
+            this.highEnergyOverlay.setOnNodeInteractionListener(new HighEnergyOverlayView.OnNodeInteractionListener() {
+                @Override
+                public void onNodeHighlighted(TimelineNode node, int index, int total, float anchorXInOverlay) {
+                    MyPlayerControlView.this.resetControllerHideCallbacks();
+                    MyPlayerControlView.this.showChapterNodeCard(node, index, total, anchorXInOverlay);
+                }
+
+                @Override
+                public void onNodeActivated(TimelineNode node) {
+                    MyPlayerControlView.this.resetControllerHideCallbacks();
+                    if (node == null) {
+                        return;
+                    }
+                    long targetMs = node.getTimestampMs();
+                    MyPlayerControlView.this.lastKnownPositionMs = targetMs;
+                    if (MyPlayerControlView.this.timeBar != null) {
+                        MyPlayerControlView.this.timeBar.setPosition(targetMs);
+                    }
+                    if (MyPlayerControlView.this.positionView != null) {
+                        MyPlayerControlView.this.positionView.setText(Util.getStringForTime(
+                                MyPlayerControlView.this.formatBuilder,
+                                MyPlayerControlView.this.formatter,
+                                targetMs));
+                    }
+                    if (MyPlayerControlView.this.highEnergyOverlay != null) {
+                        MyPlayerControlView.this.highEnergyOverlay.setCurrentPositionMs(targetMs);
+                    }
+                    MyPlayerControlView.this.updateCurrentChapterPill(targetMs);
+                    OnTimelineNodeJumpListener listener = MyPlayerControlView.this.timelineNodeJumpListener;
+                    if (listener != null) {
+                        listener.onJumpToNode(targetMs);
+                    } else if (MyPlayerControlView.this.player != null) {
+                        MyPlayerControlView.this.seekToTimeBarPosition(MyPlayerControlView.this.player, targetMs);
+                    }
+                }
+
+                @Override
+                public void onNodeRailExited() {
+                    MyPlayerControlView.this.hideChapterNodeCard();
+                    if (MyPlayerControlView.this.highEnergyOverlay != null
+                            && MyPlayerControlView.this.highEnergyOverlay.isFocused()
+                            && MyPlayerControlView.this.timeBar != null) {
+                        MyPlayerControlView.this.timeBar.requestFocus();
+                    }
+                    MyPlayerControlView.this.refreshTimelineRailState();
+                }
+            });
         }
         DefaultTimeBar defaultTimeBar2 = this.timeBar;
         if (defaultTimeBar2 != null) {
@@ -511,6 +606,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         this.needToHideBars = true;
         myPlayerControlViewLayoutManager.setShowButton((ViewGroup) findViewById(com.xx.blbl.R.id.exo_bottom_bar), true);
         addOnLayoutChangeListener(new ControlViewLayoutChangeDispatcher(this, 0));
+        this.viewTitle = findViewById(com.xx.blbl.R.id.view_title);
         View viewFindViewById2 = findViewById(com.xx.blbl.R.id.text_title);
         Intrinsics.checkNotNullExpressionValue(viewFindViewById2, "findViewById(...)");
         TextView textView = (TextView) viewFindViewById2;
@@ -773,6 +869,13 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             if (textView != null && !this.scrubbing) {
                 textView.setText(Util.getStringForTime(this.formatBuilder, this.formatter, position));
             }
+            if (!this.scrubbing) {
+                this.lastKnownPositionMs = position;
+                if (this.highEnergyOverlay != null) {
+                    this.highEnergyOverlay.setCurrentPositionMs(position);
+                }
+                updateCurrentChapterPill(position);
+            }
             DefaultTimeBar defaultTimeBar = this.timeBar;
             if (defaultTimeBar != null) {
                 defaultTimeBar.setPosition(position);
@@ -877,6 +980,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             defaultTimeBar.setDuration(durationMs);
         }
         this.timeBarDurationMs = durationMs;
+        syncTimelineDuration(durationMs);
         updateProgress();
     }
 
@@ -1042,6 +1146,21 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     }
 
     public final void notifyOnVisibilityChange() {
+        boolean hidingOrHidden = !isVisible()
+                || (this.controlViewLayoutManager != null && this.controlViewLayoutManager.isHiding());
+        if (hidingOrHidden) {
+            if (this.highEnergyOverlay != null && this.highEnergyOverlay.isFocused()) {
+                this.highEnergyOverlay.clearFocus();
+            }
+            hideChapterNodeCard(false);
+            if (this.highEnergyOverlay != null
+                    && this.highEnergyOverlay.getDisplayState() != HighEnergyOverlayView.DISPLAY_AMBIENT) {
+                this.highEnergyOverlay.setDisplayState(HighEnergyOverlayView.DISPLAY_AMBIENT);
+                this.highEnergyOverlay.setVisibility(this.highEnergyOverlay.shouldBeVisible() ? VISIBLE : GONE);
+            }
+        } else {
+            refreshTimelineRailState();
+        }
         Iterator<VisibilityListener> it = this.visibilityListeners.iterator();
         while (it.hasNext()) {
             it.next().onVisibilityChange(getVisibility());
@@ -1169,37 +1288,280 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         this.seekPreviewController.clearMedia();
     }
 
+    public interface OnTimelineNodeJumpListener {
+        void onJumpToNode(long timestampMs);
+    }
+
+    public final void setOnTimelineNodeJumpListener(OnTimelineNodeJumpListener listener) {
+        this.timelineNodeJumpListener = listener;
+    }
+
     public final void setHighEnergyCurve(com.xx.blbl.playback.pbp.PbpCurve curve) {
         if (this.highEnergyOverlay == null) {
             return;
         }
-        if (this.timeBar != null) {
-            this.highEnergyOverlay.setTrackHorizontalInsets(this.timeBar.getPaddingLeft(), this.timeBar.getPaddingRight());
-        }
+        syncTrackHorizontalInsets();
         this.highEnergyOverlay.setPbpCurve(curve);
-        updateHighEnergyVisibility();
+        if (curve != null && curve.getDurationMs() > 0L && this.timeBarDurationMs <= 0L) {
+            syncTimelineDuration(curve.getDurationMs());
+        }
+        refreshTimelineRailState();
     }
 
     public final void setChapterMarkers(java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> chapters) {
-        if (this.highEnergyOverlay == null) {
-            return;
+        long durMs = this.timeBarDurationMs > 0L
+                ? this.timeBarDurationMs
+                : (this.highEnergyOverlay != null ? this.highEnergyOverlay.effectiveDurationMs() : 0L);
+        setTimelineNodes(TimelineNode.merge(chapters, null, durMs), durMs);
+    }
+
+    public final void setTimelineNodes(java.util.List<TimelineNode> nodes, long durationMs) {
+        this.timelineNodes = (nodes == null || nodes.isEmpty())
+                ? Collections.<TimelineNode>emptyList()
+                : new ArrayList<>(nodes);
+        syncTrackHorizontalInsets();
+        if (durationMs > 0L) {
+            syncTimelineDuration(durationMs);
+        } else if (this.timeBarDurationMs > 0L) {
+            syncTimelineDuration(this.timeBarDurationMs);
         }
-        this.highEnergyOverlay.setChapters(chapters);
-        updateHighEnergyVisibility();
+        if (this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.setTimelineNodes(this.timelineNodes);
+        }
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.setNodes(this.timelineNodes);
+        }
+        refreshTimelineRailState();
     }
 
     public final void clearHighEnergyAndChapters() {
+        this.timelineNodes = Collections.emptyList();
+        hideChapterNodeCard();
+        if (this.currentChapterPill != null) {
+            this.currentChapterPill.setVisibility(GONE);
+        }
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.clear();
+            this.progressChapterOverlay.setVisibility(GONE);
+        }
         if (this.highEnergyOverlay != null) {
             this.highEnergyOverlay.clear();
-            this.highEnergyOverlay.setVisibility(8);
+            this.highEnergyOverlay.setVisibility(GONE);
         }
     }
 
-    private void updateHighEnergyVisibility() {
-        if (this.highEnergyOverlay == null) {
+    private void syncTrackHorizontalInsets() {
+        if (this.timeBar == null) {
             return;
         }
-        this.highEnergyOverlay.setVisibility(this.highEnergyOverlay.hasCurve() ? 0 : 8);
+        int scrubberHalfPx = getResources().getDimensionPixelSize(com.xx.blbl.R.dimen.px20);
+        int leftInset = this.timeBar.getPaddingLeft() + scrubberHalfPx;
+        int rightInset = this.timeBar.getPaddingRight() + scrubberHalfPx;
+        if (this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.setTrackHorizontalInsets(leftInset, rightInset);
+        }
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.setTrackHorizontalInsets(leftInset, rightInset);
+        }
+    }
+
+    private void syncTimelineDuration(long durationMs) {
+        if (durationMs <= 0L) {
+            return;
+        }
+        if (this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.setDurationMs(durationMs);
+        }
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.setDurationMs(durationMs);
+        }
+    }
+
+    final boolean isChapterNodeCardActive() {
+        return this.titleHiddenForNodeCard
+                || (this.highEnergyOverlay != null
+                && this.highEnergyOverlay.getDisplayState() == HighEnergyOverlayView.DISPLAY_FOCUSED);
+    }
+
+    private void refreshTimelineRailState() {
+        boolean hiding = this.controlViewLayoutManager != null && this.controlViewLayoutManager.isHiding();
+        int targetState;
+        if (hiding) {
+            targetState = HighEnergyOverlayView.DISPLAY_AMBIENT;
+        } else if (this.highEnergyOverlay != null
+                && this.highEnergyOverlay.isFocused()
+                && this.highEnergyOverlay.hasNodes()) {
+            targetState = HighEnergyOverlayView.DISPLAY_FOCUSED;
+        } else if ((this.timeBar != null && this.timeBar.isFocused()) || this.scrubbing) {
+            targetState = HighEnergyOverlayView.DISPLAY_PREVIEW;
+        } else {
+            targetState = HighEnergyOverlayView.DISPLAY_AMBIENT;
+        }
+
+        if (this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.setDisplayState(targetState);
+            this.highEnergyOverlay.setVisibility(this.highEnergyOverlay.shouldBeVisible() ? VISIBLE : GONE);
+        }
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.setEmphasized(targetState != HighEnergyOverlayView.DISPLAY_AMBIENT);
+            this.progressChapterOverlay.setVisibility(this.timelineNodes.isEmpty() ? GONE : VISIBLE);
+        }
+        if (targetState != HighEnergyOverlayView.DISPLAY_FOCUSED) {
+            hideChapterNodeCard(!hiding);
+        }
+        updateCurrentChapterPill(this.lastKnownPositionMs);
+    }
+
+    private void updateCurrentChapterPill(long positionMs) {
+        if (this.currentChapterPill == null) {
+            return;
+        }
+        if (this.timelineNodes.isEmpty()
+                || (this.highEnergyOverlay != null
+                && this.highEnergyOverlay.getDisplayState() == HighEnergyOverlayView.DISPLAY_FOCUSED)) {
+            this.currentChapterPill.setVisibility(GONE);
+            return;
+        }
+        TimelineNode active = TimelineNode.activeNodeAt(this.timelineNodes, positionMs);
+        if (active == null) {
+            this.currentChapterPill.setVisibility(GONE);
+            return;
+        }
+        int badgeRes = active.isCombined()
+                ? com.xx.blbl.R.string.pbp_node_badge_combined
+                : (active.isAi() ? com.xx.blbl.R.string.pbp_node_badge_ai : com.xx.blbl.R.string.pbp_node_badge_chapter);
+        String label = getResources().getString(
+                com.xx.blbl.R.string.pbp_current_chapter_pill,
+                getResources().getString(badgeRes),
+                TimelineNode.formatTimestamp(active.getTimestampMs()),
+                active.displayTitle());
+        if (!label.contentEquals(this.currentChapterPill.getText())) {
+            this.currentChapterPill.setText(label);
+        }
+        this.currentChapterPill.setVisibility(VISIBLE);
+    }
+
+    private void showChapterNodeCard(TimelineNode node, int index, int total, float anchorXInOverlay) {
+        if (this.chapterNodeCard == null || this.highEnergyOverlay == null || node == null) {
+            hideChapterNodeCard();
+            return;
+        }
+        if (this.currentChapterPill != null) {
+            this.currentChapterPill.setVisibility(GONE);
+        }
+        if (this.viewTitle != null) {
+            this.titleHiddenForNodeCard = true;
+            this.viewTitle.animate().cancel();
+            this.viewTitle.setVisibility(INVISIBLE);
+        }
+        this.chapterNodeCard.bind(node, index, total);
+        positionChapterNodeCard(anchorXInOverlay);
+    }
+
+    private void positionChapterNodeCard(final float anchorXInOverlay) {
+        if (this.chapterNodeCard == null || this.highEnergyOverlay == null) {
+            return;
+        }
+        Rect rect = new Rect();
+        this.highEnergyOverlay.getDrawingRect(rect);
+        try {
+            offsetDescendantRectToMyCoords(this.highEnergyOverlay, rect);
+        } catch (IllegalArgumentException ignored) {
+            this.chapterNodeCard.setVisibility(GONE);
+            return;
+        }
+        int hostW = getWidth();
+        int hostH = getHeight();
+        if (rect.width() <= 0 || hostW <= 0 || hostH <= 0) {
+            this.chapterNodeCard.setVisibility(VISIBLE);
+            post(() -> {
+                if (this.highEnergyOverlay != null
+                        && this.highEnergyOverlay.getDisplayState() == HighEnergyOverlayView.DISPLAY_FOCUSED
+                        && this.highEnergyOverlay.getSelectedNode() != null) {
+                    positionChapterNodeCard(this.highEnergyOverlay.nodeAnchorX(
+                            this.highEnergyOverlay.getSelectedNodeIndex()));
+                }
+            });
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int edgeMargin = Math.round(16f * density);
+        int gap = Math.round(10f * density);
+
+        int maxW = Math.min(this.chapterNodeCard.maxCardWidthPx(), Math.max(1, hostW - edgeMargin * 2));
+        this.chapterNodeCard.measure(
+                MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int cardW = this.chapterNodeCard.getMeasuredWidth();
+        int cardH = this.chapterNodeCard.getMeasuredHeight();
+
+        float anchorXInHost = rect.left + anchorXInOverlay;
+        int maxLeft = Math.max(edgeMargin, hostW - cardW - edgeMargin);
+        int left = Math.round(anchorXInHost - (cardW * 0.5f));
+        if (left < edgeMargin) {
+            left = edgeMargin;
+        } else if (left > maxLeft) {
+            left = maxLeft;
+        }
+        int top = rect.top - cardH - gap;
+        if (top < edgeMargin) {
+            top = edgeMargin;
+        }
+        this.chapterNodeCard.setArrowCenterLocalX(anchorXInHost - left);
+        this.chapterNodeCard.setX(left);
+        this.chapterNodeCard.setY(top);
+        this.chapterNodeCard.setVisibility(VISIBLE);
+    }
+
+    private void hideChapterNodeCard() {
+        hideChapterNodeCard(true);
+    }
+
+    private void hideChapterNodeCard(boolean restoreTitle) {
+        if (this.chapterNodeCard != null) {
+            this.chapterNodeCard.setVisibility(GONE);
+        }
+        if (this.titleHiddenForNodeCard) {
+            this.titleHiddenForNodeCard = false;
+            boolean hiding = this.controlViewLayoutManager != null && this.controlViewLayoutManager.isHiding();
+            if (restoreTitle && !hiding && this.viewTitle != null) {
+                this.viewTitle.setVisibility(VISIBLE);
+                this.viewTitle.setAlpha(1.0f);
+            }
+        }
+    }
+
+    private void resetControllerHideCallbacks() {
+        if (this.controlViewLayoutManager != null) {
+            this.controlViewLayoutManager.resetHideCallbacks();
+        }
+    }
+
+    public final boolean exitChapterNodeRailIfFocused() {
+        if (this.highEnergyOverlay != null && this.highEnergyOverlay.isFocused()) {
+            hideChapterNodeCard();
+            if (this.timeBar != null) {
+                this.timeBar.requestFocus();
+            }
+            refreshTimelineRailState();
+            return true;
+        }
+        return false;
+    }
+
+    /** Exposed for unit tests inspecting the active chapter pill. */
+    TextView currentChapterPillForTest() {
+        return this.currentChapterPill;
+    }
+
+    /** Exposed for unit tests inspecting the floating node card. */
+    ChapterNodeCardView chapterNodeCardForTest() {
+        return this.chapterNodeCard;
+    }
+
+    /** Exposed for unit tests inspecting the subtle seek-bar chapter tick layer. */
+    ProgressBarChapterOverlayView progressChapterOverlayForTest() {
+        return this.progressChapterOverlay;
     }
 
     /**

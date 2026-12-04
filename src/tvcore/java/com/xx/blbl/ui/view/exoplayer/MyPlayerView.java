@@ -2145,6 +2145,22 @@ public class MyPlayerView extends FrameLayout {
         }
     }
 
+    public final void setTimelineNodes(java.util.List<com.xx.blbl.playback.pbp.TimelineNode> nodes, long durationMs) {
+        if (this.controller != null) {
+            this.controller.setTimelineNodes(nodes, durationMs);
+        }
+    }
+
+    public final void setOnTimelineNodeJumpListener(MyPlayerControlView.OnTimelineNodeJumpListener listener) {
+        if (this.controller != null) {
+            this.controller.setOnTimelineNodeJumpListener(listener);
+        }
+    }
+
+    public final boolean exitChapterNodeRailIfFocused() {
+        return this.controller != null && this.controller.exitChapterNodeRailIfFocused();
+    }
+
     public final void clearHighEnergyAndChapters() {
         if (this.controller != null) {
             this.controller.clearHighEnergyAndChapters();

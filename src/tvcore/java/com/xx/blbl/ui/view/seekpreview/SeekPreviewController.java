@@ -49,7 +49,17 @@ public final class SeekPreviewController implements SeekPreviewLoader.Listener {
     private long lastPositionMs;
     private int shownSeconds = Integer.MIN_VALUE;
     private View timeBar;
+    private View topAnchorView;
     private long durationMs;
+
+    /**
+     * Optional view directly above the time bar (such as the high-energy
+     * mountain rail). When visible and laid out, the preview bubble sits above
+     * it so scrubbing never obscures the mountain curve or chapter dots.
+     */
+    public void setTopAnchorView(View topAnchorView) {
+        this.topAnchorView = topAnchorView;
+    }
 
     public SeekPreviewController(FrameLayout host) {
         this(host, null);
@@ -329,7 +339,22 @@ public final class SeekPreviewController implements SeekPreviewLoader.Listener {
         } else if (left > maxLeft) {
             left = maxLeft;
         }
-        int top = rect.top - this.overlay.bubbleHeight() - this.gap;
+        int anchorTop = rect.top;
+        View extraAnchor = this.topAnchorView;
+        if (extraAnchor != null && extraAnchor.getVisibility() == View.VISIBLE
+                && extraAnchor.getHeight() > 0) {
+            Rect extraRect = new Rect();
+            extraAnchor.getDrawingRect(extraRect);
+            try {
+                this.host.offsetDescendantRectToMyCoords(extraAnchor, extraRect);
+                if (extraRect.height() > 0 && extraRect.top < anchorTop) {
+                    anchorTop = extraRect.top;
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Keep bar's own top when extra anchor is detached.
+            }
+        }
+        int top = anchorTop - this.overlay.bubbleHeight() - this.gap;
         if (top < this.edgeMargin) {
             top = rect.bottom + this.gap;
         }

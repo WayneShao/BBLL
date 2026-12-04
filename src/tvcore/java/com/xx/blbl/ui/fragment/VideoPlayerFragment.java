@@ -179,6 +179,11 @@ public final class VideoPlayerFragment extends Fragment {
     private volatile okhttp3.Call pbpCall;
     private String pbpSourceKey;
     private java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> currentChapters = java.util.Collections.emptyList();
+    private java.util.List<com.xx.blbl.playback.pbp.TimelineNode> currentAiNodes = java.util.Collections.emptyList();
+    private com.xx.blbl.network.response.AiConclusionResponse cachedAiConclusion;
+    private String cachedAiSourceKey;
+    private boolean aiConclusionFetched;
+    private boolean aiConclusionNotLoggedIn;
     private com.xx.blbl.danmaku.mask.DanmakuMaskController dmMaskController;
     private String activeMaskUrl;
     private final Runnable dmMaskUpdateTask = this::updateDanmakuMaskFrame;
@@ -631,6 +636,16 @@ public final class VideoPlayerFragment extends Fragment {
         final String boundKey = currentSourceIdentityKey();
         final long upMid = parseLongSafe(vm != null && vm.getOwner() != null ? vm.getOwner().getMid() : null);
         com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.AiSummarySource aiSource = callback -> {
+            if (boundKey.equals(this.cachedAiSourceKey) && this.aiConclusionFetched) {
+                if (this.aiConclusionNotLoggedIn) {
+                    callback.onNotLoggedIn();
+                } else if (this.cachedAiConclusion != null) {
+                    callback.onConclusion(this.cachedAiConclusion);
+                } else {
+                    callback.onUnavailable();
+                }
+                return;
+            }
             if (!appSession.isSignedIn) {
                 callback.onNotLoggedIn();
                 return;
@@ -644,10 +659,13 @@ public final class VideoPlayerFragment extends Fragment {
                         @Override
                         public void onResponse(com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse> resp) {
                             if (resp != null && resp.getCode() == -101) {
+                                recordAiConclusionResult(boundKey, null, true);
                                 callback.onNotLoggedIn();
                             } else if (resp != null && resp.getCode() == 0 && resp.getData() != null) {
+                                recordAiConclusionResult(boundKey, resp.getData(), false);
                                 callback.onConclusion(resp.getData());
                             } else {
+                                recordAiConclusionResult(boundKey, null, false);
                                 callback.onUnavailable();
                             }
                         }
@@ -775,14 +793,46 @@ public final class VideoPlayerFragment extends Fragment {
         java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> chapters =
                 com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.toChapters(viewPoints, durMs);
         this.currentChapters = chapters;
-        if (this.playerView != null) {
-            this.playerView.setChapterMarkers(chapters);
-            String summary = chapters.isEmpty()
-                    ? getString(com.xx.blbl.R.string.chapters_ai_menu_summary_default)
-                    : getString(com.xx.blbl.R.string.chapters_ai_menu_summary_count, chapters.size());
-            this.playerView.setChaptersSummary(summary);
-        }
+        publishMergedTimelineNodes(durMs);
         refreshDanmakuMaskState(maskInfo);
+    }
+
+    private void publishMergedTimelineNodes(long durMs) {
+        if (!isAdded() || this.playerView == null || this.controller.playbackType == 2) {
+            return;
+        }
+        long effectiveDurMs = durMs > 0L ? durMs : currentTitleDurationMs(this.controller.installedPlayInfo);
+        java.util.List<com.xx.blbl.playback.pbp.TimelineNode> merged =
+                com.xx.blbl.playback.pbp.TimelineNode.merge(
+                        this.currentChapters, this.currentAiNodes, effectiveDurMs);
+        this.playerView.setTimelineNodes(merged, effectiveDurMs);
+        int displayCount = !this.currentChapters.isEmpty() ? this.currentChapters.size() : merged.size();
+        String summary = displayCount == 0
+                ? getString(com.xx.blbl.R.string.chapters_ai_menu_summary_default)
+                : getString(com.xx.blbl.R.string.chapters_ai_menu_summary_count, displayCount);
+        this.playerView.setChaptersSummary(summary);
+    }
+
+    private void recordAiConclusionResult(String sourceKey,
+            com.xx.blbl.network.response.AiConclusionResponse conclusion,
+            boolean notLoggedIn) {
+        if (sourceKey == null || !sourceKey.equals(currentSourceIdentityKey())) {
+            return;
+        }
+        this.cachedAiSourceKey = sourceKey;
+        this.cachedAiConclusion = conclusion;
+        this.aiConclusionFetched = true;
+        this.aiConclusionNotLoggedIn = notLoggedIn;
+        this.currentAiNodes = com.xx.blbl.player.pbp.TimelineNodeMapper.fromAiConclusion(conclusion);
+        publishMergedTimelineNodes(currentTitleDurationMs(this.controller.installedPlayInfo));
+    }
+
+    private void clearAiConclusionCache() {
+        this.currentAiNodes = java.util.Collections.emptyList();
+        this.cachedAiConclusion = null;
+        this.cachedAiSourceKey = null;
+        this.aiConclusionFetched = false;
+        this.aiConclusionNotLoggedIn = false;
     }
 
     private void cancelPbpCall() {
@@ -807,6 +857,7 @@ public final class VideoPlayerFragment extends Fragment {
         }
         this.pbpSourceKey = sourceKey;
         this.currentChapters = java.util.Collections.emptyList();
+        clearAiConclusionCache();
         dismissAuxDialogs();
         cancelPbpCall();
         stopDanmakuMask();
@@ -817,7 +868,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (this.controller.playbackType == 2 || cid <= 0L) {
             return;
         }
-        long durMs = currentTitleDurationMs(info);
+        final long durMs = currentTitleDurationMs(info);
         this.pbpCall = com.xx.blbl.player.pbp.PbpClient.fetch(
                 aid, cid, bvid, durMs, com.xx.blbl.playback.pbp.PbpCurve.DEFAULT_MAX_BUCKETS,
                 curve -> this.mainHandler.post(() -> {
@@ -826,6 +877,30 @@ public final class VideoPlayerFragment extends Fragment {
                     }
                     this.playerView.setHighEnergyCurve(curve);
                 }));
+        if (appSession.isSignedIn && !TextUtils.isEmpty(bvid)) {
+            long upMid = parseLongSafe(current != null && current.getOwner() != null ? current.getOwner().getMid() : null);
+            controller.network().getAiConclusionWbi(bvid, cid, upMid,
+                    new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse>>() {
+                        @Override
+                        public void onResponse(com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse> resp) {
+                            if (!isAdded() || !sourceKey.equals(VideoPlayerFragment.this.pbpSourceKey)) {
+                                return;
+                            }
+                            if (resp != null && resp.getCode() == -101) {
+                                recordAiConclusionResult(sourceKey, null, true);
+                            } else if (resp != null && resp.getCode() == 0 && resp.getData() != null) {
+                                recordAiConclusionResult(sourceKey, resp.getData(), false);
+                            } else {
+                                recordAiConclusionResult(sourceKey, null, false);
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(Throwable th) {
+                            // Leave aiConclusionFetched false so manual dialog open can retry.
+                        }
+                    });
+        }
     }
 
     private com.xx.blbl.danmaku.mask.DanmakuMaskController ensureDmMaskController() {
@@ -1533,6 +1608,7 @@ public final class VideoPlayerFragment extends Fragment {
         MyPlayerView myPlayerView7 = this.playerView;
         if (myPlayerView7 != null) {
             myPlayerView7.setOnPlayerSettingChange(new com.xx.blbl.ui.fragment.PlayerSettingHandler(this));
+            myPlayerView7.setOnTimelineNodeJumpListener(targetMs -> jumpToAbsolutePositionMs(targetMs));
         }
         com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar2 = this.relatedAdapter;
         if (hVar2 != null) {
@@ -2131,6 +2207,7 @@ public final class VideoPlayerFragment extends Fragment {
         cancelPbpCall();
         this.pbpSourceKey = null;
         this.currentChapters = java.util.Collections.emptyList();
+        clearAiConclusionCache();
         stopDanmakuMask();
         MyPlayerView livePreviewView = this.playerView;
         if (livePreviewView != null) {
@@ -2599,6 +2676,9 @@ public final class VideoPlayerFragment extends Fragment {
             return true;
         }
         MyPlayerView myPlayerView = this.playerView;
+        if (myPlayerView != null && myPlayerView.exitChapterNodeRailIfFocused()) {
+            return true;
+        }
         if (myPlayerView == null || !myPlayerView.isControllerFullyVisible()) {
             saveEpisodeHistory();
             return false;
@@ -3385,6 +3465,8 @@ public final class VideoPlayerFragment extends Fragment {
             constraintLayout.removeAllViews();
         }
         this.pbpSourceKey = null;
+        this.currentChapters = java.util.Collections.emptyList();
+        clearAiConclusionCache();
         cancelPbpCall();
         stopDanmakuMask();
         if (this.dmMaskController != null) {

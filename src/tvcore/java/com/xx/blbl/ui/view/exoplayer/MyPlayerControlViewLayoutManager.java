@@ -219,7 +219,7 @@ public final class MyPlayerControlViewLayoutManager {
                     viewGroup4.setVisibility(0);
                 }
                 ViewGroup viewGroup5 = MyPlayerControlViewLayoutManager.this.viewTitle;
-                if (viewGroup5 != null) {
+                if (viewGroup5 != null && !MyPlayerControlViewLayoutManager.this.playerControlView.isChapterNodeCardActive()) {
                     viewGroup5.setVisibility(0);
                 }
                 if (!(MyPlayerControlViewLayoutManager.this.timeBar instanceof DefaultTimeBar) || MyPlayerControlViewLayoutManager.this.isMinimalMode) {
@@ -508,7 +508,7 @@ public final class MyPlayerControlViewLayoutManager {
             viewGroup2.setAlpha(fFloatValue);
         }
         ViewGroup viewGroup3 = this$0.viewTitle;
-        if (viewGroup3 != null) {
+        if (viewGroup3 != null && !this$0.playerControlView.isChapterNodeCardActive()) {
             viewGroup3.setAlpha(fFloatValue);
         }
         ViewGroup viewGroup4 = this$0.viewBottomController;
@@ -802,6 +802,10 @@ public final class MyPlayerControlViewLayoutManager {
         return this.uxState == 0 && this.playerControlView.isVisible();
     }
 
+    public final boolean isHiding() {
+        return this.uxState == 1 || this.uxState == 3;
+    }
+
     public final void onAttachedToWindow() {
         this.playerControlView.addOnLayoutChangeListener(this.onLayoutChangeListener);
     }
@@ -882,13 +886,17 @@ public final class MyPlayerControlViewLayoutManager {
         if ((viewGroup4 == null || viewGroup4.getVisibility() != 4) && ((viewGroup2 = this.viewBottomController) == null || viewGroup2.getVisibility() != 8)) {
             return;
         }
-        this.viewTitle.animate().alpha(1.0f).setDuration(300L).setListener(new AnimatorListenerAdapter() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerControlViewLayoutManager.showInfoAfterEndFF.1
-            @Override // android.animation.AnimatorListenerAdapter, android.animation.Animator.AnimatorListener
-            public void onAnimationEnd(Animator animation) {
-                Intrinsics.checkNotNullParameter(animation, "animation");
-                MyPlayerControlViewLayoutManager.this.viewTitle.setVisibility(0);
-            }
-        });
+        if (!this.playerControlView.isChapterNodeCardActive()) {
+            this.viewTitle.animate().alpha(1.0f).setDuration(300L).setListener(new AnimatorListenerAdapter() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerControlViewLayoutManager.showInfoAfterEndFF.1
+                @Override // android.animation.AnimatorListenerAdapter, android.animation.Animator.AnimatorListener
+                public void onAnimationEnd(Animator animation) {
+                    Intrinsics.checkNotNullParameter(animation, "animation");
+                    if (!MyPlayerControlViewLayoutManager.this.playerControlView.isChapterNodeCardActive()) {
+                        MyPlayerControlViewLayoutManager.this.viewTitle.setVisibility(0);
+                    }
+                }
+            });
+        }
         this.viewBottomController.animate().alpha(1.0f).setDuration(300L).setListener(new AnimatorListenerAdapter() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerControlViewLayoutManager.showInfoAfterEndFF.2
             @Override // android.animation.AnimatorListenerAdapter, android.animation.Animator.AnimatorListener
             public void onAnimationEnd(Animator animation) {

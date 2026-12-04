@@ -90,8 +90,116 @@ class HistoryFragment : BaseListFragment<HistoryVideoModel>() {
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(1)
+        adapter.setOnItemLongClick { view, pos ->
+            val item = adapter.getItem(pos) as? HistoryVideoModel ?: return@setOnItemLongClick false
+            showHistoryActions(view.context, item)
+            true
+        }
         videoAdapter = adapter
         return adapter
+    }
+
+    private fun showHistoryActions(context: android.content.Context, item: HistoryVideoModel) {
+        val kidKey = com.xx.blbl.playback.HistoryDeleteKey.format(item)
+        val options = ArrayList<String>()
+        val actions = ArrayList<Runnable>()
+        if (kidKey != null) {
+            options.add(context.getString(R.string.card_action_delete_history))
+            actions.add(Runnable { deleteHistoryRow(context, item, kidKey) })
+        }
+        val oid = item.history?.oid ?: 0L
+        val bvid = item.history?.bvid
+        if (oid > 0L || !bvid.isNullOrBlank()) {
+            options.add(context.getString(R.string.card_action_add_watch_later))
+            actions.add(Runnable { VideoAdapter.addToWatchLater(context, oid, bvid) })
+        }
+        options.add(context.getString(R.string.card_action_clear_history))
+        actions.add(Runnable { confirmClearHistory(context) })
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(context)
+            .setTitle(R.string.card_action_title)
+            .setItems(options.toTypedArray()) { d, which ->
+                d.dismiss()
+                if (which in actions.indices) {
+                    actions[which].run()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        com.xx.blbl.platform.Presentation.show(dialog)
+    }
+
+    private fun deleteHistoryRow(context: android.content.Context, item: HistoryVideoModel, kidKey: String) {
+        if (!session.value.isSignedIn) {
+            com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_need_sign_in), 0)
+            return
+        }
+        networkManager.value.deleteHistoryItem(
+            kidKey,
+            object : NetResultCallback<com.xx.blbl.network.response.BaseBaseResponse> {
+                override fun onResponse(response: com.xx.blbl.network.response.BaseBaseResponse?) {
+                    mainScope.launch {
+                        if (response != null && response.code == 0) {
+                            val remaining = ArrayList<HistoryVideoModel>()
+                            for (obj in adapter().items) {
+                                val row = obj as? HistoryVideoModel ?: continue
+                                val rowKey = com.xx.blbl.playback.HistoryDeleteKey.format(row)
+                                if (rowKey != kidKey) remaining.add(row)
+                            }
+                            adapter().replaceItems(remaining)
+                            saveCache(remaining)
+                            if (remaining.isEmpty()) showEmpty()
+                            com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.history_deleted), 0)
+                        } else {
+                            com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                        }
+                    }
+                }
+
+                override fun onFailure(throwable: Throwable?) {
+                    mainScope.launch {
+                        com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun confirmClearHistory(context: android.content.Context) {
+        val confirm = androidx.appcompat.app.AlertDialog.Builder(context)
+            .setTitle(R.string.confirm_clear_history_title)
+            .setMessage(R.string.confirm_clear_history_msg)
+            .setPositiveButton(R.string.confirm_clear_action) { d, _ ->
+                d.dismiss()
+                networkManager.value.clearHistory(
+                    object : NetResultCallback<com.xx.blbl.network.response.BaseBaseResponse> {
+                        override fun onResponse(response: com.xx.blbl.network.response.BaseBaseResponse?) {
+                            mainScope.launch {
+                                if (response != null && response.code == 0) {
+                                    lastViewAt = 0L
+                                    setHasMorePages(false)
+                                    val empty = ArrayList<HistoryVideoModel>()
+                                    adapter().replaceItems(empty)
+                                    saveCache(empty)
+                                    showEmpty()
+                                    com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.history_cleared), 0)
+                                } else {
+                                    com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                                }
+                            }
+                        }
+
+                        override fun onFailure(throwable: Throwable?) {
+                            mainScope.launch {
+                                com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                            }
+                        }
+                    },
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        com.xx.blbl.platform.Presentation.show(confirm)
     }
 
     override fun loadPage(page: Int) {
@@ -169,6 +277,15 @@ class HistoryFragment : BaseListFragment<HistoryVideoModel>() {
             }
         }
         if (filtered.isEmpty()) {
+            if (page == 1) {
+                lastViewAt = 0L
+                setHasMorePages(false)
+                adapter().replaceItems(filtered)
+                saveCache(filtered)
+                showEmpty()
+            } else {
+                setHasMorePages(false)
+            }
             return
         }
         showContent()

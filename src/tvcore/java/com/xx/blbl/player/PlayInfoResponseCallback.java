@@ -33,6 +33,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
     public final /* synthetic */ PlaybackController controller;
 
     private final PlaybackReloadSession reloadSession;
+    private final int subtitleSourceToken;
 
     /**
      * The preview request this callback answers, carried from the fetch so a
@@ -44,11 +45,20 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
         this(eVar, i4, (PlaybackReloadSession) null);
     }
 
+    public PlayInfoResponseCallback(PlaybackController eVar, int i4, int subtitleSourceToken) {
+        this.requestType = i4;
+        this.controller = eVar;
+        this.reloadSession = null;
+        this.seekPreviewRequest = null;
+        this.subtitleSourceToken = subtitleSourceToken;
+    }
+
     public PlayInfoResponseCallback(PlaybackController eVar, int i4, PlaybackReloadSession reloadSession) {
         this.requestType = i4;
         this.controller = eVar;
         this.reloadSession = reloadSession;
         this.seekPreviewRequest = null;
+        this.subtitleSourceToken = -1;
     }
 
     public PlayInfoResponseCallback(PlaybackController eVar, int i4, SeekPreviewRequestToken seekPreviewRequest) {
@@ -56,6 +66,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
         this.controller = eVar;
         this.reloadSession = null;
         this.seekPreviewRequest = seekPreviewRequest;
+        this.subtitleSourceToken = -1;
     }
 
     /**
@@ -191,9 +202,13 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
             case 3:
                 BaseResponse<PlayerInfoDataWrapper> baseResponse2 = (BaseResponse<PlayerInfoDataWrapper>) obj;
                 PlaybackController eVar4 = this.controller;
-                eVar4.applyPlayerInfo(baseResponse2 == null ? null : baseResponse2.getData());
+                int expectedToken = this.subtitleSourceToken >= 0 ? this.subtitleSourceToken : eVar4.subtitleSourceToken;
+                if (expectedToken != eVar4.subtitleSourceToken) {
+                    break;
+                }
+                eVar4.applyPlayerInfo(baseResponse2 == null ? null : baseResponse2.getData(), expectedToken);
                 if ((baseResponse2 == null || baseResponse2.getCode() != 0) && (videoModel = eVar4.currentVideo) != null) {
-                    eVar4.network().getPlayerInfo(Long.valueOf(videoModel.getAid()), videoModel.getBvid(), videoModel.getCid(), new StreamAndSubtitleCallback(eVar4, 2));
+                    eVar4.network().getPlayerInfo(Long.valueOf(videoModel.getAid()), videoModel.getBvid(), videoModel.getCid(), new StreamAndSubtitleCallback(eVar4, 2, expectedToken, -1));
                 }
                 break;
             case 4:

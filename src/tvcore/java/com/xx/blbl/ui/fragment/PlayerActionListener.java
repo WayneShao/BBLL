@@ -165,9 +165,7 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onSubtitleChange(int i4) {
-        com.xx.blbl.player.PlaybackController eVar = this.fragment.controller;
-        eVar.selectedSubtitleIndex = i4;
-        eVar.fetchSelectedSubtitle();
+        this.fragment.controller.selectSubtitleByIndex(i4);
     }
 
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener

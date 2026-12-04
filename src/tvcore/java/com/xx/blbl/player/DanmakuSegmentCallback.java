@@ -43,6 +43,10 @@ public final class DanmakuSegmentCallback implements NetResultCallback {
             return;
         }
         PlaybackController eVar = this.controller;
+        if (this.video != null && eVar.currentVideo != null
+                && this.video.getCid() != eVar.currentVideo.getCid()) {
+            return;
+        }
         int i4 = eVar.danmakuSegmentIndex;
         WeakReference weakReference = eVar.fragmentRef;
         if (i4 == 1 && (uVar = (VideoPlayerFragment) weakReference.get()) != null && uVar.isAdded() && (myPlayerView = uVar.playerView) != null) {
@@ -50,20 +54,17 @@ public final class DanmakuSegmentCallback implements NetResultCallback {
         }
         VideoPlayerFragment uVar2 = (VideoPlayerFragment) weakReference.get();
         if (uVar2 != null) {
-            int i7 = eVar.danmakuFilterWeight;
             boolean z7 = eVar.danmakuVipColorEnabled;
             ArrayList<DanmakuItemData> arrayList = new ArrayList<>();
             for (Dm.DanmakuElem danmakuElem : elemsList) {
-                if (1 > i7 || i7 >= 11 || danmakuElem.getWeight() >= i7) {
-                    long id = danmakuElem.getId();
-                    long progress = danmakuElem.getProgress();
-                    String content = danmakuElem.getContent();
-                    int rank = danmakuElem.getColorful() == Dm.DmColorfulType.VipGradualColor && z7 ? 1 : 0;
-                    DanmakuItemData item = DanmakuItems.create(id, progress, content, danmakuElem.getMode(),
-                            danmakuElem.getFontsize(), danmakuElem.getColor(), rank);
-                    if (item != null) {
-                        arrayList.add(item);
-                    }
+                long id = danmakuElem.getId();
+                long progress = danmakuElem.getProgress();
+                String content = danmakuElem.getContent();
+                int rank = danmakuElem.getColorful() == Dm.DmColorfulType.VipGradualColor && z7 ? 1 : 0;
+                DanmakuItemData item = DanmakuItems.create(id, progress, content, danmakuElem.getMode(),
+                        danmakuElem.getFontsize(), danmakuElem.getColor(), rank, danmakuElem.getWeight());
+                if (item != null) {
+                    arrayList.add(item);
                 }
             }
             uVar2.updateDanmakuData(arrayList);

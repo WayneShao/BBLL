@@ -29,6 +29,17 @@ public final class PlayInfoModel implements Serializable {
     @SerializedName("support_formats")
     private ArrayList<SupportFormatModel> support_formats;
 
+    @SerializedName("clip_info_list")
+    private ArrayList<ClipInfoModel> clip_info_list;
+
+    public final ArrayList<ClipInfoModel> getClip_info_list() {
+        return this.clip_info_list;
+    }
+
+    public final void setClip_info_list(ArrayList<ClipInfoModel> clip_info_list) {
+        this.clip_info_list = clip_info_list;
+    }
+
     public final ArrayList<String> getAccept_description() {
         return this.accept_description;
     }

@@ -53,7 +53,7 @@ public final class ApiServiceCheck {
         for (Method m : ApiService.class.getDeclaredMethods()) {
             if (!declared.add(m.getName())) throw new AssertionError("duplicate method " + m.getName());
         }
-        eq(70, declared.size(), "declared method count");
+        eq(75, declared.size(), "declared method count");
         Set<String> covered = new HashSet<>();
 
         covered.add("cancelFollowSeries");
@@ -196,6 +196,16 @@ public final class ApiServiceCheck {
         check(api, "userRelationModify", "POST", "x/relation/modify", null, true);
         covered.add("watchingTotalNumber");
         check(api, "watchingTotalNumber", "GET", "x/player/online/total", new String[]{"avid=7", "bvid=probe", "cid=7"}, false);
+        covered.add("addLaterWatch");
+        check(api, "addLaterWatch", "POST", "x/v2/history/toview/add", null, true);
+        covered.add("deleteLaterWatch");
+        check(api, "deleteLaterWatch", "POST", "x/v2/history/toview/del", null, true);
+        covered.add("clearLaterWatch");
+        check(api, "clearLaterWatch", "POST", "x/v2/history/toview/clear", null, true);
+        covered.add("deleteHistoryItem");
+        check(api, "deleteHistoryItem", "POST", "x/v2/history/delete", null, true);
+        covered.add("clearHistory");
+        check(api, "clearHistory", "POST", "x/v2/history/clear", null, true);
 
         eq(declared, covered, "method table covers every declared method");
         System.out.println("OK " + checks + " checks, " + declared.size() + " endpoints");

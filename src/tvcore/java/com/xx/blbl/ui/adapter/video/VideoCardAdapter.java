@@ -31,20 +31,92 @@ public final class VideoCardAdapter extends com.xx.blbl.ui.BaseListAdapter imple
 
     /* JADX INFO: renamed from: f, reason: collision with root package name */
     private final Lazy<com.xx.blbl.session.SessionState> session;
+    private ItemLongClick itemLongClick;
 
     public VideoCardAdapter(int i4) {
         this.mode = i4;
         this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
     }
 
+    public void setOnItemLongClick(ItemLongClick listener) {
+        this.itemLongClick = listener;
+    }
+
     @Override // com.xx.blbl.ui.b
     public final RecyclerView.ViewHolder onCreateItemViewHolder(ViewGroup viewGroup, int i4) {
         View view = LayoutInflater.from(viewGroup.getContext())
                 .inflate(R.layout.cell_video, viewGroup, false);
+        ItemLongClick longClick = this::handleCardLongClick;
         if (this.mode == 1) {
-            return new HistoryCardHolder(view, this, this);
+            HistoryCardHolder holder = new HistoryCardHolder(view, this, this);
+            holder.setOnItemLongClick(longClick);
+            return holder;
         }
-        return new VideoCardHolder(view, this, false, this);
+        VideoCardHolder holder = new VideoCardHolder(view, this, false, this);
+        holder.setOnItemLongClick(longClick);
+        return holder;
+    }
+
+    private boolean handleCardLongClick(View view, int position) {
+        if (position < 0 || position >= this.items.size()) {
+            return false;
+        }
+        if (this.itemLongClick != null) {
+            return this.itemLongClick.onLongClick(view, position);
+        }
+        Object item = getItem(position);
+        long aid = 0L;
+        String bvid = null;
+        if (item instanceof VideoModel) {
+            VideoModel vm = (VideoModel) item;
+            aid = vm.getAid();
+            bvid = vm.getBvid();
+        } else if (item instanceof SearchItemModel) {
+            SearchItemModel sm = (SearchItemModel) item;
+            aid = sm.getAid();
+            bvid = sm.getBvid();
+        }
+        if (aid <= 0L && (bvid == null || bvid.trim().isEmpty())) {
+            return false;
+        }
+        Context ctx = view.getContext();
+        final long finalAid = aid;
+        final String finalBvid = bvid;
+        String[] actions = {ctx.getString(R.string.card_action_add_watch_later)};
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(ctx)
+                .setTitle(R.string.card_action_title)
+                .setItems(actions, (d, which) -> {
+                    if (which == 0) {
+                        addToWatchLater(ctx, finalAid, finalBvid);
+                    }
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        Presentation.show(dialog);
+        return true;
+    }
+
+    public static void addToWatchLater(Context ctx, long aid, String bvid) {
+        com.xx.blbl.session.SessionState sessionState = KoinJavaComponent.get(com.xx.blbl.session.SessionState.class);
+        if (!sessionState.isSignedIn) {
+            com.xx.blbl.ui.view.InAppToast.show(ctx, ctx.getString(R.string.action_need_sign_in), 0);
+            return;
+        }
+        com.xx.blbl.network.NetworkManager nm = KoinJavaComponent.get(com.xx.blbl.network.NetworkManager.class);
+        nm.addLaterWatch(aid, bvid, new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.BaseBaseResponse>() {
+            @Override
+            public void onResponse(com.xx.blbl.network.response.BaseBaseResponse response) {
+                boolean ok = response != null && response.getCode() == 0;
+                com.xx.blbl.ui.view.InAppToast.show(ctx, ctx.getString(ok
+                        ? R.string.watch_later_added : R.string.action_failed_retry), 0);
+            }
+
+            @Override
+            public void onFailure(Throwable th) {
+                com.xx.blbl.ui.view.InAppToast.show(ctx, ctx.getString(R.string.action_failed_retry), 0);
+            }
+        });
     }
 
     @Override // com.xx.blbl.ui.b
@@ -112,15 +184,21 @@ public final class VideoCardAdapter extends com.xx.blbl.ui.BaseListAdapter imple
                 if (historyVideoModel == null) {
                     return;
                 }
-                if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
-                    int i10 = position + 1;
-                    if (i10 < this.items.size()) {
-                        List<HistoryVideoModel> list =
-                                (List<HistoryVideoModel>) this.items.subList(i10, this.items.size());
-                        VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel,
-                                new ArrayList<>(list));
-                        // Shipped pswitch_15: the list route jumps to the method tail,
-                        // so the plain route must not run as well.
+                int modeType1 = session().continuationPlayType;
+                boolean wantQueue1 = modeType1 == ContinuationPlayEnum.CurrentList.getOrder()
+                        || modeType1 == ContinuationPlayEnum.ListLoop.getOrder();
+                if (wantQueue1) {
+                    ArrayList<HistoryVideoModel> queue = new ArrayList<>();
+                    for (int i10 = position + 1; i10 < this.items.size(); i10++) {
+                        queue.add((HistoryVideoModel) this.items.get(i10));
+                    }
+                    if (modeType1 == ContinuationPlayEnum.ListLoop.getOrder()) {
+                        for (int i10 = 0; i10 < position; i10++) {
+                            queue.add((HistoryVideoModel) this.items.get(i10));
+                        }
+                    }
+                    if (!queue.isEmpty()) {
+                        VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel, queue);
                         return;
                     }
                 }
@@ -157,15 +235,21 @@ public final class VideoCardAdapter extends com.xx.blbl.ui.BaseListAdapter imple
                 if (videoModel == null) {
                     return;
                 }
-                if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
-                    int i7 = position + 1;
-                    if (i7 < this.items.size()) {
-                        List<VideoModel> list =
-                                (List<VideoModel>) this.items.subList(i7, this.items.size());
-                        VideoAdapterNavigator.openVideoDetailOrPlayer(context, videoModel,
-                                new ArrayList<>(list), true);
-                        // Shipped pswitch_98: the list route jumps to the method tail,
-                        // so the plain route must not run as well.
+                int modeType0 = session().continuationPlayType;
+                boolean wantQueue0 = modeType0 == ContinuationPlayEnum.CurrentList.getOrder()
+                        || modeType0 == ContinuationPlayEnum.ListLoop.getOrder();
+                if (wantQueue0) {
+                    ArrayList<VideoModel> queue = new ArrayList<>();
+                    for (int i7 = position + 1; i7 < this.items.size(); i7++) {
+                        queue.add((VideoModel) this.items.get(i7));
+                    }
+                    if (modeType0 == ContinuationPlayEnum.ListLoop.getOrder()) {
+                        for (int i7 = 0; i7 < position; i7++) {
+                            queue.add((VideoModel) this.items.get(i7));
+                        }
+                    }
+                    if (!queue.isEmpty()) {
+                        VideoAdapterNavigator.openVideoDetailOrPlayer(context, videoModel, queue, true);
                         return;
                     }
                 }

@@ -279,4 +279,19 @@ public interface ApiService {
 
     @GET("x/player/videoshot")
     Call<BaseResponse<VideoShotResponse>> getVideoShot(@Query("aid") Long l7, @Query("bvid") String str, @Query("cid") Long l7b, @Query("index") int i4);
+
+    @POST("x/v2/history/toview/add")
+    Call<BaseBaseResponse> addLaterWatch(@Body RequestBody body);
+
+    @POST("x/v2/history/toview/del")
+    Call<BaseBaseResponse> deleteLaterWatch(@Body RequestBody body);
+
+    @POST("x/v2/history/toview/clear")
+    Call<BaseBaseResponse> clearLaterWatch(@Body RequestBody body);
+
+    @POST("x/v2/history/delete")
+    Call<BaseBaseResponse> deleteHistoryItem(@Body RequestBody body);
+
+    @POST("x/v2/history/clear")
+    Call<BaseBaseResponse> clearHistory(@Body RequestBody body);
 }

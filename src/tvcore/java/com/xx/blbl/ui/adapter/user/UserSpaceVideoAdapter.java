@@ -144,11 +144,19 @@ public final class UserSpaceVideoAdapter extends RecyclerView.Adapter<RecyclerVi
             return;
         }
         Context context = view != null ? view.getContext() : null;
-        if (this.session.getValue().continuationPlayType != ContinuationPlayEnum.CurrentList.getOrder()) {
+        int contType = this.session.getValue().continuationPlayType;
+        boolean wantQueue = contType == ContinuationPlayEnum.CurrentList.getOrder()
+                || contType == ContinuationPlayEnum.ListLoop.getOrder();
+        if (!wantQueue) {
             VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.items.get(index), true);
             return;
         }
         ArrayList<VideoModel> rest = new ArrayList<>(this.items.subList(position, this.items.size()));
+        if (contType == ContinuationPlayEnum.ListLoop.getOrder()) {
+            for (int i = 0; i < index; i++) {
+                rest.add(this.items.get(i));
+            }
+        }
         VideoAdapterNavigator.openVideoDetailOrPlayer(context, this.items.get(index), rest, true);
     }
 

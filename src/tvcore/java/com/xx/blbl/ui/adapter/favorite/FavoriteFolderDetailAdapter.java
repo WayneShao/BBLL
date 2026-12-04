@@ -89,15 +89,21 @@ public final class FavoriteFolderDetailAdapter extends com.xx.blbl.ui.BaseListAd
             return;
         }
         Context context = view.getContext();
-        if (session().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder()) {
-            int next = position + 1;
-            if (next < this.items.size()) {
-                List<HistoryVideoModel> tail =
-                        (List<HistoryVideoModel>) this.items.subList(next, this.items.size());
-                VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel,
-                        new ArrayList<>(tail));
-                // Shipped pswitch case 5 jumps to the method tail after the
-                // list route, so the single-item route must not run as well.
+        int contType = session().continuationPlayType;
+        boolean wantQueue = contType == ContinuationPlayEnum.CurrentList.getOrder()
+                || contType == ContinuationPlayEnum.ListLoop.getOrder();
+        if (wantQueue) {
+            ArrayList<HistoryVideoModel> queue = new ArrayList<>();
+            for (int i = position + 1; i < this.items.size(); i++) {
+                queue.add((HistoryVideoModel) this.items.get(i));
+            }
+            if (contType == ContinuationPlayEnum.ListLoop.getOrder()) {
+                for (int i = 0; i < position; i++) {
+                    queue.add((HistoryVideoModel) this.items.get(i));
+                }
+            }
+            if (!queue.isEmpty()) {
+                VideoAdapterNavigator.openHistoryWithList(context, historyVideoModel, queue);
                 return;
             }
         }

@@ -83,8 +83,104 @@ class WatchLaterFragment : BaseListFragment<VideoModel>() {
 
     override fun createAdapter(): BaseListAdapter {
         val adapter = VideoAdapter(0)
+        adapter.setOnItemLongClick { view, pos ->
+            val item = adapter.getItem(pos) as? VideoModel ?: return@setOnItemLongClick false
+            showWatchLaterActions(view.context, item)
+            true
+        }
         videoAdapter = adapter
         return adapter
+    }
+
+    private fun showWatchLaterActions(context: android.content.Context, item: VideoModel) {
+        val labels = arrayOf(
+            context.getString(R.string.card_action_remove_watch_later),
+            context.getString(R.string.card_action_clear_watch_later),
+        )
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(context)
+            .setTitle(R.string.card_action_title)
+            .setItems(labels) { d, which ->
+                d.dismiss()
+                if (which == 0) {
+                    removeWatchLaterItem(context, item)
+                } else if (which == 1) {
+                    confirmClearWatchLater(context)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        com.xx.blbl.platform.Presentation.show(dialog)
+    }
+
+    private fun removeWatchLaterItem(context: android.content.Context, item: VideoModel) {
+        if (!session.value.isSignedIn) {
+            com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_need_sign_in), 0)
+            return
+        }
+        networkManager.value.deleteLaterWatch(
+            item.aid,
+            object : NetResultCallback<com.xx.blbl.network.response.BaseBaseResponse> {
+                override fun onResponse(response: com.xx.blbl.network.response.BaseBaseResponse?) {
+                    mainScope.launch {
+                        if (response != null && response.code == 0) {
+                            val current = ArrayList<VideoModel>()
+                            for (obj in adapter().items) {
+                                val vm = obj as? VideoModel ?: continue
+                                if (vm.aid != item.aid) current.add(vm)
+                            }
+                            adapter().replaceItems(current)
+                            @Suppress("UNCHECKED_CAST")
+                            saveCache(current as Serializable)
+                            if (current.isEmpty()) showEmpty()
+                            com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.watch_later_removed), 0)
+                        } else {
+                            com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                        }
+                    }
+                }
+
+                override fun onFailure(throwable: Throwable?) {
+                    mainScope.launch {
+                        com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun confirmClearWatchLater(context: android.content.Context) {
+        val confirm = androidx.appcompat.app.AlertDialog.Builder(context)
+            .setTitle(R.string.confirm_clear_watch_later_title)
+            .setMessage(R.string.confirm_clear_watch_later_msg)
+            .setPositiveButton(R.string.confirm_clear_action) { d, _ ->
+                d.dismiss()
+                networkManager.value.clearLaterWatch(
+                    object : NetResultCallback<com.xx.blbl.network.response.BaseBaseResponse> {
+                        override fun onResponse(response: com.xx.blbl.network.response.BaseBaseResponse?) {
+                            mainScope.launch {
+                                if (response != null && response.code == 0) {
+                                    val empty = ArrayList<VideoModel>()
+                                    adapter().replaceItems(empty)
+                                    saveCache(empty as Serializable)
+                                    showEmpty()
+                                    com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.watch_later_cleared), 0)
+                                } else {
+                                    com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                                }
+                            }
+                        }
+
+                        override fun onFailure(throwable: Throwable?) {
+                            mainScope.launch {
+                                com.xx.blbl.ui.view.InAppToast.show(context, context.getString(R.string.action_failed_retry), 0)
+                            }
+                        }
+                    },
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        com.xx.blbl.platform.Presentation.show(confirm)
     }
 
     override fun loadPage(page: Int) {
@@ -135,6 +231,9 @@ class WatchLaterFragment : BaseListFragment<VideoModel>() {
         setLoading(false)
         val list = response?.data?.list
         if (list == null || list.isEmpty()) {
+            val empty = ArrayList<VideoModel>()
+            adapter().replaceItems(empty)
+            saveCache(empty as Serializable)
             showEmpty()
             return
         }

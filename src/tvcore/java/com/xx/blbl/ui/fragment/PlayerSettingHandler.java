@@ -48,6 +48,21 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
         }
     }
 
+    @Override
+    public void onSkipSettings() {
+        fragment.openSkipSettingsDialog();
+    }
+
+    @Override
+    public void onSleepTimer() {
+        fragment.openSleepTimerDialog();
+    }
+
+    @Override
+    public void onIncognitoToggle() {
+        fragment.toggleIncognitoMode();
+    }
+
     @Override // com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback
     public void pauseVideo() {
         MyPlayerView myPlayerView = this.fragment.playerView;
@@ -82,9 +97,7 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
     @Override // com.xx.blbl.ui.view.exoplayer.OnPlayerSettingChange
     public void onSubtitleChange(int i4) {
         VideoPlayerFragment uVar = this.fragment;
-        com.xx.blbl.player.PlaybackController eVar = uVar.controller;
-        eVar.selectedSubtitleIndex = i4;
-        eVar.fetchSelectedSubtitle();
+        uVar.controller.selectSubtitleByIndex(i4);
         MyPlayerView myPlayerView = uVar.playerView;
         if (myPlayerView != null) {
             myPlayerView.showHideSettingView(false);

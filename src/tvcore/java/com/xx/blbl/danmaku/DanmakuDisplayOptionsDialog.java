@@ -97,6 +97,10 @@ public final class DanmakuDisplayOptionsDialog {
                 ? current : DanmakuDisplayOptions.defaults();
         final boolean[] scroll = {initial.isAllowScroll()};
         final int[] density = {initial.getDensityLevel()};
+        final int[] weight = {initial.getWeightLevel()};
+        final boolean[] merge = {initial.isMergeDuplicates()};
+        final boolean[] blockColor = {initial.isBlockColor()};
+        final String[] keywords = {initial.getBlockKeywords()};
 
         final AppCompatDialog dialog = new AppCompatDialog(context, R.style.DialogTheme);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -124,8 +128,8 @@ public final class DanmakuDisplayOptionsDialog {
             @Override
             public void run() {
                 if (listener != null) {
-                    listener.onOptionsChanged(
-                            new DanmakuDisplayOptions(scroll[0], density[0]));
+                    listener.onOptionsChanged(new DanmakuDisplayOptions(
+                            scroll[0], density[0], weight[0], merge[0], blockColor[0], keywords[0]));
                 }
             }
         };
@@ -163,8 +167,80 @@ public final class DanmakuDisplayOptionsDialog {
                     }
                 });
 
+        Label weightLabel = new Label() {
+            @Override
+            public CharSequence text(int value) {
+                return value >= DanmakuDisplayOptions.MIN_WEIGHT && value <= DanmakuDisplayOptions.MAX_WEIGHT
+                        ? context.getString(R.string.danmaku_weight_level, value)
+                        : context.getString(R.string.danmaku_weight_off);
+            }
+        };
+        Label toggleLabel = new Label() {
+            @Override
+            public CharSequence text(int value) {
+                return context.getString(value != 0
+                        ? R.string.danmaku_display_on : R.string.danmaku_display_off);
+            }
+        };
+        final Section weightSection = addSection(root, context,
+                R.string.danmaku_weight_label, DanmakuDisplayOptions.weightPresets(),
+                "danmaku:weight:", weightLabel, new ValueChange() {
+                    @Override
+                    public void onValue(int value) {
+                        weight[0] = DanmakuDisplayOptions.sanitizeWeight(value);
+                        commit.run();
+                    }
+                });
+        final Section mergeSection = addSection(root, context,
+                R.string.danmaku_merge_duplicates, new int[]{0, 1},
+                "danmaku:merge:", toggleLabel, new ValueChange() {
+                    @Override
+                    public void onValue(int value) {
+                        merge[0] = value != 0;
+                        commit.run();
+                    }
+                });
+        final Section colorSection = addSection(root, context,
+                R.string.danmaku_block_color, new int[]{0, 1},
+                "danmaku:color:", toggleLabel, new ValueChange() {
+                    @Override
+                    public void onValue(int value) {
+                        blockColor[0] = value != 0;
+                        commit.run();
+                    }
+                });
+
+        LinearLayout kwRow = new LinearLayout(context);
+        kwRow.setOrientation(LinearLayout.HORIZONTAL);
+        kwRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams kwRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        kwRowLp.topMargin = dp(context, 14);
+        TextView kwTitle = text(context, context.getString(R.string.danmaku_block_keywords), 15, R.color.textColor);
+        kwRow.addView(kwTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView kwButton = actionButton(context, R.string.danmaku_block_keywords_empty);
+        final Runnable refreshKwLabel = new Runnable() {
+            @Override public void run() {
+                int count = DanmakuDisplayOptions.parseKeywords(keywords[0]).size();
+                kwButton.setText(count == 0
+                        ? context.getString(R.string.danmaku_block_keywords_empty)
+                        : context.getString(R.string.danmaku_block_keywords_count, count));
+            }
+        };
+        refreshKwLabel.run();
+        kwButton.setOnClickListener(v -> showKeywordDialog(context, keywords[0], updated -> {
+            keywords[0] = updated;
+            refreshKwLabel.run();
+            commit.run();
+        }));
+        kwRow.addView(kwButton);
+        root.addView(kwRow, kwRowLp);
+
         scrollSection.select(scroll[0] ? 1 : 0);
         densitySection.select(density[0]);
+        weightSection.select(weight[0]);
+        mergeSection.select(merge[0] ? 1 : 0);
+        colorSection.select(blockColor[0] ? 1 : 0);
 
         LinearLayout footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -179,9 +255,17 @@ public final class DanmakuDisplayOptionsDialog {
             DanmakuDisplayOptions defaults = DanmakuDisplayOptions.defaults();
             scroll[0] = defaults.isAllowScroll();
             density[0] = defaults.getDensityLevel();
+            weight[0] = defaults.getWeightLevel();
+            merge[0] = defaults.isMergeDuplicates();
+            blockColor[0] = defaults.isBlockColor();
+            keywords[0] = defaults.getBlockKeywords();
             commit.run();
             scrollSection.select(scroll[0] ? 1 : 0);
             densitySection.select(density[0]);
+            weightSection.select(weight[0]);
+            mergeSection.select(merge[0] ? 1 : 0);
+            colorSection.select(blockColor[0] ? 1 : 0);
+            refreshKwLabel.run();
         });
         footer.addView(reset, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -195,7 +279,10 @@ public final class DanmakuDisplayOptionsDialog {
         footer.addView(done, doneParams);
 
         root.addView(footer, footerParams);
-        dialog.setContentView(root);
+        android.widget.ScrollView scroller = new android.widget.ScrollView(context);
+        scroller.addView(root, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dialog.setContentView(scroller);
 
         Window window = dialog.getWindow();
         if (window != null) {
@@ -339,6 +426,54 @@ public final class DanmakuDisplayOptionsDialog {
             current = base;
         }
         return current instanceof Activity ? (Activity) current : null;
+    }
+
+    private interface KeywordCallback {
+        void onKeywords(String raw);
+    }
+
+    private static void showKeywordDialog(Context context, String currentRaw, KeywordCallback callback) {
+        final java.util.List<String> active = new java.util.ArrayList<>(
+                DanmakuDisplayOptions.parseKeywords(currentRaw));
+        final String[] presets = {"剧透", "前方高能", "打卡", "签到", "第一", "哈哈哈哈"};
+        final boolean[] checked = new boolean[presets.length];
+        for (int i = 0; i < presets.length; i++) {
+            checked[i] = active.contains(presets[i].toLowerCase(java.util.Locale.ROOT));
+        }
+        final android.widget.EditText input = new android.widget.EditText(context);
+        input.setHint(R.string.danmaku_keywords_add_hint);
+        input.setText(currentRaw != null ? currentRaw : "");
+        input.setSingleLine(false);
+        input.setMaxLines(3);
+        int pad = dp(context, 16);
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, dp(context, 8), pad, dp(context, 4));
+        box.addView(input);
+
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(context)
+                .setTitle(R.string.danmaku_keywords_dialog_title)
+                .setMultiChoiceItems(presets, checked, (d, which, isChecked) -> {
+                    String token = presets[which].toLowerCase(java.util.Locale.ROOT);
+                    java.util.List<String> list = new java.util.ArrayList<>(
+                            DanmakuDisplayOptions.parseKeywords(input.getText().toString()));
+                    if (isChecked) {
+                        if (!list.contains(token)) list.add(token);
+                    } else {
+                        list.remove(token);
+                    }
+                    input.setText(DanmakuDisplayOptions.joinKeywords(list));
+                })
+                .setView(box)
+                .setPositiveButton(R.string.danmaku_display_done, (d, w) -> {
+                    String joined = DanmakuDisplayOptions.joinKeywords(
+                            DanmakuDisplayOptions.parseKeywords(input.getText().toString()));
+                    callback.onKeywords(joined);
+                })
+                .setNeutralButton(R.string.danmaku_keywords_clear, (d, w) -> callback.onKeywords(""))
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        Presentation.show(dialog);
     }
 
     private static int dp(Context context, int value) {

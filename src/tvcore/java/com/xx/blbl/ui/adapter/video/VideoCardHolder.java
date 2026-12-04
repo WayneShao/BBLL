@@ -75,6 +75,16 @@ public final class VideoCardHolder extends RecyclerView.ViewHolder {
         }
     }
 
+    public void setOnItemLongClick(ItemLongClick listener) {
+        if (listener == null) {
+            this.clickView.setOnLongClickListener(null);
+            this.clickView.setLongClickable(false);
+            return;
+        }
+        this.clickView.setLongClickable(true);
+        this.clickView.setOnLongClickListener(v -> listener.onLongClick(v, getBindingAdapterPosition()));
+    }
+
     /** Shipped {@code p138v5.j.a(VideoModel)}. */
     public void bindVideo(VideoModel videoModel) {
         this.duration.setText(PlaybackTime.formatSeconds(videoModel.getDuration()));

@@ -50,6 +50,9 @@ public final class PlayerExoListener implements Player.Listener {
     }
 
     private void finishInteraction() {
+        if (fragment.consumeSleepAfterEpisode()) {
+            return;
+        }
         fragment.controller.playNext(false);
         if (fragment.controller.isInteractiveVideo && fragment.interactionView != null) fragment.interactionView.refreshEdgeQuestions();
     }

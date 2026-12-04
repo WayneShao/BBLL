@@ -90,6 +90,7 @@ public class MyPlayerView extends FrameLayout {
     private DanmakuConfig dmConfig;
     private DanmakuPlayer dmPlayer;
     private final DanmakuDensityFilter dmDensityFilter = new DanmakuDensityFilter(this::dmDensityCapacity);
+    private final com.xx.blbl.danmaku.DanmakuContentFilter dmContentFilter = new com.xx.blbl.danmaku.DanmakuContentFilter();
     private volatile DanmakuDisplayOptions dmDisplayOptions;
     private final TypeFilter dmTypeFilter = new TypeFilter();
     /** Laid-out danmaku area, refreshed on the UI thread for the filter thread. */
@@ -118,6 +119,22 @@ public class MyPlayerView extends FrameLayout {
     private final SimpleRenderer simpleRenderer;
     private final boolean surfaceViewIgnoresVideoAspectRatio;
     private YouTubeOverlay tapOverlayView;
+    private final com.xx.blbl.playback.TempSpeedController tempSpeedController = new com.xx.blbl.playback.TempSpeedController();
+    private final Handler holdKeyHandler = new Handler(Looper.getMainLooper());
+    private TextView tempSpeedPill;
+    private TextView skipPromptPill;
+    private Runnable skipPromptAccept;
+    private Runnable skipPromptDismiss;
+    private boolean liveMode;
+    private boolean centerHoldPending;
+    private KeyEvent pendingCenterDownEvent;
+    private final Runnable centerHoldTrigger = new Runnable() {
+        @Override public void run() {
+            if (centerHoldPending) {
+                engageTempSpeed();
+            }
+        }
+    };
     private int textureViewRotation;
     private boolean useController;
     private View videoSurfaceView;
@@ -601,6 +618,7 @@ public class MyPlayerView extends FrameLayout {
         }
         doubleTapGestureListener.setControls(this.tapOverlayView);
         this.settingView = (MyPlayerSettingView) findViewById(com.xx.blbl.R.id.setting_view);
+        initOverlayPills(context);
         MyPlayerControlView myPlayerControlView6 = this.controller;
         if (myPlayerControlView6 != null) {
             myPlayerControlView6.setOnDmEnableChangeImpl(new OnDmEnableChangeImpl() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerView.5
@@ -895,6 +913,7 @@ public class MyPlayerView extends FrameLayout {
 
     private final void setupDmConfig() {
         // A new player/source starts with a fresh visible window.
+        this.dmContentFilter.reset();
         this.dmDensityFilter.reset();
         long j7;
         float f7;
@@ -1061,8 +1080,12 @@ public class MyPlayerView extends FrameLayout {
                 options.isAllowScroll(),
                 view != null && view.getDmAllowTop(),
                 view != null && view.getDmAllowBottom());
-        List<DanmakuDataFilter> filters = new ArrayList<>(2);
+        this.dmContentFilter.configure(options);
+        List<DanmakuDataFilter> filters = new ArrayList<>(3);
         filters.add(this.dmTypeFilter);
+        if (options.hasContentFilters()) {
+            filters.add(this.dmContentFilter);
+        }
         if (options.getDensityLevel() > DanmakuDisplayOptions.DENSITY_UNLIMITED) {
             // The filter invalidates its own window when the budget or rolling
             // time changes, so an unrelated rebuild (e.g. a top/bottom switch)
@@ -1097,7 +1120,8 @@ public class MyPlayerView extends FrameLayout {
                 || previous.getDensityLevel() != options.getDensityLevel()) {
             // A level change starts a new budget; the filter must not keep the
             // ids it admitted for the old level (especially unlimited -> capped).
-            this.dmDensityFilter.reset();
+            this.dmContentFilter.reset();
+        this.dmDensityFilter.reset();
         }
         applyDmFilters();
     }
@@ -1343,6 +1367,8 @@ public class MyPlayerView extends FrameLayout {
     }
 
     public final void destroy() {
+        releaseTempSpeed();
+        hideSkipPrompt();
         // Detach from the current player before releasing the view: the player may outlive
         // this view (or be replaced by another video) and must not keep this listener or
         // surface attached.
@@ -1428,6 +1454,12 @@ public class MyPlayerView extends FrameLayout {
         }
         if (this.gestureListener.isDoubleTapping()) {
             this.gestureListener.handleKeyDown(event);
+            return true;
+        }
+        if (handleSkipPromptKey(event)) {
+            return true;
+        }
+        if (handleHoldToSpeedKey(event)) {
             return true;
         }
         boolean zIsDpadKey = isDpadKey(event.getKeyCode());
@@ -1523,6 +1555,7 @@ public class MyPlayerView extends FrameLayout {
     }
 
     public final void onPause() {
+        releaseTempSpeed();
         View view = this.videoSurfaceView;
         if (view instanceof GLSurfaceView) {
             Intrinsics.checkNotNull(view, "null cannot be cast to non-null type android.opengl.GLSurfaceView");
@@ -1592,6 +1625,7 @@ public class MyPlayerView extends FrameLayout {
     }
 
     public final void seekDmTo(long j7) {
+        this.dmContentFilter.reset();
         DanmakuPlayer danmakuPlayer = this.dmPlayer;
         if (danmakuPlayer != null) {
             danmakuPlayer.seekTo(Math.max(j7, 0L));
@@ -1976,9 +2010,286 @@ public class MyPlayerView extends FrameLayout {
     }
 
     public final void showHideSettingView(boolean z7) {
+        if (z7) {
+            releaseTempSpeed();
+        }
         MyPlayerSettingView myPlayerSettingView = this.settingView;
         if (myPlayerSettingView != null) {
             myPlayerSettingView.showHide(z7);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (!hasWindowFocus) {
+            releaseTempSpeed();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        releaseTempSpeed();
+        hideSkipPrompt();
+        super.onDetachedFromWindow();
+    }
+
+    public final void setLiveMode(boolean live) {
+        this.liveMode = live;
+        if (live) {
+            releaseTempSpeed();
+            hideSkipPrompt();
+        }
+    }
+
+    public final void setSleepTimerSummary(String summary) {
+        if (this.settingView != null) {
+            this.settingView.setSleepTimerSummary(summary);
+        }
+    }
+
+    public final void setSkipSummary(String summary) {
+        if (this.settingView != null) {
+            this.settingView.setSkipSummary(summary);
+        }
+    }
+
+    public final void refreshDynamicSettingSummaries() {
+        if (this.settingView != null) {
+            this.settingView.refreshDynamicMenuValues();
+        }
+    }
+
+    public final boolean isTempSpeedActive() {
+        return this.tempSpeedController.isActive();
+    }
+
+    public final void releaseTempSpeed() {
+        this.centerHoldPending = false;
+        this.pendingCenterDownEvent = null;
+        this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
+        float restore = this.tempSpeedController.release();
+        if (restore > 0f) {
+            applyEffectivePlaySpeed(restore);
+        }
+        if (this.tempSpeedPill != null) {
+            this.tempSpeedPill.setVisibility(View.GONE);
+        }
+    }
+
+    public final boolean isSkipPromptVisible() {
+        return this.skipPromptPill != null
+                && this.skipPromptPill.getVisibility() == View.VISIBLE
+                && this.skipPromptAccept != null;
+    }
+
+    public final void showSkipPrompt(String label, Runnable onAccept, Runnable onDismiss) {
+        this.skipPromptAccept = onAccept;
+        this.skipPromptDismiss = onDismiss;
+        if (this.skipPromptPill != null) {
+            this.skipPromptPill.setText(label);
+            this.skipPromptPill.setVisibility(View.VISIBLE);
+        }
+    }
+
+    public final void hideSkipPrompt() {
+        this.skipPromptAccept = null;
+        this.skipPromptDismiss = null;
+        if (this.skipPromptPill != null) {
+            this.skipPromptPill.setVisibility(View.GONE);
+        }
+    }
+
+    public final boolean dismissSkipPrompt() {
+        if (!isSkipPromptVisible()) {
+            return false;
+        }
+        Runnable dismiss = this.skipPromptDismiss;
+        hideSkipPrompt();
+        if (dismiss != null) {
+            dismiss.run();
+        }
+        return true;
+    }
+
+    private void initOverlayPills(Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int padH = Math.round(14f * density);
+        int padV = Math.round(7f * density);
+        float radius = 18f * density;
+
+        android.graphics.drawable.GradientDrawable speedBg = new android.graphics.drawable.GradientDrawable();
+        speedBg.setColor(0xB8000000);
+        speedBg.setCornerRadius(radius);
+        TextView speedView = new TextView(context);
+        speedView.setTextColor(0xFFFFFFFF);
+        speedView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+        speedView.setPadding(padH, padV, padH, padV);
+        speedView.setBackground(speedBg);
+        speedView.setVisibility(View.GONE);
+        speedView.setFocusable(false);
+        FrameLayout.LayoutParams speedLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+        speedLp.topMargin = Math.round(28f * density);
+        addView(speedView, speedLp);
+        this.tempSpeedPill = speedView;
+
+        android.graphics.drawable.GradientDrawable skipBg = new android.graphics.drawable.GradientDrawable();
+        skipBg.setColor(0xCC181818);
+        skipBg.setCornerRadius(radius);
+        skipBg.setStroke(Math.max(1, Math.round(density)), 0x80FFFFFF);
+        TextView skipView = new TextView(context);
+        skipView.setTextColor(0xFFFFFFFF);
+        skipView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f);
+        skipView.setPadding(padH, padV, padH, padV);
+        skipView.setBackground(skipBg);
+        skipView.setVisibility(View.GONE);
+        skipView.setClickable(true);
+        skipView.setFocusable(false);
+        skipView.setOnClickListener(v -> acceptSkipPrompt());
+        FrameLayout.LayoutParams skipLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.START);
+        skipLp.leftMargin = Math.round(24f * density);
+        skipLp.bottomMargin = Math.round(52f * density);
+        addView(skipView, skipLp);
+        this.skipPromptPill = skipView;
+    }
+
+    private boolean acceptSkipPrompt() {
+        if (!isSkipPromptVisible()) {
+            return false;
+        }
+        Runnable accept = this.skipPromptAccept;
+        hideSkipPrompt();
+        if (accept != null) {
+            accept.run();
+        }
+        return true;
+    }
+
+    private boolean handleSkipPromptKey(KeyEvent event) {
+        if (!isSkipPromptVisible() || isControllerFullyVisible()) {
+            return false;
+        }
+        int code = event.getKeyCode();
+        boolean isConfirm = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (isConfirm && (event.getFlags() & KeyEvent.FLAG_LONG_PRESS) == 0) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                return acceptSkipPrompt();
+            }
+            return event.getAction() == KeyEvent.ACTION_UP;
+        }
+        if (code == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
+            return dismissSkipPrompt();
+        }
+        return false;
+    }
+
+    private boolean handleHoldToSpeedKey(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) {
+            return false;
+        }
+        boolean syntheticLongPress = (event.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0;
+        if (syntheticLongPress) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (canEngageTempSpeed()) {
+                    engageTempSpeed();
+                    return true;
+                }
+                return false;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (this.tempSpeedController.isActive()) {
+                    releaseTempSpeed();
+                    return true;
+                }
+                return false;
+            }
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (this.tempSpeedController.isActive()) {
+                return true;
+            }
+            if (!canEngageTempSpeed()) {
+                return false;
+            }
+            if (event.getRepeatCount() == 0 && !this.centerHoldPending) {
+                this.centerHoldPending = true;
+                this.pendingCenterDownEvent = KeyEvent.changeFlags(event, event.getFlags());
+                this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
+                this.holdKeyHandler.postDelayed(this.centerHoldTrigger, 400L);
+                return true;
+            }
+            if (this.centerHoldPending && event.getRepeatCount() > 0) {
+                this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
+                engageTempSpeed();
+                return true;
+            }
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            if (this.tempSpeedController.isActive()) {
+                releaseTempSpeed();
+                return true;
+            }
+            if (this.centerHoldPending) {
+                KeyEvent downEvent = this.pendingCenterDownEvent != null ? this.pendingCenterDownEvent : event;
+                this.centerHoldPending = false;
+                this.pendingCenterDownEvent = null;
+                this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
+                if (!event.isCanceled()) {
+                    maybeShowController(true);
+                    MyPlayerControlView ctrl = this.controller;
+                    if (ctrl != null) {
+                        ctrl.focusButtonByKeyDown(downEvent);
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean canEngageTempSpeed() {
+        return !this.liveMode
+                && useController()
+                && !isControllerFullyVisible()
+                && this.player != null
+                && !this.player.isPlayingAd()
+                && this.player.isPlaying();
+    }
+
+    private void engageTempSpeed() {
+        Player p = this.player;
+        if (p == null || this.liveMode || p.isPlayingAd()) {
+            return;
+        }
+        this.centerHoldPending = false;
+        this.pendingCenterDownEvent = null;
+        this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
+        float current = p.getPlaybackParameters().speed;
+        float tempSpeed = this.tempSpeedController.engage(current);
+        if (tempSpeed > 0f) {
+            applyEffectivePlaySpeed(tempSpeed);
+            if (this.tempSpeedPill != null) {
+                this.tempSpeedPill.setText(getContext().getString(com.xx.blbl.R.string.temp_speed_pill, tempSpeed));
+                this.tempSpeedPill.setVisibility(View.VISIBLE);
+            }
+        }
+    }
+
+    private void applyEffectivePlaySpeed(float speed) {
+        Player p = this.player;
+        if (p != null) {
+            p.setPlaybackParameters(new PlaybackParameters(speed, p.getPlaybackParameters().pitch));
+        }
+        DanmakuPlayer dm = this.dmPlayer;
+        if (dm != null) {
+            dm.updatePlaySpeed(speed);
         }
     }
 

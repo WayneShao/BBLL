@@ -19,6 +19,39 @@ public final class SubtitleInfoModel implements Serializable {
     @SerializedName("subtitle_url")
     private String subtitle_url = "";
 
+    @SerializedName("type")
+    private Integer type;
+
+    @SerializedName("ai_type")
+    private Integer ai_type;
+
+    @SerializedName("ai_status")
+    private Integer ai_status;
+
+    public final Integer getType() {
+        return this.type;
+    }
+
+    public final void setType(Integer type) {
+        this.type = type;
+    }
+
+    public final Integer getAi_type() {
+        return this.ai_type;
+    }
+
+    public final void setAi_type(Integer ai_type) {
+        this.ai_type = ai_type;
+    }
+
+    public final Integer getAi_status() {
+        return this.ai_status;
+    }
+
+    public final void setAi_status(Integer ai_status) {
+        this.ai_status = ai_status;
+    }
+
     public final String getId() {
         return this.id;
     }

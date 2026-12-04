@@ -1,0 +1,156 @@
+package com.xx.blbl.playback.skip;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Pure per-source skip-segment evaluator.
+ *
+ * <p>Tracks handled segment IDs so that once a segment has been auto-skipped,
+ * manually skipped, or dismissed, seeking back into it never re-triggers a
+ * repeat skip or prompt for the same source.</p>
+ */
+public final class SkipSegmentTracker {
+
+    public static final int MODE_OFF = 0;
+    public static final int MODE_PROMPT = 1;
+    public static final int MODE_AUTO = 2;
+
+    public enum DecisionType {
+        NONE,
+        AUTO_SKIP,
+        SHOW_PROMPT,
+        HIDE_PROMPT
+    }
+
+    public static final class Decision {
+        public final DecisionType type;
+        public final SkipSegment segment;
+
+        public Decision(DecisionType type, SkipSegment segment) {
+            this.type = type;
+            this.segment = segment;
+        }
+
+        public static final Decision NONE = new Decision(DecisionType.NONE, null);
+        public static final Decision HIDE_PROMPT = new Decision(DecisionType.HIDE_PROMPT, null);
+    }
+
+    private String sourceKey = "";
+    private final List<SkipSegment> segments = new ArrayList<>();
+    private final Set<String> handledIds = new HashSet<>();
+    private String activePromptId = null;
+
+    /**
+     * Switches or refreshes segments for {@code nextSourceKey}. Preserves
+     * handled segment IDs when {@code nextSourceKey} matches the current source
+     * (e.g. same-episode quality/codec reload).
+     */
+    public void bindSource(String nextSourceKey, List<SkipSegment> nextSegments) {
+        String key = nextSourceKey != null ? nextSourceKey : "";
+        if (!key.equals(this.sourceKey)) {
+            this.sourceKey = key;
+            this.handledIds.clear();
+            this.activePromptId = null;
+        }
+        this.segments.clear();
+        if (nextSegments != null) {
+            this.segments.addAll(nextSegments);
+        }
+    }
+
+    /** Appends/replaces async segments (e.g. SponsorBlock) only if sourceKey still matches. */
+    public boolean attachSegmentsIfCurrent(String expectedSourceKey, List<SkipSegment> extraSegments) {
+        String key = expectedSourceKey != null ? expectedSourceKey : "";
+        if (!key.equals(this.sourceKey)) {
+            return false;
+        }
+        if (extraSegments != null && !extraSegments.isEmpty()) {
+            Set<String> existing = new HashSet<>();
+            for (SkipSegment s : this.segments) {
+                existing.add(s.id);
+            }
+            for (SkipSegment s : extraSegments) {
+                if (s != null && existing.add(s.id)) {
+                    this.segments.add(s);
+                }
+            }
+        }
+        return true;
+    }
+
+    public void clear() {
+        this.sourceKey = "";
+        this.segments.clear();
+        this.handledIds.clear();
+        this.activePromptId = null;
+    }
+
+    public String getSourceKey() {
+        return this.sourceKey;
+    }
+
+    public List<SkipSegment> getSegments() {
+        return Collections.unmodifiableList(this.segments);
+    }
+
+    public void markHandled(String segmentId) {
+        if (segmentId != null) {
+            this.handledIds.add(segmentId);
+            if (segmentId.equals(this.activePromptId)) {
+                this.activePromptId = null;
+            }
+        }
+    }
+
+    public Decision evaluate(long positionMs, long durationMs, int opEdMode, int sponsorBlockMode) {
+        if (positionMs < 0L || this.segments.isEmpty()) {
+            if (this.activePromptId != null) {
+                this.activePromptId = null;
+                return Decision.HIDE_PROMPT;
+            }
+            return Decision.NONE;
+        }
+        SkipSegment match = null;
+        int matchMode = MODE_OFF;
+        for (SkipSegment seg : this.segments) {
+            int mode = seg.kind.isOfficialOpEd() ? opEdMode : sponsorBlockMode;
+            if (mode == MODE_OFF || this.handledIds.contains(seg.id)) {
+                continue;
+            }
+            // Clamp check against known duration when available.
+            long effectiveEnd = (durationMs > 0L && seg.endMs > durationMs) ? durationMs : seg.endMs;
+            if (effectiveEnd <= seg.startMs) {
+                continue;
+            }
+            if (positionMs >= seg.startMs && positionMs < effectiveEnd - 300L) {
+                match = seg;
+                matchMode = mode;
+                break;
+            }
+        }
+        if (match == null) {
+            if (this.activePromptId != null) {
+                this.activePromptId = null;
+                return Decision.HIDE_PROMPT;
+            }
+            return Decision.NONE;
+        }
+        if (matchMode == MODE_AUTO) {
+            this.handledIds.add(match.id);
+            this.activePromptId = null;
+            return new Decision(DecisionType.AUTO_SKIP, match);
+        }
+        if (matchMode == MODE_PROMPT) {
+            if (!match.id.equals(this.activePromptId)) {
+                this.activePromptId = match.id;
+                return new Decision(DecisionType.SHOW_PROMPT, match);
+            }
+            return Decision.NONE;
+        }
+        return Decision.NONE;
+    }
+}

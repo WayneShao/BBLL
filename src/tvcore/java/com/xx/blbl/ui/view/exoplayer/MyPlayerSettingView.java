@@ -53,6 +53,11 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private static final int SETTINGS_RELOAD = 8;
     private static final int SETTINGS_DIAGNOSTICS = 9;
     private static final int SETTINGS_SUBTITLE_APPEARANCE = 10;
+    private static final int SETTINGS_SKIP_SETTINGS = 11;
+    private static final int SETTINGS_SLEEP_TIMER = 12;
+    private static final int SETTINGS_INCOGNITO = 13;
+    private String skipSummary;
+    private String sleepTimerSummary;
     private List<? extends AudioQuality> audioQualities;
     private AudioQuality currentAudioQuality;
     private int currentScreenRatio;
@@ -149,6 +154,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             case SETTINGS_SUBTITLE_APPEARANCE:
                 if (onPlayerSettingChange != null) onPlayerSettingChange.onSubtitleAppearance();
                 break;
+            case SETTINGS_SKIP_SETTINGS:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onSkipSettings();
+                break;
+            case SETTINGS_SLEEP_TIMER:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onSleepTimer();
+                break;
+            case SETTINGS_INCOGNITO:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onIncognitoToggle();
+                break;
         }
     }
 
@@ -208,12 +222,58 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         return scroll + " · " + getContext().getString(densityRes);
     }
 
-    /** Refreshes the dynamic subtitle summaries for diagnostics, subtitle style, and danmaku options. */
+    public final void setSkipSummary(String summary) {
+        this.skipSummary = summary;
+        refreshDynamicMenuValues();
+    }
+
+    public final void setSleepTimerSummary(String summary) {
+        this.sleepTimerSummary = summary;
+        refreshDynamicMenuValues();
+    }
+
+    private String formatSkipSummaryValue() {
+        if (this.skipSummary != null && !this.skipSummary.isEmpty()) {
+            return this.skipSummary;
+        }
+        return com.xx.blbl.player.skip.SkipPreferences.formatMenuSummary(getContext());
+    }
+
+    private String formatSleepTimerSummaryValue() {
+        if (this.sleepTimerSummary != null && !this.sleepTimerSummary.isEmpty()) {
+            return this.sleepTimerSummary;
+        }
+        return getContext().getString(com.xx.blbl.R.string.sleep_timer_off);
+    }
+
+    private String formatIncognitoSummaryValue() {
+        return getContext().getString(com.xx.blbl.player.IncognitoPreferences.isEnabled(getContext())
+                ? com.xx.blbl.R.string.incognito_on
+                : com.xx.blbl.R.string.incognito_off);
+    }
+
+    /** Refreshes the dynamic subtitle summaries for diagnostics, subtitle style, skip, sleep, incognito, and danmaku options. */
     public final void refreshDynamicMenuValues() {
         String diag = formatDiagnosticsSummary();
         String sub = formatSubtitleAppearanceSummary();
+        String skip = formatSkipSummaryValue();
+        String sleep = formatSleepTimerSummaryValue();
+        String incognito = formatIncognitoSummaryValue();
         String dmDisplay = formatDanmakuDisplaySummary();
-        if (this.mainSettingList.size() > SETTINGS_SUBTITLE_APPEARANCE) {
+        if (this.mainSettingList.size() > SETTINGS_INCOGNITO) {
+            this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
+            this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
+            this.mainSettingList.get(SETTINGS_SKIP_SETTINGS).setShowValue(skip);
+            this.mainSettingList.get(SETTINGS_SLEEP_TIMER).setShowValue(sleep);
+            this.mainSettingList.get(SETTINGS_INCOGNITO).setShowValue(incognito);
+            if (this.menuLevel == 1 && this.mainAdapter != null) {
+                this.mainAdapter.updateItemValue(SETTINGS_DIAGNOSTICS, diag);
+                this.mainAdapter.updateItemValue(SETTINGS_SUBTITLE_APPEARANCE, sub);
+                this.mainAdapter.updateItemValue(SETTINGS_SKIP_SETTINGS, skip);
+                this.mainAdapter.updateItemValue(SETTINGS_SLEEP_TIMER, sleep);
+                this.mainAdapter.updateItemValue(SETTINGS_INCOGNITO, incognito);
+            }
+        } else if (this.mainSettingList.size() > SETTINGS_SUBTITLE_APPEARANCE) {
             this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
             this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
             if (this.menuLevel == 1 && this.mainAdapter != null) {
@@ -429,6 +489,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 com.xx.blbl.R.drawable.icon_about, formatDiagnosticsSummary()));
         mainSettingList.add(menuAction(com.xx.blbl.R.string.subtitle_appearance_menu,
                 com.xx.blbl.R.drawable.icon_subtitles, formatSubtitleAppearanceSummary()));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.skip_settings_menu,
+                com.xx.blbl.R.drawable.exo_styled_controls_speed, formatSkipSummaryValue()));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.sleep_timer_menu,
+                com.xx.blbl.R.drawable.icon_about, formatSleepTimerSummaryValue()));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.incognito_menu,
+                com.xx.blbl.R.drawable.icon_setting, formatIncognitoSummaryValue()));
         setMenuLevel(1);
         PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {
@@ -937,11 +1003,14 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             playerSettingModel.setTitle(string);
             playerSettingModel.setType(1);
             arrayList.add(playerSettingModel);
+            int safePos = (this.currentSubtitlePosition >= 0 && this.currentSubtitlePosition < list.size())
+                    ? this.currentSubtitlePosition : -1;
+            String selectedId = safePos >= 0 ? list.get(safePos).getId() : null;
             for (SubtitleInfoModel subtitleInfoModel : list) {
                 PlayerSettingModel playerSettingModel2 = new PlayerSettingModel();
-                playerSettingModel2.setTitle(subtitleInfoModel.getLan_doc());
+                playerSettingModel2.setTitle(formatSubtitleLabel(subtitleInfoModel));
                 playerSettingModel2.setType(2);
-                playerSettingModel2.setCheck(Intrinsics.areEqual(subtitleInfoModel.getId(), list.get(this.currentSubtitlePosition).getId()));
+                playerSettingModel2.setCheck(selectedId != null && Intrinsics.areEqual(subtitleInfoModel.getId(), selectedId));
                 arrayList.add(playerSettingModel2);
             }
             setMenuLevel(2);
@@ -956,6 +1025,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             gVar2.itemClickListener = new com.xx.blbl.ui.adapter.OnItemClickListener() { // from class: com.xx.blbl.ui.view.exoplayer.MyPlayerSettingView$showSubtitles$1$3
                 @Override // a5.c
                 public void onClick(View view, int i4) {
+                    if (i4 <= 0 || i4 >= arrayList.size()) {
+                        return;
+                    }
+                    MyPlayerSettingView.this.currentSubtitlePosition = i4 - 1;
                     OnPlayerSettingChange onPlayerSettingChange = MyPlayerSettingView.this.getOnPlayerSettingChange();
                     if (onPlayerSettingChange != null) {
                         onPlayerSettingChange.onSubtitleChange(i4 - 1);
@@ -1251,18 +1324,22 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             return;
         }
         Intrinsics.checkNotNull(list);
-        if (list.size() > this.currentSubtitlePosition) {
+        if (this.currentSubtitlePosition >= 0 && list.size() > this.currentSubtitlePosition) {
+            String label = formatSubtitleLabel(list.get(this.currentSubtitlePosition));
             PlayerSettingModel playerSettingModel = this.mainSettingList.get(3);
-            List<SubtitleInfoModel> list2 = this.subtitles;
-            Intrinsics.checkNotNull(list2);
-            playerSettingModel.setShowValue(list2.get(this.currentSubtitlePosition).getLan_doc());
+            playerSettingModel.setShowValue(label);
             if (this.menuLevel != 1 || (gVar = this.mainAdapter) == null) {
                 return;
             }
-            List<SubtitleInfoModel> list3 = this.subtitles;
-            Intrinsics.checkNotNull(list3);
-            gVar.updateItemValue(3, list3.get(this.currentSubtitlePosition).getLan_doc());
+            gVar.updateItemValue(3, label);
         }
+    }
+
+    private String formatSubtitleLabel(SubtitleInfoModel item) {
+        return com.xx.blbl.playback.SubtitleSelector.formatLabel(
+                item,
+                getContext().getString(com.xx.blbl.R.string.subtitle_ai_suffix),
+                getContext().getString(com.xx.blbl.R.string.subtitle_ai_translate_suffix));
     }
 
     public final void setCurrentVideoCodec(VideoCodecEnum value) {

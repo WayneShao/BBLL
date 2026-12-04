@@ -68,6 +68,16 @@ public final class HistoryCardHolder extends RecyclerView.ViewHolder {
         }
     }
 
+    public void setOnItemLongClick(ItemLongClick listener) {
+        if (listener == null) {
+            this.clickView.setOnLongClickListener(null);
+            this.clickView.setLongClickable(false);
+            return;
+        }
+        this.clickView.setLongClickable(true);
+        this.clickView.setOnLongClickListener(v -> listener.onLongClick(v, getBindingAdapterPosition()));
+    }
+
     /** Shipped history branch of {@code p031e5.b.onBindViewHolder}. */
     public void bind(HistoryVideoModel historyVideoModel) {
         this.title.setText(historyVideoModel.getTitle());

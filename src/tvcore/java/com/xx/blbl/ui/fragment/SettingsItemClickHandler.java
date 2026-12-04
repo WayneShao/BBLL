@@ -116,7 +116,7 @@ public final class SettingsItemClickHandler implements NetResultCallback, com.xx
                         Presentation.show(kVar5.create());
                         return;
                     case 3:
-                        final String[] strArr4 = {ContinuationPlayEnum.Disable.getShowName(), ContinuationPlayEnum.Recommend.getShowName(), ContinuationPlayEnum.CurrentList.getShowName(), ContinuationPlayEnum.PlayEpisode.getShowName()};
+                        final String[] strArr4 = {ContinuationPlayEnum.Disable.getShowName(), ContinuationPlayEnum.Recommend.getShowName(), ContinuationPlayEnum.CurrentList.getShowName(), ContinuationPlayEnum.PlayEpisode.getShowName(), ContinuationPlayEnum.SingleLoop.getShowName(), ContinuationPlayEnum.ListLoop.getShowName()};
                         androidx.appcompat.app.AlertDialog.Builder kVar6 = new androidx.appcompat.app.AlertDialog.Builder(view.getContext());
                         kVar6.setTitle(com.xx.blbl.R.string.after_play);
                         final int i8 = 0;
@@ -247,6 +247,18 @@ public final class SettingsItemClickHandler implements NetResultCallback, com.xx
                         kVar19.setTitle(com.xx.blbl.R.string.ff_duration);
                         kVar19.setItems(strArr17, new SettingsOptionPickHandler(strArr17, kVar2, 28));
                         Presentation.show(kVar19.create());
+                        return;
+                    case 17:
+                        final String[] incognitoLabels = {"开", "关"};
+                        androidx.appcompat.app.AlertDialog.Builder incognitoDialog = new androidx.appcompat.app.AlertDialog.Builder(view.getContext());
+                        incognitoDialog.setTitle(com.xx.blbl.R.string.incognito_menu);
+                        incognitoDialog.setItems(incognitoLabels, (dialogInterface, which) -> {
+                            boolean on = which == 0;
+                            com.xx.blbl.player.IncognitoPreferences.setEnabled(view.getContext(), on);
+                            SettingsFragment.updateSettingValue(kVar2, 1, 17, incognitoLabels[which]);
+                            dialogInterface.dismiss();
+                        });
+                        Presentation.show(incognitoDialog.create());
                         return;
                     default:
                         return;

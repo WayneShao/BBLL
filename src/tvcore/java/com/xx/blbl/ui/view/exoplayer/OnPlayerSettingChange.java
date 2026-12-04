@@ -14,4 +14,13 @@ public interface OnPlayerSettingChange {
     void onPlaybackDiagnostics();
     void onSubtitleAppearance();
     void onDanmakuDisplayOptions();
+
+    default void onSkipSettings() {
+    }
+
+    default void onSleepTimer() {
+    }
+
+    default void onIncognitoToggle() {
+    }
 }

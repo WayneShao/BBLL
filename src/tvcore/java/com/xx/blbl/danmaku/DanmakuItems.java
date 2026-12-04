@@ -38,12 +38,18 @@ public final class DanmakuItems {
 
     public static DanmakuItemData create(long id, long positionMs, String content, int mode,
             int textSize, int color, int rank) {
+        return create(id, positionMs, content, mode, textSize, color, rank, 0);
+    }
+
+    public static DanmakuItemData create(long id, long positionMs, String content, int mode,
+            int textSize, int color, int rank, int weight) {
         if (content == null) {
             return null;
         }
         int safeTextSize = textSize > 0 ? textSize : DEFAULT_TEXT_SIZE;
+        int safeScore = Math.max(0, weight);
         if (mode == MODE_ADVANCED) {
-            return createFromAdvanced(id, positionMs, content, safeTextSize, color, rank);
+            return createFromAdvanced(id, positionMs, content, safeTextSize, color, rank, safeScore);
         }
         int mappedMode = mapStandardMode(mode);
         if (mappedMode == 0) {
@@ -54,7 +60,7 @@ public final class DanmakuItems {
             return null;
         }
         return new DanmakuItemData(id, positionMs, text, mappedMode, safeTextSize, color,
-                0, DanmakuItemData.DANMAKU_STYLE_NONE, rank, null, DanmakuItemData.MERGED_TYPE_NORMAL);
+                safeScore, DanmakuItemData.DANMAKU_STYLE_NONE, rank, null, DanmakuItemData.MERGED_TYPE_NORMAL);
     }
 
     private static int mapStandardMode(int mode) {
@@ -74,7 +80,7 @@ public final class DanmakuItems {
     }
 
     private static DanmakuItemData createFromAdvanced(long id, long positionMs, String raw,
-            int textSize, int color, int rank) {
+            int textSize, int color, int rank, int score) {
         String trimmed = raw.trim();
         if (!trimmed.startsWith("[")) {
             return null;
@@ -102,7 +108,7 @@ public final class DanmakuItems {
         }
         int mappedMode = mapAdvancedPosition(array);
         return new DanmakuItemData(id, positionMs, text, mappedMode, textSize, color,
-                0, DanmakuItemData.DANMAKU_STYLE_NONE, rank, null, DanmakuItemData.MERGED_TYPE_NORMAL);
+                score, DanmakuItemData.DANMAKU_STYLE_NONE, rank, null, DanmakuItemData.MERGED_TYPE_NORMAL);
     }
 
     private static String normalizeAdvancedText(String raw) {

@@ -217,7 +217,9 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
         SettingModel settingModel22 = new SettingModel(strN24, "关");
         String strN25 = getString(com.xx.blbl.R.string.ff_seek_second);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN25, "getString(...)");
-        this.playerSettings = kotlin.collections.CollectionsKt.listOf(settingModel7, settingModel8, settingModel9, settingModel10, settingModel11, settingModel12, settingModel13, settingModel14, settingModel15, settingModel16, settingModel17, settingModel18, settingModel19, settingModel20, settingModel21, settingModel22, new SettingModel(strN25, "10s"));
+        String incognitoTitle = getString(com.xx.blbl.R.string.incognito_menu);
+        kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(incognitoTitle, "getString(...)");
+        this.playerSettings = kotlin.collections.CollectionsKt.listOf(settingModel7, settingModel8, settingModel9, settingModel10, settingModel11, settingModel12, settingModel13, settingModel14, settingModel15, settingModel16, settingModel17, settingModel18, settingModel19, settingModel20, settingModel21, settingModel22, new SettingModel(strN25, "10s"), new SettingModel(incognitoTitle, "关"));
         String strN26 = getString(com.xx.blbl.R.string.dm_switch);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN26, "getString(...)");
         SettingModel settingModel23 = new SettingModel(strN26, "开");

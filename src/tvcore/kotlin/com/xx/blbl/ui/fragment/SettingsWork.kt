@@ -135,6 +135,9 @@ object SettingsWork {
             player[14].info = if (showNextPrevious) "开" else "关"
             player[15].info = if (showDmSwitch) "开" else "关"
             player[16].info = "${ffSeekSecond}s"
+            if (player.size > 17) {
+                player[17].info = if (com.xx.blbl.player.IncognitoPreferences.isEnabled(AppController.accessor.get())) "开" else "关"
+            }
 
             val danmaku = danmakuRows(fragment)
             danmaku[0].info = dmSwitch

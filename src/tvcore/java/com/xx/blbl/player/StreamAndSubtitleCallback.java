@@ -30,6 +30,8 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
     public final /* synthetic */ PlaybackController controller;
 
     private final PlaybackReloadSession reloadSession;
+    private final int subtitleSourceToken;
+    private final int subtitleFetchToken;
 
     /**
      * The preview request this fallback answers. It is the same token as the WBI
@@ -50,12 +52,23 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
         this(eVar, i4, null, seekPreviewRequest);
     }
 
+    public StreamAndSubtitleCallback(PlaybackController eVar, int i4, int subtitleSourceToken, int subtitleFetchToken) {
+        this.requestType = i4;
+        this.controller = eVar;
+        this.reloadSession = null;
+        this.seekPreviewRequest = null;
+        this.subtitleSourceToken = subtitleSourceToken;
+        this.subtitleFetchToken = subtitleFetchToken;
+    }
+
     private StreamAndSubtitleCallback(PlaybackController eVar, int i4, PlaybackReloadSession reloadSession,
             SeekPreviewRequestToken seekPreviewRequest) {
         this.requestType = i4;
         this.controller = eVar;
         this.reloadSession = reloadSession;
         this.seekPreviewRequest = seekPreviewRequest;
+        this.subtitleSourceToken = -1;
+        this.subtitleFetchToken = -1;
     }
 
     /**
@@ -200,9 +213,16 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                 break;
             case 2:
                 BaseResponse<PlayerInfoDataWrapper> info = (BaseResponse<PlayerInfoDataWrapper>) obj;
-                this.controller.applyPlayerInfo(info == null ? null : info.getData());
+                int expectedSrc = this.subtitleSourceToken >= 0 ? this.subtitleSourceToken : this.controller.subtitleSourceToken;
+                this.controller.applyPlayerInfo(info == null ? null : info.getData(), expectedSrc);
                 break;
             case 3:
+                if (this.subtitleSourceToken >= 0 && this.subtitleSourceToken != this.controller.subtitleSourceToken) {
+                    break;
+                }
+                if (this.subtitleFetchToken >= 0 && this.subtitleFetchToken != this.controller.subtitleFetchToken) {
+                    break;
+                }
                 SubtitleResponse subtitleResponse = (SubtitleResponse) obj;
                 if (subtitleResponse != null && (body = subtitleResponse.getBody()) != null) {
                     this.controller.subtitleCues = body;

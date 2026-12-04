@@ -69,12 +69,24 @@ public final class DynamicVideoAdapter extends RecyclerView.Adapter<VideoCardHol
             return;
         }
         VideoModel video = videos.get(position);
-        int next = position + 1;
-        if (session.getValue().continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder() && next < videos.size()) {
-            List<VideoModel> remaining = new ArrayList<>(videos.subList(next, videos.size()));
-            VideoAdapterNavigator.openVideoDetailOrPlayer(card.getContext(), video, remaining, true);
-        } else {
-            VideoAdapterNavigator.openVideoDetailOrPlayer(card.getContext(), video, true);
+        int contType = session.getValue().continuationPlayType;
+        boolean wantQueue = contType == ContinuationPlayEnum.CurrentList.getOrder()
+                || contType == ContinuationPlayEnum.ListLoop.getOrder();
+        if (wantQueue) {
+            List<VideoModel> remaining = new ArrayList<>();
+            for (int i = position + 1; i < videos.size(); i++) {
+                remaining.add(videos.get(i));
+            }
+            if (contType == ContinuationPlayEnum.ListLoop.getOrder()) {
+                for (int i = 0; i < position; i++) {
+                    remaining.add(videos.get(i));
+                }
+            }
+            if (!remaining.isEmpty()) {
+                VideoAdapterNavigator.openVideoDetailOrPlayer(card.getContext(), video, remaining, true);
+                return;
+            }
         }
+        VideoAdapterNavigator.openVideoDetailOrPlayer(card.getContext(), video, true);
     }
 }

@@ -6,7 +6,9 @@ public enum ContinuationPlayEnum {
     Disable(0, "什么都不做"),
     Recommend(1, "播推荐视频"),
     CurrentList(2, "播列表中的下一个"),
-    PlayEpisode(3, "播剧集和PV中的下一个");
+    PlayEpisode(3, "播剧集和PV中的下一个"),
+    SingleLoop(4, "单集循环"),
+    ListLoop(5, "列表循环");
 
     private static final java.util.List<ContinuationPlayEnum> $ENTRIES = java.util.Collections.unmodifiableList(java.util.Arrays.asList(values()));
     private final int order;

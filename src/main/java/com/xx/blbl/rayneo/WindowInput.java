@@ -45,6 +45,8 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
     private Runnable unchangedConfirm;
     private boolean sending;
     private boolean streamDown;
+    private boolean longPressActive;
+    private long longPressDownTime;
     private boolean paused;
     private int generation;
     private long syntheticDown;
@@ -92,6 +94,26 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
             }
             public void back() { if (active()) { if (television) keys.send(KeyEvent.KEYCODE_BACK); else target.back(); } }
             public void move(float dx, float dy) { modeConfirm.move(dx, dy); if (!television) moveBy(dx, dy); }
+            public void longPressStart() {
+                if (!active()) return;
+                navigation.cancel();
+                longPressActive = true;
+                longPressDownTime = SystemClock.uptimeMillis();
+                boolean handled = dispatchSyntheticLongPressKey(KeyEvent.ACTION_DOWN, 1, KeyEvent.FLAG_LONG_PRESS);
+                if (!handled && !television) {
+                    View hit = pointerTarget(host);
+                    while (hit != null) {
+                        if (hit.isLongClickable() && hit.performLongClick()) break;
+                        android.view.ViewParent parent = hit.getParent();
+                        hit = parent instanceof View ? (View) parent : null;
+                    }
+                }
+            }
+            public void longPressEnd() {
+                if (!longPressActive) return;
+                longPressActive = false;
+                dispatchSyntheticLongPressKey(KeyEvent.ACTION_UP, 0, KeyEvent.FLAG_LONG_PRESS);
+            }
         });
         host.addOnAttachStateChangeListener(this);
         if (host.isAttachedToWindow()) onViewAttachedToWindow(host);
@@ -359,6 +381,25 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         if (streamDown) {
             streamDown = false;
             if (host.isAttachedToWindow()) send(MotionEvent.ACTION_CANCEL, streamX, streamY);
+        }
+        if (longPressActive) {
+            longPressActive = false;
+            if (host.isAttachedToWindow()) {
+                dispatchSyntheticLongPressKey(KeyEvent.ACTION_UP, 0, KeyEvent.FLAG_LONG_PRESS | KeyEvent.FLAG_CANCELED);
+            }
+        }
+    }
+
+    private boolean dispatchSyntheticLongPressKey(int action, int repeatCount, int flags) {
+        if (!host.isAttachedToWindow()) return false;
+        long now = SystemClock.uptimeMillis();
+        long down = longPressDownTime > 0 ? longPressDownTime : now;
+        KeyEvent event = new KeyEvent(down, now, action, KeyEvent.KEYCODE_DPAD_CENTER, repeatCount, 0, -1, 0, flags);
+        sending = true;
+        try {
+            return target.key(event);
+        } finally {
+            sending = false;
         }
     }
 

@@ -140,6 +140,38 @@ public final class VideoActionsDialog extends AppCompatDialog
         this.buttonCollection.setOnClickListener(this);
         this.buttonCollection.setOnLongClickListener(this);
         this.buttonTriple.setOnClickListener(this);
+        if (this.buttonTriple.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup parent = (android.view.ViewGroup) this.buttonTriple.getParent();
+            AppCompatTextView watchLaterBtn = new AppCompatTextView(getContext());
+            watchLaterBtn.setText(R.string.card_action_add_watch_later);
+            watchLaterBtn.setTextColor(this.buttonTriple.getTextColors());
+            watchLaterBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, this.buttonTriple.getTextSize());
+            watchLaterBtn.setGravity(android.view.Gravity.CENTER);
+            watchLaterBtn.setPadding(
+                    this.buttonTriple.getPaddingLeft(), this.buttonTriple.getPaddingTop(),
+                    this.buttonTriple.getPaddingRight(), this.buttonTriple.getPaddingBottom());
+            if (this.buttonTriple.getBackground() != null && this.buttonTriple.getBackground().getConstantState() != null) {
+                watchLaterBtn.setBackground(this.buttonTriple.getBackground().getConstantState().newDrawable(getContext().getResources()).mutate());
+            }
+            watchLaterBtn.setFocusable(true);
+            watchLaterBtn.setClickable(true);
+            watchLaterBtn.setOnClickListener(v -> {
+                VideoModel vm = this.videoModel;
+                if (vm != null) {
+                    com.xx.blbl.ui.adapter.video.VideoCardAdapter.addToWatchLater(getContext(), vm.getAid(), vm.getBvid());
+                }
+            });
+            android.view.ViewGroup.LayoutParams srcLp = this.buttonTriple.getLayoutParams();
+            if (srcLp instanceof android.widget.LinearLayout.LayoutParams) {
+                android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                        srcLp.width, srcLp.height);
+                lp.topMargin = Math.round(10f * getContext().getResources().getDisplayMetrics().density);
+                lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+                parent.addView(watchLaterBtn, lp);
+            } else {
+                parent.addView(watchLaterBtn);
+            }
+        }
         setCanceledOnTouchOutside(true);
     }
 

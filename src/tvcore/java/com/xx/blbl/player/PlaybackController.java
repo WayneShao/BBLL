@@ -61,6 +61,8 @@ public final class PlaybackController {
 
     /* renamed from: G, reason: collision with root package name */
     public int selectedSubtitleIndex;
+    public int subtitleSourceToken;
+    public int subtitleFetchToken;
 
     /* renamed from: H, reason: collision with root package name */
     public final ArrayList availableVideoQualities = new ArrayList();
@@ -404,7 +406,8 @@ public final class PlaybackController {
         this.nextBannerShown = false;
         VideoModel videoModel2 = this.currentVideo;
         if (videoModel2 != null) {
-            network().getPlayerInfoWbi(Long.valueOf(videoModel2.getAid()), videoModel2.getBvid(), videoModel2.getCid(), new PlayInfoResponseCallback(this, 3));
+            int sourceToken = this.subtitleSourceToken;
+            network().getPlayerInfoWbi(Long.valueOf(videoModel2.getAid()), videoModel2.getBvid(), videoModel2.getCid(), new PlayInfoResponseCallback(this, 3, sourceToken));
         }
         VideoModel videoModel3 = this.currentVideo;
         if (videoModel3 != null) {
@@ -417,7 +420,7 @@ public final class PlaybackController {
         SharedPreferences prefs = AppController.accessor.get().getSharedPreferences("BLBL", 0);
         this.danmakuEnabled = prefs.getInt("dmSwitch", 1) == 1;
         SessionState c0457d = this.appSession;
-        this.autoContinueEnabled = c0457d.continuationPlayType == ContinuationPlayEnum.Recommend.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.PlayEpisode.getOrder();
+        this.autoContinueEnabled = c0457d.continuationPlayType == ContinuationPlayEnum.Recommend.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.CurrentList.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.PlayEpisode.getOrder() || c0457d.continuationPlayType == ContinuationPlayEnum.ListLoop.getOrder();
         this.exitAfterPlay = prefs.getBoolean("exitPlayerAfterPlay", false);
         this.showDebugOverlay = prefs.getBoolean("showDebug", false);
         this.subtitleEnabled = prefs.getInt("showSubtitle", 0) == 1;
@@ -646,7 +649,20 @@ public final class PlaybackController {
                 && model.getEpid() == this.installedEpid;
     }
 
+    public final void clearSubtitleStateForNewSource() {
+        this.subtitleSourceToken++;
+        this.subtitleFetchToken++;
+        this.subtitles = null;
+        this.subtitleCues = null;
+        VideoPlayerFragment page = (VideoPlayerFragment) this.fragmentRef.get();
+        if (page != null && page.subtitleTextView != null) {
+            page.subtitleTextView.setText("");
+            page.subtitleTextView.setVisibility(8);
+        }
+    }
+
     public final void requestPlayInfo() {
+        clearSubtitleStateForNewSource();
         // The request boundary is where a part change becomes visible: o5.e has
         // already rewritten VideoModel.cid in place, so the fragment gets an
         // immutable snapshot and hides/cancels the old preview before the
@@ -857,19 +873,36 @@ public final class PlaybackController {
     }
 
     void applyPlayerInfo(PlayerInfoDataWrapper data) {
+        applyPlayerInfo(data, this.subtitleSourceToken);
+    }
+
+    void applyPlayerInfo(PlayerInfoDataWrapper data, int expectedSourceToken) {
+        if (expectedSourceToken != this.subtitleSourceToken) {
+            return;
+        }
         SubtitleWrapper wrapper = data == null ? null : data.getSubtitle();
         List<SubtitleInfoModel> tracks = wrapper == null ? null : wrapper.getSubtitles();
         VideoPlayerFragment page = (VideoPlayerFragment) fragmentRef.get();
         if (tracks == null || tracks.isEmpty()) {
+            this.subtitles = null;
+            this.subtitleCues = null;
             if (page != null) {
                 page.hideSubtitleButton(false);
+                if (page.subtitleTextView != null) {
+                    page.subtitleTextView.setText("");
+                    page.subtitleTextView.setVisibility(8);
+                }
             }
         } else {
             // The page appends an Off row. Its index is the original number of tracks.
             ArrayList<SubtitleInfoModel> options = tracks instanceof ArrayList
                     ? (ArrayList<SubtitleInfoModel>) tracks : new ArrayList<>(tracks);
             subtitles = options;
-            selectedSubtitleIndex = subtitleEnabled ? 0 : options.size();
+            Context appCtx = AppController.accessor.get();
+            int mode = SubtitlePreferences.getMode(appCtx);
+            String preferredLan = SubtitlePreferences.getPreferredLan(appCtx);
+            selectedSubtitleIndex = com.xx.blbl.playback.SubtitleSelector.chooseIndex(
+                    options, mode, preferredLan, subtitleEnabled);
             if (page != null) {
                 page.setAvailableSubtitles(options);
                 if (page.isAdded() && page.playerView != null) {
@@ -890,14 +923,45 @@ public final class PlaybackController {
         }
     }
 
+    public final void selectSubtitleByIndex(int index) {
+        this.selectedSubtitleIndex = index;
+        this.subtitleCues = null;
+        this.subtitleFetchToken++;
+        List list = this.subtitles;
+        Context appCtx = AppController.accessor.get();
+        if (list == null || index < 0 || index >= list.size()
+                || com.xx.blbl.playback.SubtitleSelector.isOffEntry((SubtitleInfoModel) list.get(index))) {
+            SubtitlePreferences.saveExplicitOff(appCtx);
+            VideoPlayerFragment page = (VideoPlayerFragment) this.fragmentRef.get();
+            if (page != null && page.subtitleTextView != null) {
+                page.subtitleTextView.setText("");
+                page.subtitleTextView.setVisibility(8);
+            }
+        } else {
+            SubtitleInfoModel chosen = (SubtitleInfoModel) list.get(index);
+            SubtitlePreferences.saveExplicitTrack(appCtx, chosen.getLan());
+        }
+        VideoPlayerFragment page = (VideoPlayerFragment) this.fragmentRef.get();
+        if (page != null && page.isAdded() && page.playerView != null) {
+            page.playerView.selectSubtitle(index);
+        }
+        fetchSelectedSubtitle();
+    }
+
     public final void fetchSelectedSubtitle() {
+        int sourceToken = this.subtitleSourceToken;
+        int fetchToken = ++this.subtitleFetchToken;
         List list = this.subtitles;
         if (list != null) {
             int i4 = this.selectedSubtitleIndex;
             if (i4 < 0 || i4 >= list.size() || TextUtils.isEmpty(((SubtitleInfoModel) list.get(this.selectedSubtitleIndex)).getSubtitle_url())) {
                 this.subtitleCues = null;
             } else {
-                network().getSubtitle(((SubtitleInfoModel) list.get(this.selectedSubtitleIndex)).getSubtitle_url(), new StreamAndSubtitleCallback(this, 3));
+                String url = ((SubtitleInfoModel) list.get(this.selectedSubtitleIndex)).getSubtitle_url();
+                if (url.startsWith("//")) {
+                    url = "https:" + url;
+                }
+                network().getSubtitle(url, new StreamAndSubtitleCallback(this, 3, sourceToken, fetchToken));
             }
         }
     }
@@ -970,23 +1034,29 @@ public final class PlaybackController {
                 }
             }
             VideoModel videoModel7 = this.currentVideo;
-            AppAnalytics.event("playPgc", String.valueOf(videoModel7 != null ? videoModel7.getTitle() : null));
+            if (!isIncognitoEnabled()) {
+                AppAnalytics.event("playPgc", String.valueOf(videoModel7 != null ? videoModel7.getTitle() : null));
+            }
         } else if (i7 != 2) {
             VideoModel videoModel8 = this.currentVideo;
             if (videoModel8 != null) {
                 network().getVideoPv(Long.valueOf(videoModel8.getAid()), videoModel8.getBvid(), new StreamAndSubtitleCallback(this, 4, seekPreviewRequest));
             }
             VideoModel videoModel9 = this.currentVideo;
-            AppAnalytics.event("playUgc", String.valueOf(videoModel9 != null ? videoModel9.getTitle() : null));
+            if (!isIncognitoEnabled()) {
+                AppAnalytics.event("playUgc", String.valueOf(videoModel9 != null ? videoModel9.getTitle() : null));
+            }
         } else {
             VideoModel videoModel10 = this.currentVideo;
             if (videoModel10 != null) {
                 network().getLiveUrl(videoModel10.getAid(), this.selectedLiveQuality.getCode(), new StreamAndSubtitleCallback(this, 0));
             }
             VideoModel videoModel11 = this.currentVideo;
-            AppAnalytics.event("playLive", String.valueOf(videoModel11 != null ? videoModel11.getTitle() : null));
+            if (!isIncognitoEnabled()) {
+                AppAnalytics.event("playLive", String.valueOf(videoModel11 != null ? videoModel11.getTitle() : null));
+            }
         }
-        this.subtitleCues = null;
+        clearSubtitleStateForNewSource();
         VideoModel videoModel12 = this.currentVideo;
         if (videoModel12 != null && (bvid = videoModel12.getBvid()) != null && (videoModel2 = this.currentVideo) != null && videoModel2.getAid() == 0 && !TextUtils.isEmpty(bvid) && (videoModel3 = this.currentVideo) != null) {
             videoModel3.setAid(VideoId.toAid(bvid));
@@ -1016,12 +1086,26 @@ public final class PlaybackController {
         }
     }
 
+    private boolean isIncognitoEnabled() {
+        VideoPlayerFragment f = (VideoPlayerFragment) this.fragmentRef.get();
+        return (f != null && f.isIncognitoActive())
+                || IncognitoPreferences.isEnabled(AppController.accessor.get());
+    }
+
     public final void playNext(boolean z7) {
         List list;
         List list2;
         SessionState c0457d = this.appSession;
+        boolean listLoop = !z7 && c0457d.continuationPlayType == ContinuationPlayEnum.ListLoop.getOrder();
         if (!z7 && c0457d.continuationPlayType == ContinuationPlayEnum.Disable.getOrder()) {
             exitPlayerIfConfigured();
+            return;
+        }
+        if (!z7 && c0457d.continuationPlayType == ContinuationPlayEnum.SingleLoop.getOrder()) {
+            VideoPlayerFragment f = (VideoPlayerFragment) this.fragmentRef.get();
+            if (f != null) {
+                f.replayCurrentFromStart();
+            }
             return;
         }
         if (this.isInteractiveVideo) {
@@ -1084,32 +1168,58 @@ public final class PlaybackController {
                     return;
                 }
             }
+            if (listLoop) {
+                if (!episodes.isEmpty()) {
+                    UgcEpisodeModel firstEp = episodes.get(0);
+                    if (playing != null) {
+                        playing.setCid(firstEp.getCid());
+                        playing.setBvid(firstEp.getBvid());
+                        playing.setAid(firstEp.getAid());
+                        playing.setTitle(firstEp.getTitle());
+                    }
+                    this.currentEpisodeIndex = 0;
+                    requestPlayInfo();
+                    return;
+                }
+                if (list3 != null && list3.size() > 1) {
+                    VideoPvModel firstPage = (VideoPvModel) list3.get(0);
+                    if (playing != null) {
+                        playing.setCid(firstPage.getCid());
+                    }
+                    this.currentEpisodeIndex = 0;
+                    requestPlayInfo();
+                    VideoPlayerFragment target = (VideoPlayerFragment) weakReference.get();
+                    if (target != null) {
+                        target.refreshVideoMetadata();
+                    }
+                    return;
+                }
+            }
             if (!z7 && c0457d.continuationPlayType == ContinuationPlayEnum.PlayEpisode.getOrder()) {
                 exitPlayerIfConfigured();
                 return;
             }
             List list6 = this.playlistVideos;
-            if (list6 != null && !list6.isEmpty() && this.autoContinueEnabled) {
-                List list7 = this.playlistVideos;
-                Objects.requireNonNull(list7);
-                this.currentVideo = (VideoModel) list7.get(0);
+            if (list6 != null && !list6.isEmpty() && (this.autoContinueEnabled || listLoop)) {
+                VideoModel finished = this.currentVideo;
+                ArrayList<VideoModel> remaining = new ArrayList<>(list6);
+                this.currentVideo = remaining.remove(0);
+                if (listLoop && finished != null) {
+                    remaining.add(finished);
+                }
+                this.playlistVideos = remaining.isEmpty() ? null : remaining;
                 startPlayback();
                 VideoPlayerFragment uVar2 = (VideoPlayerFragment) weakReference.get();
                 if (uVar2 != null) {
                     uVar2.setRelatedVideosVisible(false);
                 }
-                List list8 = this.playlistVideos;
-                Objects.requireNonNull(list8);
-                if (list8.size() > 1) {
-                    List list9 = this.playlistVideos;
-                    Objects.requireNonNull(list9);
-                    List list10 = this.playlistVideos;
-                    Objects.requireNonNull(list10);
-                    list2 = list9.subList(1, list10.size());
-                } else {
-                    list2 = null;
+                return;
+            }
+            if (listLoop) {
+                VideoPlayerFragment f = (VideoPlayerFragment) weakReference.get();
+                if (f != null) {
+                    f.replayCurrentFromStart();
                 }
-                this.playlistVideos = list2;
                 return;
             }
             List list11 = this.relatedVideos;
@@ -1155,6 +1265,19 @@ public final class PlaybackController {
                     videoModel9.setEpid(((EpisodeModel) list17.get(this.currentEpisodeIndex + 1)).getId());
                 }
                 requestPlayInfo();
+                return;
+            } else if (listLoop) {
+                EpisodeModel first = (EpisodeModel) list13.get(0);
+                VideoModel videoModel6 = this.currentVideo;
+                if (videoModel6 != null) {
+                    videoModel6.setCid(first.getCid());
+                    videoModel6.setBvid(first.getBvid());
+                    videoModel6.setAid(first.getAid());
+                    videoModel6.setEpid(first.getId());
+                }
+                this.currentEpisodeIndex = 0;
+                requestPlayInfo();
+                return;
             }
         }
         exitPlayerIfConfigured();

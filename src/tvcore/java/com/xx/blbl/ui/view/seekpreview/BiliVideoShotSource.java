@@ -29,7 +29,7 @@ public final class BiliVideoShotSource implements VideoShotSource {
     private static final int TIMEOUT_SECONDS = 10;
     private static final int MAX_PAYLOAD_BYTES = 8 * 1024 * 1024;
     private static final String USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 12) BBLL/1.5.5";
+            "Mozilla/5.0 (Linux; Android 12) BBLL/1.5.6";
 
     private final ApiService api;
     private final OkHttpClient client;

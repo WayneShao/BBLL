@@ -1790,4 +1790,101 @@ public final class NetworkManager {
             }
         });
     }
+
+    private String readCsrfToken() {
+        ArrayList<Cookie> cookies = new ArrayList<Cookie>(this.cookiePersistor.loadAll());
+        for (Cookie cookie : cookies) {
+            if ("bili_jct".equals(cookie.name())) {
+                String value = cookie.value();
+                if (value != null && !value.trim().isEmpty()) {
+                    return value.trim();
+                }
+            }
+        }
+        return null;
+    }
+
+    private void enqueueBaseMutation(Call<BaseBaseResponse> call, final NetResultCallback<BaseBaseResponse> callback) {
+        call.enqueue(new Callback<BaseBaseResponse>() {
+            @Override
+            public void onFailure(Call<BaseBaseResponse> c, Throwable t) {
+                if (callback != null) {
+                    callback.onFailure(t);
+                }
+            }
+
+            @Override
+            public void onResponse(Call<BaseBaseResponse> c, Response<BaseBaseResponse> response) {
+                if (callback != null) {
+                    callback.onResponse(response != null ? response.body() : null);
+                }
+            }
+        });
+    }
+
+    public final void addLaterWatch(long aid, String bvid, final NetResultCallback<BaseBaseResponse> callback) {
+        String csrf = readCsrfToken();
+        if (csrf == null) {
+            if (callback != null) callback.onFailure(new IllegalStateException("Missing CSRF token"));
+            return;
+        }
+        FormBody.Builder body = new FormBody.Builder();
+        if (aid > 0L) {
+            body.add("aid", String.valueOf(aid));
+        } else if (bvid != null && !bvid.trim().isEmpty()) {
+            body.add("bvid", bvid.trim());
+        } else {
+            if (callback != null) callback.onFailure(new IllegalArgumentException("Missing aid/bvid"));
+            return;
+        }
+        body.add("csrf", csrf);
+        enqueueBaseMutation(this.netService.addLaterWatch(body.build()), callback);
+    }
+
+    public final void deleteLaterWatch(long aid, final NetResultCallback<BaseBaseResponse> callback) {
+        String csrf = readCsrfToken();
+        if (csrf == null || aid <= 0L) {
+            if (callback != null) callback.onFailure(new IllegalStateException("Missing CSRF or aid"));
+            return;
+        }
+        FormBody.Builder body = new FormBody.Builder()
+                .add("aid", String.valueOf(aid))
+                .add("csrf", csrf);
+        enqueueBaseMutation(this.netService.deleteLaterWatch(body.build()), callback);
+    }
+
+    public final void clearLaterWatch(final NetResultCallback<BaseBaseResponse> callback) {
+        String csrf = readCsrfToken();
+        if (csrf == null) {
+            if (callback != null) callback.onFailure(new IllegalStateException("Missing CSRF token"));
+            return;
+        }
+        FormBody.Builder body = new FormBody.Builder().add("csrf", csrf);
+        enqueueBaseMutation(this.netService.clearLaterWatch(body.build()), callback);
+    }
+
+    public final void deleteHistoryItem(String kidKey, final NetResultCallback<BaseBaseResponse> callback) {
+        String csrf = readCsrfToken();
+        if (csrf == null || kidKey == null || kidKey.trim().isEmpty()) {
+            if (callback != null) callback.onFailure(new IllegalStateException("Missing CSRF or kid"));
+            return;
+        }
+        FormBody.Builder body = new FormBody.Builder()
+                .add("kid", kidKey.trim())
+                .add("jsonp", "jsonp")
+                .add("csrf", csrf);
+        enqueueBaseMutation(this.netService.deleteHistoryItem(body.build()), callback);
+    }
+
+    public final void clearHistory(final NetResultCallback<BaseBaseResponse> callback) {
+        String csrf = readCsrfToken();
+        if (csrf == null) {
+            if (callback != null) callback.onFailure(new IllegalStateException("Missing CSRF token"));
+            return;
+        }
+        FormBody.Builder body = new FormBody.Builder()
+                .add("jsonp", "jsonp")
+                .add("csrf", csrf);
+        enqueueBaseMutation(this.netService.clearHistory(body.build()), callback);
+    }
 }

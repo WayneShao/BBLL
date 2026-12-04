@@ -169,6 +169,13 @@ public final class VideoPlayerFragment extends Fragment {
 
     /* JADX INFO: renamed from: M0, reason: collision with root package name */
     public final Runnable progressUpdateTask = this::updatePlaybackProgress;
+    private final com.xx.blbl.playback.SleepTimerController sleepTimer = new com.xx.blbl.playback.SleepTimerController();
+    private final Runnable sleepTimerTickTask = this::onSleepTimerTick;
+    private long resumeRestartDeadlineMs = 0L;
+    private boolean sleepPaused = false;
+    private boolean privateSessionTouched = false;
+    private final com.xx.blbl.playback.skip.SkipSegmentTracker skipTracker = new com.xx.blbl.playback.skip.SkipSegmentTracker();
+    private okhttp3.Call sponsorBlockCall = null;
 
     public void markPlaybackReload(boolean completed) {
         if (completed) DiagnosticsSession.markReloadEnd();
@@ -194,6 +201,9 @@ public final class VideoPlayerFragment extends Fragment {
         }
         if (controller.playbackType == 2) {
             return; // live playback has no play-url to reload
+        }
+        if (this.playerView != null) {
+            this.playerView.releaseTempSpeed();
         }
         // The snapshot must describe what is on screen, not what was requested:
         // the resolved tier can be lower than k0/K and the codec can differ from
@@ -800,8 +810,12 @@ public final class VideoPlayerFragment extends Fragment {
         if (myPlayerView8 != null) {
             myPlayerView8.setSeekSecond(eVar.seekStepSeconds);
         }
+        if (com.xx.blbl.player.IncognitoPreferences.isEnabled(getContext())) {
+            this.privateSessionTouched = true;
+        }
         if (eVar.resumePositionMs > 0 && (contextJ = getContext()) != null) {
-            com.xx.blbl.ui.view.InAppToast.show(contextJ, getString(com.xx.blbl.R.string.tip_play_from_history), 0);
+            this.resumeRestartDeadlineMs = android.os.SystemClock.elapsedRealtime() + 5000L;
+            com.xx.blbl.ui.view.InAppToast.show(contextJ, getString(com.xx.blbl.R.string.resume_restart_hint), 1);
         }
         AppCompatTextView appCompatTextView = this.subtitleTextView;
         if (appCompatTextView != null) {
@@ -1221,7 +1235,7 @@ public final class VideoPlayerFragment extends Fragment {
                         // segmentation (or durl <-> DASH) still reaches the same title
                         // position.
                         applyReloadedPlayback(reload, installedLayout(plan.source, eVar.durlSegments));
-                    } else {
+                    } else if (!this.sleepPaused) {
                         startedPlayer.play();
                     }
                 }
@@ -1251,6 +1265,7 @@ public final class VideoPlayerFragment extends Fragment {
                     // already rewritten the mutable VideoModel by the time an answer
                     // arrives, and a failed or superseded answer must never bind it.
                     bindSeekPreview(installedView, seekPreviewRequest);
+                    bindSkipSegmentsForInstalledSource(info, seekPreviewRequest);
                 }
             }
             selectAudioTrackUi(eVar.defaultAudioQuality);
@@ -1344,6 +1359,7 @@ public final class VideoPlayerFragment extends Fragment {
             }
             if (isAdded() && (myPlayerView3 = this.playerView) != null) {
                 myPlayerView3.showHideLiveSettingButton(true);
+                myPlayerView3.setLiveMode(true);
             }
             com.xx.blbl.player.PlaybackController eVar = this.controller;
             VideoModel videoModel = eVar.currentVideo;
@@ -1404,7 +1420,290 @@ public final class VideoPlayerFragment extends Fragment {
         }
     }
 
+    public final boolean isIncognitoActive() {
+        return this.privateSessionTouched || com.xx.blbl.player.IncognitoPreferences.isEnabled(getContext());
+    }
+
+    public final void openSkipSettingsDialog() {
+        Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        com.xx.blbl.player.skip.SkipSettingsDialog.show(ctx, () -> {
+            if (this.playerView != null) {
+                this.playerView.setSkipSummary(com.xx.blbl.player.skip.SkipPreferences.formatMenuSummary(ctx));
+            }
+            maybeFetchSponsorBlockForCurrentSource();
+        });
+    }
+
+    private void cancelSponsorBlockCall() {
+        okhttp3.Call call = this.sponsorBlockCall;
+        this.sponsorBlockCall = null;
+        if (call != null) {
+            call.cancel();
+        }
+    }
+
+    private void bindSkipSegmentsForInstalledSource(PlayInfoModel info, com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken req) {
+        VideoModel current = this.controller.currentVideo;
+        com.xx.blbl.ui.view.seekpreview.SeekPreviewIdentity ident = req != null ? req.identity() : null;
+        long aid = ident != null ? ident.aid() : (current != null ? current.getAid() : 0L);
+        long cid = ident != null ? ident.cid() : (current != null ? current.getCid() : 0L);
+        long epid = current != null ? current.getEpid() : 0L;
+        String bvid = (ident != null && ident.bvid() != null && !ident.bvid().isEmpty())
+                ? ident.bvid() : (current != null ? current.getBvid() : "");
+        String sourceKey = this.controller.playbackType + ":" + aid + ":" + cid + ":" + epid;
+        boolean sameSource = sourceKey.equals(this.skipTracker.getSourceKey());
+        java.util.List<com.xx.blbl.playback.skip.SkipSegment> clips =
+                com.xx.blbl.player.skip.SkipSegmentParser.fromClipInfoList(
+                        info != null ? info.getClip_info_list() : null);
+        this.skipTracker.bindSource(sourceKey, clips);
+        if (!sameSource) {
+            cancelSponsorBlockCall();
+            if (this.playerView != null) {
+                this.playerView.hideSkipPrompt();
+            }
+        }
+        if (this.controller.playbackType == 0 && bvid != null && !bvid.isEmpty()) {
+            maybeFetchSponsorBlock(sourceKey, bvid, cid);
+        }
+    }
+
+    private void maybeFetchSponsorBlockForCurrentSource() {
+        VideoModel current = this.controller.currentVideo;
+        if (this.controller.playbackType != 0 || current == null) {
+            return;
+        }
+        String key = this.skipTracker.getSourceKey();
+        if (key == null || key.isEmpty()) {
+            return;
+        }
+        maybeFetchSponsorBlock(key, current.getBvid(), current.getCid());
+    }
+
+    private void maybeFetchSponsorBlock(final String expectedSourceKey, String bvid, long cid) {
+        Context ctx = getContext();
+        if (ctx == null || com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx)
+                == com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF) {
+            return;
+        }
+        cancelSponsorBlockCall();
+        this.sponsorBlockCall = com.xx.blbl.player.skip.SponsorBlockClient.fetch(bvid, cid, segments -> {
+            this.mainHandler.post(() -> {
+                if (!isAdded()) return;
+                this.skipTracker.attachSegmentsIfCurrent(expectedSourceKey, segments);
+            });
+        });
+    }
+
+    private void evaluateSkipSegments(ExoPlayer player) {
+        Context ctx = getContext();
+        if (ctx == null || this.controller.playbackType == 2 || this.controller.isInteractiveVideo) {
+            return;
+        }
+        int opEdMode = com.xx.blbl.player.skip.SkipPreferences.getOpEdMode(ctx);
+        int sbMode = com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx);
+        if (opEdMode == com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF
+                && sbMode == com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF) {
+            if (this.playerView != null && this.playerView.isSkipPromptVisible()) {
+                this.playerView.hideSkipPrompt();
+            }
+            return;
+        }
+        long[] durations = windowDurations(player.getCurrentTimeline());
+        long titlePosMs = PlaybackReloadPolicy.absolutePosition(
+                durations, player.getCurrentMediaItemIndex(), Math.max(0L, player.getContentPosition()));
+        long totalDurationMs = 0L;
+        if (durations != null) {
+            for (long d : durations) {
+                if (d > 0L) totalDurationMs += d;
+            }
+        }
+        if (totalDurationMs <= 0L) {
+            totalDurationMs = Math.max(0L, player.getDuration());
+        }
+        com.xx.blbl.playback.skip.SkipSegmentTracker.Decision decision =
+                this.skipTracker.evaluate(titlePosMs, totalDurationMs, opEdMode, sbMode);
+        if (decision.type == com.xx.blbl.playback.skip.SkipSegmentTracker.DecisionType.AUTO_SKIP && decision.segment != null) {
+            seekToTitlePosition(player, durations, decision.segment.endMs);
+            if (this.playerView != null) {
+                this.playerView.hideSkipPrompt();
+            }
+            com.xx.blbl.ui.view.InAppToast.show(ctx,
+                    getString(com.xx.blbl.R.string.skip_auto_toast, skipKindLabel(ctx, decision.segment.kind)), 0);
+        } else if (decision.type == com.xx.blbl.playback.skip.SkipSegmentTracker.DecisionType.SHOW_PROMPT && decision.segment != null) {
+            final com.xx.blbl.playback.skip.SkipSegment seg = decision.segment;
+            final String label = skipKindLabel(ctx, seg.kind);
+            if (this.playerView != null) {
+                this.playerView.showSkipPrompt(
+                        getString(com.xx.blbl.R.string.skip_prompt_action, label),
+                        () -> {
+                            this.skipTracker.markHandled(seg.id);
+                            ExoPlayer cur = this.player;
+                            if (cur != null) {
+                                seekToTitlePosition(cur, windowDurations(cur.getCurrentTimeline()), seg.endMs);
+                            }
+                            Context c = getContext();
+                            if (c != null) {
+                                com.xx.blbl.ui.view.InAppToast.show(c,
+                                        getString(com.xx.blbl.R.string.skip_manual_toast, label), 0);
+                            }
+                        },
+                        () -> this.skipTracker.markHandled(seg.id));
+            }
+        } else if (decision.type == com.xx.blbl.playback.skip.SkipSegmentTracker.DecisionType.HIDE_PROMPT) {
+            if (this.playerView != null) {
+                this.playerView.hideSkipPrompt();
+            }
+        }
+    }
+
+    private void seekToTitlePosition(ExoPlayer player, long[] durations, long targetMs) {
+        long clamped = Math.max(0L, targetMs);
+        if (durations != null && durations.length > 1) {
+            int idx = 0;
+            long remaining = clamped;
+            while (idx < durations.length - 1 && durations[idx] > 0L && remaining >= durations[idx]) {
+                remaining -= durations[idx];
+                idx++;
+            }
+            player.seekTo(idx, Math.max(0L, remaining));
+        } else {
+            player.seekTo(clamped);
+        }
+        if (this.playerView != null) {
+            this.playerView.seekDmTo(clamped);
+        }
+    }
+
+    private static String skipKindLabel(Context ctx, com.xx.blbl.playback.skip.SkipSegment.Kind kind) {
+        switch (kind) {
+            case OP: return ctx.getString(com.xx.blbl.R.string.skip_label_op);
+            case ED: return ctx.getString(com.xx.blbl.R.string.skip_label_ed);
+            case SPONSOR: return ctx.getString(com.xx.blbl.R.string.skip_label_sponsor);
+            case INTRO: return ctx.getString(com.xx.blbl.R.string.skip_label_intro);
+            case OUTRO: return ctx.getString(com.xx.blbl.R.string.skip_label_outro);
+            case SELFPROMO: return ctx.getString(com.xx.blbl.R.string.skip_label_selfpromo);
+            case INTERACTION: return ctx.getString(com.xx.blbl.R.string.skip_label_interaction);
+            default: return ctx.getString(com.xx.blbl.R.string.skip_label_op);
+        }
+    }
+
+    public final void openSleepTimerDialog() {
+        Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        com.xx.blbl.ui.dialog.SleepTimerDialog.show(ctx, this.sleepTimer.getMode(), mode -> {
+            long now = android.os.SystemClock.elapsedRealtime();
+            this.sleepPaused = false;
+            this.sleepTimer.select(mode, now);
+            this.mainHandler.removeCallbacks(this.sleepTimerTickTask);
+            if (this.sleepTimer.isTimed()) {
+                this.mainHandler.postDelayed(this.sleepTimerTickTask, 1000L);
+            }
+            updateSleepTimerMenuSummary();
+        });
+    }
+
+    private void updateSleepTimerMenuSummary() {
+        Context ctx = getContext();
+        MyPlayerView pv = this.playerView;
+        if (ctx != null && pv != null) {
+            pv.setSleepTimerSummary(com.xx.blbl.ui.dialog.SleepTimerDialog.formatSummary(
+                    ctx, this.sleepTimer, android.os.SystemClock.elapsedRealtime()));
+        }
+    }
+
+    private void onSleepTimerTick() {
+        if (!isAdded()) {
+            return;
+        }
+        com.xx.blbl.playback.SleepTimerController.TickResult result =
+                this.sleepTimer.onTick(android.os.SystemClock.elapsedRealtime());
+        updateSleepTimerMenuSummary();
+        Context ctx = getContext();
+        if (result == com.xx.blbl.playback.SleepTimerController.TickResult.WARN_SOON) {
+            if (ctx != null) {
+                com.xx.blbl.ui.view.InAppToast.show(ctx, getString(com.xx.blbl.R.string.sleep_timer_warn_10s), 0);
+            }
+        } else if (result == com.xx.blbl.playback.SleepTimerController.TickResult.EXPIRED) {
+            this.sleepPaused = true;
+            if (this.playerView != null) {
+                this.playerView.releaseTempSpeed();
+            }
+            if (this.player != null) {
+                this.player.pause();
+            }
+            if (ctx != null) {
+                com.xx.blbl.ui.view.InAppToast.show(ctx, getString(com.xx.blbl.R.string.sleep_timer_paused), 1);
+            }
+            return;
+        }
+        if (this.sleepTimer.isTimed()) {
+            this.mainHandler.postDelayed(this.sleepTimerTickTask, 1000L);
+        }
+    }
+
+    public final boolean consumeSleepAfterEpisode() {
+        if (!this.sleepTimer.consumeEpisodeEnd()) {
+            return false;
+        }
+        this.sleepPaused = true;
+        this.mainHandler.removeCallbacks(this.sleepTimerTickTask);
+        if (this.playerView != null) {
+            this.playerView.releaseTempSpeed();
+        }
+        if (this.player != null) {
+            this.player.pause();
+        }
+        updateSleepTimerMenuSummary();
+        Context ctx = getContext();
+        if (ctx != null) {
+            com.xx.blbl.ui.view.InAppToast.show(ctx, getString(com.xx.blbl.R.string.sleep_timer_episode_paused), 1);
+        }
+        return true;
+    }
+
+    public final void toggleIncognitoMode() {
+        Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        boolean enabled = com.xx.blbl.player.IncognitoPreferences.toggle(ctx);
+        if (enabled) {
+            this.privateSessionTouched = true;
+        }
+        if (this.playerView != null) {
+            this.playerView.refreshDynamicSettingSummaries();
+        }
+        com.xx.blbl.ui.view.InAppToast.show(ctx, getString(enabled
+                ? com.xx.blbl.R.string.incognito_enabled_toast
+                : com.xx.blbl.R.string.incognito_disabled_toast), 0);
+    }
+
+    public final void replayCurrentFromStart() {
+        this.resumeRestartDeadlineMs = 0L;
+        if (this.playerView != null) {
+            this.playerView.releaseTempSpeed();
+            this.playerView.hideSkipPrompt();
+        }
+        ExoPlayer p = this.player;
+        if (p != null) {
+            p.seekTo(0, 0L);
+            p.play();
+        }
+        if (this.playerView != null) {
+            this.playerView.seekDmTo(0L);
+            this.playerView.startDm();
+        }
+    }
+
     public final void saveEpisodeHistory() {
+        if (isIncognitoActive()) {
+            return;
+        }
         List list;
         com.xx.blbl.player.PlaybackController eVar = this.controller;
         if (eVar.playbackType == 1 && eVar.currentVideo != null && this.player != null && (list = eVar.seasonEpisodes) != null && eVar.currentEpisodeIndex < list.size()) {
@@ -1445,13 +1744,26 @@ public final class VideoPlayerFragment extends Fragment {
             saveEpisodeHistory();
             return false;
         }
-        long jCurrentTimeMillis = System.currentTimeMillis();
+        if (this.playerView != null && this.playerView.dismissSkipPrompt()) {
+            return true;
+        }
         com.xx.blbl.player.PlaybackController eVar = this.controller;
-        if (jCurrentTimeMillis - eVar.playbackStartMs < 3000 && eVar.resumePositionMs > 0) {
+        long nowElapsed = android.os.SystemClock.elapsedRealtime();
+        boolean inResumeWindow = (this.resumeRestartDeadlineMs > 0L && nowElapsed <= this.resumeRestartDeadlineMs)
+                || (System.currentTimeMillis() - eVar.playbackStartMs < 3000 && eVar.resumePositionMs > 0);
+        if (inResumeWindow) {
+            this.resumeRestartDeadlineMs = 0L;
             eVar.resumePositionMs = 0L;
             ExoPlayer f7 = this.player;
             if (f7 != null) {
-                f7.seekTo(0L);
+                f7.seekTo(0, 0L);
+            }
+            if (this.playerView != null) {
+                this.playerView.seekDmTo(0L);
+            }
+            Context ctx = getContext();
+            if (ctx != null) {
+                com.xx.blbl.ui.view.InAppToast.show(ctx, getString(com.xx.blbl.R.string.resume_restarted), 0);
             }
             return true;
         }
@@ -1473,6 +1785,9 @@ public final class VideoPlayerFragment extends Fragment {
     }
 
     public final void reportPlayHeartbeat(int i4) {
+        if (isIncognitoActive()) {
+            return;
+        }
         VideoModel videoModel;
         ExoPlayer f7 = this.player;
         if (f7 != null) {
@@ -1944,11 +2259,12 @@ public final class VideoPlayerFragment extends Fragment {
                 }
             }
         }
+        evaluateSkipSegments(player);
         long remaining = player.getDuration() - player.getCurrentPosition();
-        if (remaining < 12000L && !eVar.nextBannerShown && !eVar.isInteractiveVideo) {
-            if (this.appSession.continuationPlayType == ContinuationPlayEnum.Disable.getOrder()) {
-                return;
-            }
+        int contMode = this.appSession.continuationPlayType;
+        if (remaining < 12000L && !eVar.nextBannerShown && !eVar.isInteractiveVideo
+                && contMode != ContinuationPlayEnum.Disable.getOrder()
+                && contMode != ContinuationPlayEnum.SingleLoop.getOrder()) {
             int continuationMode = eVar.playbackType;
             WeakReference weakReference = eVar.fragmentRef;
             if (continuationMode == 0) {
@@ -2220,6 +2536,11 @@ public final class VideoPlayerFragment extends Fragment {
             f7.removeListener(oVar);
         }
         this.mainHandler.removeCallbacks(this.progressUpdateTask);
+        this.mainHandler.removeCallbacks(this.sleepTimerTickTask);
+        this.sleepTimer.cancel();
+        this.resumeRestartDeadlineMs = 0L;
+        cancelSponsorBlockCall();
+        this.skipTracker.clear();
         com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar = this.relatedAdapter;
         if (hVar != null) {
             hVar.items.clear();

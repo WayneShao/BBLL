@@ -544,6 +544,43 @@ public class PlayerViewLifecycleTest {
     }
 
     @Test
+    public void seamlessRebuildHoldsShutterAndSuppressesSpinnerUntilFirstFrame() {
+        RecordingPlayer p = new RecordingPlayer();
+        p.playWhenReady = true;
+        p.playbackState = Player.STATE_READY;
+        playerView.setPlayer(p);
+
+        android.view.View shutter = playerView.findViewById(R.id.exo_shutter);
+        android.view.View buffering = playerView.findViewById(R.id.exo_buffering);
+        shutter.setVisibility(android.view.View.INVISIBLE);
+
+        playerView.setSeamlessRebuildActive(true);
+        assertTrue(playerView.isSeamlessRebuildActive());
+
+        // Simulate MediaSource swap: tracks empty + STATE_BUFFERING
+        p.playbackState = Player.STATE_BUFFERING;
+        for (Player.Listener listener : new ArrayList<>(p.listeners)) {
+            listener.onTracksChanged(Tracks.EMPTY);
+            listener.onPlaybackStateChanged(Player.STATE_BUFFERING);
+        }
+        assertEquals("seamless rebuild must NOT close shutter (no black flash)",
+                android.view.View.INVISIBLE, shutter.getVisibility());
+        if (buffering != null) {
+            assertEquals("seamless rebuild must suppress loading spinner",
+                    android.view.View.GONE, buffering.getVisibility());
+        }
+
+        // First frame rendered from fresh decoder clears seamless mode cleanly
+        p.playbackState = Player.STATE_READY;
+        for (Player.Listener listener : new ArrayList<>(p.listeners)) {
+            listener.onRenderedFirstFrame();
+            listener.onPlaybackStateChanged(Player.STATE_READY);
+        }
+        assertFalse("onRenderedFirstFrame must clear seamless rebuild mode",
+                playerView.isSeamlessRebuildActive());
+    }
+
+    @Test
     public void destroyDetachesCurrentPlayer() {
         RecordingPlayer a = new RecordingPlayer();
         playerView.setPlayer(a);

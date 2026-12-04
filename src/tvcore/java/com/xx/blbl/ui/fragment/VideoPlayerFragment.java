@@ -249,47 +249,43 @@ public final class VideoPlayerFragment extends Fragment {
                 video != null && video.dash());
         PlaybackReloadSession session = controller.reloadSlot.begin(snapshot);
         if (session == null) {
+            if (this.seamlessDecoderRebuildPending) {
+                this.seamlessDecoderRebuildPending = false;
+                this.decoderHealthWatchdog.onRebuildAborted(android.os.SystemClock.elapsedRealtime());
+            }
             return;
         }
         if (!autoRecovery) {
             this.autoReloadPending = false;
+            this.seamlessDecoderRebuildPending = false;
+            if (this.playerView != null) {
+                this.playerView.setSeamlessRebuildActive(false);
+            }
             this.stallWatchdog.onManualReloadStarted();
+            this.decoderHealthWatchdog.onManualReloadStarted(android.os.SystemClock.elapsedRealtime());
         }
         markPlaybackReload(false);
         controller.reloadCurrent(session);
     }
 
-    /**
-     * Puts the captured playback intent back onto the freshly installed source.
-     *
-     * <p>Called after {@code setMediaSource}/{@code prepare} and before the
-     * reload session is completed. DURL playback is a concatenated multi-window
-     * source, so a plain position seek would land in the first segment. The
-     * snapshot's whole-title position is mapped onto the layout this answer
-     * installed, which also survives a different segmentation and a durl/DASH
-     * switch. A reload that was paused must not start playing even for one frame,
-     * so the flag is assigned instead of calling {@code play()} and then pausing
-     * again.
-     *
-     * @param installedDurationsMs duration per window of the source just installed,
-     *        or {@link PlaybackReloadPolicy#UNKNOWN_DURATION} for a single item
-     *        whose duration the player has not resolved yet
-     */
-    private void applyReloadedPlayback(PlaybackReloadSnapshot snapshot, long[] installedDurationsMs) {
+    private void applyReloadedPlayback(PlaybackReloadSnapshot snapshot, long[] installedDurationsMs,
+            boolean skipSeek) {
         ExoPlayer player = this.player;
         if (player == null) {
             return;
         }
-        PlaybackReloadPolicy.Position target = PlaybackReloadPolicy.position(
-                snapshot.absolutePositionMs(), installedDurationsMs);
-        if (target != null) {
-            player.seekTo(target.window(), target.positionMs());
-        } else {
-            // The captured timeline did not reveal where the playing window starts.
-            // Keep the raw window/offset, clamped to the items actually installed.
-            int window = Math.min(PlaybackReloadPolicy.resumeWindow(snapshot),
-                    Math.max(0, player.getMediaItemCount() - 1));
-            player.seekTo(window, PlaybackReloadPolicy.resumePosition(snapshot));
+        if (!skipSeek) {
+            PlaybackReloadPolicy.Position target = PlaybackReloadPolicy.position(
+                    snapshot.absolutePositionMs(), installedDurationsMs);
+            if (target != null) {
+                player.seekTo(target.window(), target.positionMs());
+            } else {
+                // The captured timeline did not reveal where the playing window starts.
+                // Keep the raw window/offset, clamped to the items actually installed.
+                int window = Math.min(PlaybackReloadPolicy.resumeWindow(snapshot),
+                        Math.max(0, player.getMediaItemCount() - 1));
+                player.seekTo(window, PlaybackReloadPolicy.resumePosition(snapshot));
+            }
         }
         float pitch = player.getPlaybackParameters().pitch;
         player.setPlaybackParameters(new PlaybackParameters(
@@ -349,14 +345,21 @@ public final class VideoPlayerFragment extends Fragment {
             new com.xx.blbl.player.PlayerAudioController();
     private final com.xx.blbl.playback.StallWatchdog stallWatchdog =
             new com.xx.blbl.playback.StallWatchdog();
+    private final com.xx.blbl.playback.DecoderHealthWatchdog decoderHealthWatchdog =
+            new com.xx.blbl.playback.DecoderHealthWatchdog();
     private java.util.List<String> currentVideoCandidates = java.util.Collections.emptyList();
     private java.util.List<String> currentAudioCandidates = java.util.Collections.emptyList();
     private int currentMirrorOffset = 0;
     private boolean currentSourceHasAudioTrack = false;
     private boolean autoReloadPending = false;
+    private boolean seamlessDecoderRebuildPending = false;
     private int liveBehindWindowRecoveries = 0;
 
     private void detachPlaybackDiagnostics(ExoPlayer player) {
+        this.seamlessDecoderRebuildPending = false;
+        if (this.playerView != null) {
+            this.playerView.setSeamlessRebuildActive(false);
+        }
         this.audioController.release();
         if (debugTextHelper != null) {
             debugTextHelper.stop();
@@ -388,12 +391,23 @@ public final class VideoPlayerFragment extends Fragment {
     }
 
     public final void onManualReloadSettled() {
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        boolean wasSeamless = this.seamlessDecoderRebuildPending;
         this.autoReloadPending = false;
-        this.stallWatchdog.onManualReloadFinished(android.os.SystemClock.elapsedRealtime());
+        this.seamlessDecoderRebuildPending = false;
+        if (this.playerView != null) {
+            this.playerView.setSeamlessRebuildActive(false);
+        }
+        this.stallWatchdog.onManualReloadFinished(nowMs);
+        if (wasSeamless) {
+            this.decoderHealthWatchdog.onRebuildAborted(nowMs);
+        }
     }
 
     public final void onPlayerSeekDiscontinuity() {
-        this.stallWatchdog.onSeek(android.os.SystemClock.elapsedRealtime());
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        this.stallWatchdog.onSeek(nowMs);
+        this.decoderHealthWatchdog.onDiscontinuity(nowMs);
         syncDanmakuMaskLoop();
     }
 
@@ -401,6 +415,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (playing) {
             syncDanmakuMaskLoop();
         } else {
+            this.decoderHealthWatchdog.onDiscontinuity(android.os.SystemClock.elapsedRealtime());
             this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
         }
     }
@@ -412,6 +427,8 @@ public final class VideoPlayerFragment extends Fragment {
         }
         if (playbackState == androidx.media3.common.Player.STATE_READY) {
             this.liveBehindWindowRecoveries = 0;
+        } else {
+            this.decoderHealthWatchdog.onDiscontinuity(android.os.SystemClock.elapsedRealtime());
         }
         if (this.controller.playbackType == 2) {
             return;
@@ -942,6 +959,48 @@ public final class VideoPlayerFragment extends Fragment {
             this.autoReloadPending = true;
             reloadCurrentPlaybackInternal(true);
         }
+    }
+
+    private void handleDecoderHealthTick(ExoPlayer p) {
+        if (this.controller.playbackType == 2) {
+            return;
+        }
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        if (!this.decoderHealthWatchdog.shouldSample(nowMs)) {
+            return;
+        }
+        androidx.media3.exoplayer.DecoderCounters counters = p.getVideoDecoderCounters();
+        if (counters == null) {
+            return;
+        }
+        counters.ensureUpdated();
+        androidx.media3.common.Format videoFormat = p.getVideoFormat();
+        float declaredFps = videoFormat != null ? videoFormat.frameRate : -1f;
+        boolean playingSteady = p.getPlaybackState() == androidx.media3.common.Player.STATE_READY
+                && p.getPlayWhenReady()
+                && p.isPlaying();
+        boolean suppressed = this.sleepPaused || !isResumed()
+                || this.audioController.isAudioOnly()
+                || this.autoReloadPending
+                || (this.playerView != null && this.playerView.isTempSpeedActive());
+        com.xx.blbl.playback.DecoderHealthWatchdog.Decision decision =
+                this.decoderHealthWatchdog.observe(
+                        nowMs, playingSteady, suppressed,
+                        Math.max(0L, p.getContentPosition()),
+                        p.getPlaybackParameters().speed,
+                        declaredFps,
+                        counters.renderedOutputBufferCount,
+                        counters.droppedBufferCount);
+        if (!decision.shouldRebuild()) {
+            return;
+        }
+        com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
+                String.format(java.util.Locale.US,
+                        "DECODER_AUTO_REBUILD fps=%.1f baseline=%.1f drop=%.2f",
+                        decision.renderedFps, decision.baselineFps, decision.dropRatio));
+        this.seamlessDecoderRebuildPending = true;
+        this.autoReloadPending = true;
+        reloadCurrentPlaybackInternal(true);
     }
 
     private boolean switchToNextVodMirror(ExoPlayer p, long nowMs) {
@@ -1833,11 +1892,23 @@ public final class VideoPlayerFragment extends Fragment {
                     this.player != null,
                     eVar.resumePositionMs != 0,
                     eVar.isInteractiveVideo);
+            boolean seamlessRebuild = reload != null && this.seamlessDecoderRebuildPending;
             boolean directResumeApplied = false;
-            long directStartPosMs = (reload == null && plan.resume
+            boolean directReloadApplied = false;
+            long directStartPosMs = -1L;
+            if (seamlessRebuild && plan.source != DashPlaybackFlow.Source.SEGMENTS && this.player != null) {
+                // Capture live position right at source swap so the rebuild does not rewind
+                // by the HTTP fetch latency, and hold the last video frame to stay imperceptible.
+                directStartPosMs = Math.max(0L, this.player.getContentPosition());
+                if (this.playerView != null) {
+                    this.playerView.setSeamlessRebuildActive(true);
+                }
+                directReloadApplied = true;
+            } else if (reload == null && plan.resume
                     && eVar.resumePositionMs > 0L
-                    && com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useDirectStartPosition())
-                    ? eVar.resumePositionMs : -1L;
+                    && com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useDirectStartPosition()) {
+                directStartPosMs = eVar.resumePositionMs;
+            }
             if (plan.source == DashPlaybackFlow.Source.MERGED) {
                 MediaSource abstractC0942aB2 = BbllMediaSources.source(
                         videoRequestHeaders(), eVar.audioCandidateUrls(strE));
@@ -1915,13 +1986,20 @@ public final class VideoPlayerFragment extends Fragment {
                 refreshAudioSummaryOnMenu();
                 long installNow = android.os.SystemClock.elapsedRealtime();
                 if (this.autoReloadPending && reload != null) {
+                    boolean wasSeamless = this.seamlessDecoderRebuildPending;
                     this.autoReloadPending = false;
+                    this.seamlessDecoderRebuildPending = false;
                     this.stallWatchdog.onAutoRebuildInstalled(installNow,
                             Math.max(0, this.currentVideoCandidates.size() - 1));
+                    if (wasSeamless) {
+                        this.decoderHealthWatchdog.onRebuildInstalled(installNow);
+                    }
                 } else {
                     this.autoReloadPending = false;
+                    this.seamlessDecoderRebuildPending = false;
                     this.stallWatchdog.onNewTitleInstalled(installNow, false,
                             this.currentVideoCandidates.size());
+                    this.decoderHealthWatchdog.onNewTitleInstalled(installNow, false);
                 }
             }
             // A manual reload must not seek the old saved position first: its own
@@ -1952,7 +2030,8 @@ public final class VideoPlayerFragment extends Fragment {
                         // The layout is the one this answer installs, so a different
                         // segmentation (or durl <-> DASH) still reaches the same title
                         // position.
-                        applyReloadedPlayback(reload, installedLayout(plan.source, eVar.durlSegments));
+                        applyReloadedPlayback(reload, installedLayout(plan.source, eVar.durlSegments),
+                                directReloadApplied && directResumeApplied);
                     } else if (!this.sleepPaused) {
                         startedPlayer.play();
                     }
@@ -2982,6 +3061,7 @@ public final class VideoPlayerFragment extends Fragment {
         ExoPlayer player = this.player;
         if (player != null) {
             handleStallWatchdogTick(player);
+            handleDecoderHealthTick(player);
         }
         if (player == null || !player.isPlaying()) {
             this.mainHandler.postDelayed(this.progressUpdateTask, 500L);

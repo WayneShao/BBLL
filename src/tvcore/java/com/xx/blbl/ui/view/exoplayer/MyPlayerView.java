@@ -112,6 +112,15 @@ public class MyPlayerView extends FrameLayout {
     private final DoubleTapGestureListener gestureListener;
     private boolean isDoubleTapEnabled;
     private boolean keepContentOnPlayerReset;
+    private boolean seamlessRebuildActive;
+    private final Runnable seamlessRebuildTimeout = new Runnable() {
+        @Override public void run() {
+            if (seamlessRebuildActive) {
+                seamlessRebuildActive = false;
+                updateBuffering();
+            }
+        }
+    };
     private MyPlayerControlView.VisibilityListener legacyControllerVisibilityListener;
     private Player player;
     private TypedDanmakuRenderer renderer;
@@ -226,6 +235,9 @@ public class MyPlayerView extends FrameLayout {
 
         @Override // androidx.media3.common.Player.Listener
         public void onRenderedFirstFrame() {
+            if (MyPlayerView.this.seamlessRebuildActive) {
+                MyPlayerView.this.setSeamlessRebuildActive(false);
+            }
             View view = MyPlayerView.this.shutterView;
             if (view == null) {
                 return;
@@ -1249,11 +1261,35 @@ public class MyPlayerView extends FrameLayout {
         onContentAspectRatioChanged(this.contentFrame, ((Float) (this.surfaceViewIgnoresVideoAspectRatio ? 0 : Float.valueOf(f8))).floatValue());
     }
 
+    public final void setSeamlessRebuildActive(boolean active) {
+        this.holdKeyHandler.removeCallbacks(this.seamlessRebuildTimeout);
+        this.seamlessRebuildActive = active;
+        if (active) {
+            // Keep the last video frame on screen and suppress the loading spinner
+            // during a short in-place decoder rebuild, falling back to normal UI if
+            // network recovery takes longer than 2.5 seconds.
+            this.holdKeyHandler.postDelayed(this.seamlessRebuildTimeout, 2500L);
+            if (this.bufferingView != null) {
+                this.bufferingView.setVisibility(8);
+            }
+        } else {
+            updateBuffering();
+        }
+    }
+
+    public final boolean isSeamlessRebuildActive() {
+        return this.seamlessRebuildActive;
+    }
+
     /* JADX INFO: Access modifiers changed from: private */
     /* JADX WARN: Code duplicated, block: B:15:0x002a  */
     public final void updateBuffering() {
         View view = this.bufferingView;
         if (view == null) {
+            return;
+        }
+        if (this.seamlessRebuildActive) {
+            view.setVisibility(8);
             return;
         }
         int i4 = 8;
@@ -1316,21 +1352,24 @@ public class MyPlayerView extends FrameLayout {
 
     /* JADX INFO: Access modifiers changed from: private */
     public final void updateForCurrentTrackSelections(boolean z7) {
+        boolean keepContent = this.keepContentOnPlayerReset || this.seamlessRebuildActive;
         Player player = this.player;
         if (player != null) {
             Tracks tracks = player.getCurrentTracks();
             if (!tracks.isEmpty()) {
-                if (z7 && !this.keepContentOnPlayerReset) {
+                if (z7 && !keepContent) {
                     closeShutter();
                 }
                 if (tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
                     return;
                 }
-                closeShutter();
+                if (!this.seamlessRebuildActive) {
+                    closeShutter();
+                }
                 return;
             }
         }
-        if (this.keepContentOnPlayerReset) {
+        if (keepContent) {
             return;
         }
         closeShutter();
@@ -1764,6 +1803,9 @@ public class MyPlayerView extends FrameLayout {
         Player g7 = this.player;
         if (g7 == g3) {
             return;
+        }
+        if (this.seamlessRebuildActive) {
+            setSeamlessRebuildActive(false);
         }
         if (g7 != null) {
             g7.removeListener(this.componentListener);

@@ -1,7 +1,9 @@
 package com.xx.blbl.ui.view.exoplayer;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -21,6 +23,9 @@ public final class MaskedDanmakuContainer extends FrameLayout {
     private final Matrix transformMatrix = new Matrix();
     private final Path mappedPath = new Path();
     private boolean hasMappedPath = false;
+    private Bitmap stereoFrameBitmap;
+    private Canvas stereoFrameCanvas;
+    private boolean hasCapturedStereoFrame = false;
 
     public MaskedDanmakuContainer(Context context) {
         this(context, null);
@@ -30,8 +35,12 @@ public final class MaskedDanmakuContainer extends FrameLayout {
         this(context, attrs, 0);
     }
 
+    /** Matches {@code MainStereoRenderer.STEREO_FRAME_SUPPLIER_TAG} without importing rayneo classes. */
+    private static final int STEREO_FRAME_SUPPLIER_TAG = 0x7e00bb04;
+
     public MaskedDanmakuContainer(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        setTag(STEREO_FRAME_SUPPLIER_TAG, (java.util.concurrent.Callable<Bitmap>) this::captureStereoFrame);
     }
 
     public void setMaskFrame(DanmakuMaskParser.MaskFrame frame, RectF displayVideoRect) {
@@ -67,8 +76,63 @@ public final class MaskedDanmakuContainer extends FrameLayout {
         return this.hasMappedPath;
     }
 
+    /**
+     * Renders the danmaku subtree (with any active portrait mask clip) once into a
+     * reusable software bitmap so RayNeo left and right eyes present the exact same
+     * danmaku timestamp with zero inter-eye drift and half the draw work. Never
+     * allocated on TV builds.
+     */
+    public Bitmap captureStereoFrame() {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            hasCapturedStereoFrame = false;
+            return null;
+        }
+        if (stereoFrameBitmap == null || stereoFrameBitmap.isRecycled()
+                || stereoFrameBitmap.getWidth() != w || stereoFrameBitmap.getHeight() != h) {
+            if (stereoFrameBitmap != null && !stereoFrameBitmap.isRecycled()) {
+                stereoFrameBitmap.recycle();
+            }
+            stereoFrameBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            stereoFrameCanvas = new Canvas(stereoFrameBitmap);
+        }
+        stereoFrameBitmap.eraseColor(Color.TRANSPARENT);
+        int save = stereoFrameCanvas.save();
+        try {
+            if (hasMappedPath) {
+                stereoFrameCanvas.clipPath(mappedPath);
+            }
+            super.dispatchDraw(stereoFrameCanvas);
+        } finally {
+            stereoFrameCanvas.restoreToCount(save);
+        }
+        hasCapturedStereoFrame = true;
+        return stereoFrameBitmap;
+    }
+
+    public void clearStereoFrame() {
+        hasCapturedStereoFrame = false;
+        if (stereoFrameBitmap != null && !stereoFrameBitmap.isRecycled()) {
+            stereoFrameBitmap.recycle();
+        }
+        stereoFrameBitmap = null;
+        stereoFrameCanvas = null;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        clearStereoFrame();
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (hasCapturedStereoFrame && stereoFrameBitmap != null && !stereoFrameBitmap.isRecycled()) {
+            hasCapturedStereoFrame = false;
+            canvas.drawBitmap(stereoFrameBitmap, 0f, 0f, null);
+            return;
+        }
         if (!hasMappedPath) {
             super.dispatchDraw(canvas);
             return;

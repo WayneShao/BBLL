@@ -45,8 +45,10 @@ import android.widget.FrameLayout;
  */
 public final class MainStereoRenderer {
     // Tag namespace is separate from the pinned APK's 0x7f resource package;
-    // 0x7e00bb01 is RayNeoRuntime's decor state, 0x7e00bb02 the bind-epoch tag.
+    // 0x7e00bb01 is RayNeoRuntime's decor state, 0x7e00bb02 the bind-epoch tag,
+    // 0x7e00bb03 this renderer, 0x7e00bb04 an optional single-pass stereo frame supplier.
     private static final int RENDERER_TAG = 0x7e00bb03;
+    public static final int STEREO_FRAME_SUPPLIER_TAG = 0x7e00bb04;
 
     private static final int FALLBACK_EYE_WIDTH = 640;
     private static final int FALLBACK_EYE_HEIGHT = 480;
@@ -585,7 +587,21 @@ public final class MainStereoRenderer {
                             : canvas.save();
                     canvas.translate(child.getLeft() + child.getTranslationX(),
                             child.getTop() + child.getTranslationY());
-                    child.draw(canvas);
+                    Object frameSupplier = child.getTag(STEREO_FRAME_SUPPLIER_TAG);
+                    Bitmap suppliedFrame = null;
+                    if (frameSupplier instanceof java.util.concurrent.Callable) {
+                        try {
+                            Object result = ((java.util.concurrent.Callable<?>) frameSupplier).call();
+                            if (result instanceof Bitmap) {
+                                suppliedFrame = (Bitmap) result;
+                            }
+                        } catch (Throwable ignored) { }
+                    }
+                    if (suppliedFrame != null && !suppliedFrame.isRecycled()) {
+                        canvas.drawBitmap(suppliedFrame, 0.0f, 0.0f, null);
+                    } else {
+                        child.draw(canvas);
+                    }
                     canvas.restoreToCount(childSaved);
                 }
             }

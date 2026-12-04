@@ -232,4 +232,44 @@ public class RayNeoSkillComplianceTest {
             RayNeoRuntime.destroyMain(activity);
         }
     }
+
+    @Test
+    public void maskedDanmakuContainerRendersOnceAndSharesExactFrameAcrossBothEyes() {
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = controller.get();
+            com.xx.blbl.ui.view.exoplayer.MaskedDanmakuContainer container =
+                    new com.xx.blbl.ui.view.exoplayer.MaskedDanmakuContainer(activity);
+            final int[] drawCalls = {0};
+            android.view.View child = new android.view.View(activity) {
+                @Override protected void onDraw(android.graphics.Canvas canvas) {
+                    drawCalls[0]++;
+                    canvas.drawColor(android.graphics.Color.RED);
+                }
+            };
+            container.addView(child, new FrameLayout.LayoutParams(320, 120));
+            container.measure(
+                    android.view.View.MeasureSpec.makeMeasureSpec(320, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(120, android.view.View.MeasureSpec.EXACTLY));
+            container.layout(0, 0, 320, 120);
+
+            android.graphics.Bitmap captured = container.captureStereoFrame();
+            assertNotNull("captureStereoFrame must render a bitmap for right eye", captured);
+            assertEquals("right-eye capture draws danmaku child once", 1, drawCalls[0]);
+
+            android.graphics.Bitmap leftTarget = android.graphics.Bitmap.createBitmap(
+                    320, 120, android.graphics.Bitmap.Config.ARGB_8888);
+            container.draw(new android.graphics.Canvas(leftTarget));
+            assertEquals("left-eye draw must reuse captured frame without re-drawing child",
+                    1, drawCalls[0]);
+            assertTrue("left and right eyes must receive pixel-identical danmaku frame",
+                    captured.sameAs(leftTarget));
+
+            // Subsequent draw without capture falls back to normal draw
+            container.draw(new android.graphics.Canvas(leftTarget));
+            assertEquals("subsequent draw without capture draws normally", 2, drawCalls[0]);
+
+            container.clearStereoFrame();
+            leftTarget.recycle();
+        }
+    }
 }

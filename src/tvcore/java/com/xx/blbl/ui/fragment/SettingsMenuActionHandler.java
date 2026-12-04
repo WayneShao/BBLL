@@ -1,7 +1,6 @@
 package com.xx.blbl.ui.fragment;
 
 import android.view.View;
-import com.microsoft.appcenter.distribute.Distribute;
 import com.xx.blbl.model.StartPageEnum;
 import com.xx.blbl.model.dm.DmScreenArea;
 import com.xx.blbl.platform.Presentation;
@@ -45,7 +44,10 @@ public final class SettingsMenuActionHandler implements com.xx.blbl.ui.adapter.O
                             Presentation.show(kVar2.create());
                             break;
                         case 2:
-                            Distribute.checkForUpdate();
+                            MainActivity updateHost = kVar.hostActivity;
+                            if (updateHost != null) {
+                                updateHost.checkForAppUpdate(view);
+                            }
                             break;
                         case 3:
                             String[] strArr = {StartPageEnum.Recommend.getShowName(), StartPageEnum.Hot.getShowName(), StartPageEnum.Category.getShowName(), StartPageEnum.Dynamic.getShowName(), StartPageEnum.History.getShowName(), StartPageEnum.Collection.getShowName(), StartPageEnum.FollowingAnimation.getShowName(), StartPageEnum.FollowingSeries.getShowName(), StartPageEnum.LaterWatch.getShowName()};

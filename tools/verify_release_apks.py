@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -80,6 +81,7 @@ REQUIRED_RESOURCES = (
     "string/playback_diagnostics",
     "string/subtitle_appearance_menu",
     "string/danmaku_display_options_menu",
+    "xml/update_paths",
 )
 
 
@@ -209,17 +211,87 @@ def check_tv_layouts(aapt2: Path, apk: Path, layout_map: dict[str, list[str]]) -
     return problems
 
 
-def audit_apk(flavor: str, expected_pkg: str, apk: Path, aapt2: Path, dexdump: Path) -> list[str]:
+def parse_badging_metadata(badging: str, expected_pkg: str) -> tuple[dict[str, object] | None, list[str]]:
+    problems: list[str] = []
+    pkg_line = next((l for l in badging.splitlines() if l.startswith("package:")), "")
+    if f"name='{expected_pkg}'" not in pkg_line:
+        problems.append(f"expected package {expected_pkg}, got: {pkg_line}")
+    vc_match = re.search(r"versionCode='(\d+)'", pkg_line)
+    vn_match = re.search(r"versionName='([^']+)'", pkg_line)
+    if not vc_match or not vn_match:
+        problems.append(f"missing version metadata in badging: {pkg_line}")
+    sdk_match = re.search(r"^(?:minSdkVersion|sdkVersion):'(\d+)'", badging, re.M)
+    if not sdk_match:
+        problems.append("missing sdkVersion in badging")
+    if problems:
+        return None, problems
+    return {
+        "packageName": expected_pkg,
+        "versionName": vn_match.group(1),
+        "versionCode": int(vc_match.group(1)),
+        "minSdk": int(sdk_match.group(1)),
+    }, []
+
+
+def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) -> list[str]:
+    problems: list[str] = []
+    expected_authority = f"{expected_pkg}.updates"
+    found_variant = None
+    found_provider_authority = None
+
+    cur_tag = None
+    cur_meta_name = None
+    cur_provider_name = None
+    for line in manifest_tree.splitlines():
+        em = re.match(r"^\s*E:\s*(\S+)", line)
+        if em:
+            cur_tag = em.group(1)
+            cur_meta_name = None
+            cur_provider_name = None
+            continue
+        if cur_tag == "meta-data":
+            nm = re.search(r'android:name\(0x[0-9a-f]+\)="([^"]+)"', line)
+            if nm:
+                cur_meta_name = nm.group(1)
+            vm = re.search(r'android:value\(0x[0-9a-f]+\)="([^"]+)"', line)
+            if vm and cur_meta_name == "com.xx.blbl.update.variant":
+                found_variant = vm.group(1)
+        elif cur_tag == "provider":
+            nm = re.search(r'android:name\(0x[0-9a-f]+\)="([^"]+)"', line)
+            if nm:
+                cur_provider_name = nm.group(1)
+            am = re.search(r'android:authorities\(0x[0-9a-f]+\)="([^"]+)"', line)
+            if am and cur_provider_name == "androidx.core.content.FileProvider":
+                found_provider_authority = am.group(1)
+
+    if found_variant != flavor:
+        problems.append(
+            f"{flavor}: manifest meta-data com.xx.blbl.update.variant={found_variant!r}, expected {flavor!r}"
+        )
+    if found_provider_authority != expected_authority:
+        problems.append(
+            f"{flavor}: FileProvider authorities={found_provider_authority!r}, expected {expected_authority!r}"
+        )
+    return problems
+
+
+def audit_apk(
+    flavor: str,
+    expected_pkg: str,
+    apk: Path,
+    aapt2: Path,
+    dexdump: Path,
+    metadata_out: dict[str, dict[str, object]] | None = None,
+) -> list[str]:
     problems: list[str] = []
     if not apk.is_file():
         return [f"{flavor}: APK not found: {apk}"]
 
     badging = run_text([str(aapt2), "dump", "badging", str(apk)])
-    pkg_line = next((l for l in badging.splitlines() if l.startswith("package:")), "")
-    if f"name='{expected_pkg}'" not in pkg_line:
-        problems.append(f"{flavor}: expected package {expected_pkg}, got: {pkg_line}")
-    if not re.search(r"versionCode='\d+'", pkg_line) or not re.search(r"versionName='[^']+'", pkg_line):
-        problems.append(f"{flavor}: missing version metadata in badging: {pkg_line}")
+    meta, meta_problems = parse_badging_metadata(badging, expected_pkg)
+    problems.extend(f"{flavor}: {p}" for p in meta_problems)
+    if meta is not None and metadata_out is not None:
+        metadata_out[flavor] = meta
 
     dump_parts: list[str] = []
     eye_string_hits: set[str] = set()
@@ -347,6 +419,8 @@ def audit_apk(flavor: str, expected_pkg: str, apk: Path, aapt2: Path, dexdump: P
         if desc not in classes:
             problems.append(f"{flavor}: missing manifest component {cname}")
 
+    problems.extend(check_update_manifest(manifest_tree, flavor, expected_pkg))
+
     # 6. Key resources
     for rname in REQUIRED_RESOURCES:
         if rname not in res_dump:
@@ -380,6 +454,7 @@ def main() -> int:
     parser.add_argument("--build-tools", help="Android SDK build-tools directory containing aapt2 and dexdump")
     parser.add_argument("--check-source-tree", action="store_true", help="Fail if binary artifacts are tracked in git")
     parser.add_argument("--write-checksums", help="Write SHA256SUMS file for verified APKs")
+    parser.add_argument("--write-update-metadata", help="Write <!-- bbll-update ... --> release metadata comment")
     args = parser.parse_args()
 
     repo_root = Path(args.repo).resolve()
@@ -391,10 +466,11 @@ def main() -> int:
     rayneo_apk = resolve_apk(args.rayneo_apk, repo_root / "app/build/outputs/apk/rayneo/release")
 
     problems: list[str] = []
+    variant_metadata: dict[str, dict[str, object]] = {}
     if args.check_source_tree:
         problems.extend(check_source_tree(repo_root))
-    problems.extend(audit_apk("tv", "com.xx.blbl", tv_apk, aapt2, dexdump))
-    problems.extend(audit_apk("rayneo", "com.wayneshao.bbll", rayneo_apk, aapt2, dexdump))
+    problems.extend(audit_apk("tv", "com.xx.blbl", tv_apk, aapt2, dexdump, variant_metadata))
+    problems.extend(audit_apk("rayneo", "com.wayneshao.bbll", rayneo_apk, aapt2, dexdump, variant_metadata))
 
     if problems:
         for item in problems:
@@ -409,6 +485,13 @@ def main() -> int:
             f"{sha256_file(rayneo_apk)}  {rayneo_apk.name}",
         ]
         out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    if args.write_update_metadata:
+        payload = {"schema": 1, "variants": {"tv": variant_metadata["tv"], "rayneo": variant_metadata["rayneo"]}}
+        comment = f"<!-- bbll-update {json.dumps(payload, separators=(',', ':'))} -->"
+        out = Path(args.write_update_metadata)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(comment + "\n", encoding="utf-8")
 
     print("ALL RELEASE APK CHECKS PASSED")
     return 0

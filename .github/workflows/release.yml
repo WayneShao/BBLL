@@ -52,6 +52,8 @@ jobs:
           gradle-version: '8.14.3'
 
       - name: Run full verification and assemble release APKs
+        env:
+          BBLL_UPDATE_TOKEN: ${{ secrets.BBLL_UPDATE_TOKEN }}
         run: |
           gradle --no-daemon --stacktrace \
             :tv-models:verifyModels \
@@ -114,8 +116,10 @@ jobs:
             --check-source-tree \
             --tv-apk out/release/BBLL-tv-release.apk \
             --rayneo-apk out/release/BBLL-rayneo-release.apk \
-            --write-checksums out/release/SHA256SUMS.txt
+            --write-checksums out/release/SHA256SUMS.txt \
+            --write-update-metadata out/release/update-metadata.txt
           cat out/release/SHA256SUMS.txt
+          cat out/release/update-metadata.txt
 
       - name: Clean temporary keystore
         if: always()
@@ -161,10 +165,21 @@ jobs:
             echo "Release $TAG already exists; refusing to overwrite."
             exit 1
           fi
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          if [ -f "docs/releases/${TAG}.md" ]; then
+            cp "docs/releases/${TAG}.md" "$NOTES_FILE"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              -f tag_name="$TAG" \
+              --jq '.body' > "$NOTES_FILE"
+          fi
+          if ! grep -Fq '<!-- bbll-update ' "$NOTES_FILE"; then
+            printf '\n\n%s\n' "$(cat out/release/update-metadata.txt)" >> "$NOTES_FILE"
+          fi
           gh release create "$TAG" \
             out/release/BBLL-tv-release.apk \
             out/release/BBLL-rayneo-release.apk \
             out/release/SHA256SUMS.txt \
             --draft \
             --title "$TAG" \
-            --generate-notes
+            --notes-file "$NOTES_FILE"

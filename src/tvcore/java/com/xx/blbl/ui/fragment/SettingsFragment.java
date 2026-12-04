@@ -154,7 +154,7 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
         SettingModel settingModel2 = new SettingModel(strN3, "不限制");
         String strN4 = getString(com.xx.blbl.R.string.check_version);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN4, "getString(...)");
-        SettingModel settingModel3 = new SettingModel(strN4, "1.5.4");
+        SettingModel settingModel3 = new SettingModel(strN4, com.xx.blbl.BuildConfig.VERSION_NAME);
         String strN5 = getString(com.xx.blbl.R.string.default_start_page);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN5, "getString(...)");
         SettingModel settingModel4 = new SettingModel(strN5, "热门");

@@ -1,0 +1,435 @@
+package com.xx.blbl.update
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.View
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
+import com.xx.blbl.BuildConfig
+import com.xx.blbl.platform.Presentation
+import java.io.File
+import java.io.IOException
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+
+/**
+ * Foreground-only updater for BBLL (shared by TV and RayNeo flavours).
+ *
+ * It never runs a background service and never downloads or prompts while video
+ * playback is active. Automatic checks are enabled by default, and installation
+ * always hands the verified APK to Android's package installer for user confirmation.
+ */
+class AppUpdater @JvmOverloads constructor(
+    private val activity: Activity,
+    private val idle: () -> Boolean,
+    private val repository: AppUpdateSource = AppUpdateRepository(
+        variant = UpdateVariant.fromKey(BuildConfig.UPDATE_VARIANT),
+        token = BuildConfig.UPDATE_TOKEN,
+    ),
+    private val installedVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
+    private val installedVersionName: String = BuildConfig.VERSION_NAME,
+    private val variantKey: String = BuildConfig.UPDATE_VARIANT,
+) {
+    private val variant: UpdateVariant = UpdateVariant.fromKey(variantKey)
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "bbll-app-updater").apply { isDaemon = true }
+    }
+    private val preferences = activity.getSharedPreferences(PREFS_NAME, Activity.MODE_PRIVATE)
+    private val apk = File(activity.cacheDir, "updates/update.apk")
+
+    private var task: Future<*>? = null
+    private var generation = 0
+    private var active = false
+    private var busy = false
+    private var available: AppUpdate? = null
+    private var ready = false
+    private var permissionRequested = false
+    private var dialog: AlertDialog? = null
+    private var statusView: TextView? = null
+    private var anchor: View? = null
+    private var status = "当前版本 $installedVersionName（${variant.displayName}）"
+    private var retryAfter = 0L
+    private var promptedCode = 0L
+
+    val showing: Boolean get() = dialog?.isShowing == true
+
+    var automatic: Boolean
+        get() = preferences.getBoolean(KEY_AUTOMATIC, true)
+        set(value) {
+            preferences.edit().putBoolean(KEY_AUTOMATIC, value).apply()
+            if (!value && busy) {
+                interrupt()
+                updateStatus("自动更新已关闭，可手动检查")
+                renderActions()
+            }
+        }
+
+    private val poll = object : Runnable {
+        override fun run() {
+            if (!active) return
+            if (idle() && dialog == null && !busy && automatic) {
+                val now = System.currentTimeMillis()
+                val last = preferences.getLong(KEY_LAST_ATTEMPT, 0L)
+                val update = available
+                when {
+                    ready && update != null && promptedCode != update.versionCode && !deferred(update) -> {
+                        promptedCode = update.versionCode
+                        show(activity.currentFocus)
+                    }
+                    update != null && !ready && now >= retryAfter && !deferred(update) -> download()
+                    now >= retryAfter && (now < last || now - last >= AUTOMATIC_INTERVAL_MS) ->
+                        check(manual = false)
+                }
+            }
+            main.postDelayed(this, POLL_INTERVAL_MS)
+        }
+    }
+
+    fun resume() {
+        active = true
+        main.removeCallbacks(poll)
+        main.postDelayed(poll, STARTUP_DELAY_MS)
+        if (permissionRequested) {
+            permissionRequested = false
+            if (canInstallPackages()) {
+                install()
+            } else {
+                status = "安装权限未开启，可在这里再次安装"
+                show(anchor)
+            }
+        }
+    }
+
+    fun pause() {
+        active = false
+        main.removeCallbacks(poll)
+        interrupt()
+        dialog?.dismiss()
+    }
+
+    private fun interrupt() {
+        generation++
+        task?.cancel(true)
+        task = null
+        busy = false
+        repository.cancel()
+    }
+
+    fun destroy() {
+        pause()
+        worker.shutdownNow()
+        // Closing TLS connections may block on close_notify; keep off the main thread.
+        Thread({ repository.close() }, "bbll-update-cleanup").start()
+    }
+
+    /** Settings entry point: open the update dialog and start checking right away. */
+    fun manual(from: View?) {
+        show(from)
+        when {
+            busy || !active -> Unit
+            ready -> Unit
+            available != null -> download()
+            else -> check(manual = true)
+        }
+    }
+
+    fun show(from: View?) {
+        if (!active) return
+        anchor = from
+        dialog?.dismiss()
+        val padH = dp(24)
+        val padV = dp(12)
+        val body = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, padV, padH, 0)
+        }
+        statusView = TextView(activity).apply {
+            text = status
+            textSize = 15f
+        }
+        body.addView(statusView)
+        body.addView(CheckBox(activity).apply {
+            text = "自动检查并下载更新"
+            isChecked = automatic
+            setPadding(0, dp(8), 0, 0)
+            setOnCheckedChangeListener { _, enabled ->
+                automatic = enabled
+                if (!enabled && busy) renderActions()
+            }
+        })
+        body.addView(TextView(activity).apply {
+            text = "仅检查当前通道（${variant.displayName}），只在前台浏览时检查，播放中不打扰。下载完成后由系统安装器确认，登录与观看记录保留。"
+            textSize = 12f
+            alpha = 0.72f
+            setPadding(0, dp(8), 0, dp(8))
+        })
+        val next = AlertDialog.Builder(activity)
+            .setTitle("检查更新 · $installedVersionName（${variant.displayName}）")
+            .setView(ScrollView(activity).apply { addView(body) })
+            .setNegativeButton("稍后", null)
+            .setPositiveButton("检查更新", null)
+            .create()
+        dialog = next
+        next.setOnDismissListener {
+            if (dialog === next) {
+                dialog = null
+                statusView = null
+            }
+            if (from != null && from.isAttachedToWindow) {
+                from.requestFocus()
+            }
+        }
+        next.setOnShowListener {
+            next.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+                when {
+                    ready -> install()
+                    available != null -> download()
+                    else -> check(manual = true)
+                }
+            }
+            next.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+                available?.let {
+                    preferences.edit()
+                        .putLong(KEY_DEFERRED_CODE, it.versionCode)
+                        .putLong(KEY_DEFERRED_UNTIL, System.currentTimeMillis() + DEFER_MS)
+                        .apply()
+                    promptedCode = 0L
+                }
+                next.dismiss()
+            }
+            renderActions()
+            next.getButton(AlertDialog.BUTTON_POSITIVE)?.post {
+                if (dialog === next) {
+                    next.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+                }
+            }
+        }
+        Presentation.show(next)
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            activity.resources.displayMetrics,
+        ).toInt()
+
+    private fun updateStatus(text: String) {
+        status = text
+        statusView?.text = text
+    }
+
+    private fun deferred(update: AppUpdate): Boolean =
+        preferences.getLong(KEY_DEFERRED_CODE, 0L) == update.versionCode &&
+            preferences.getLong(KEY_DEFERRED_UNTIL, 0L) > System.currentTimeMillis()
+
+    private fun renderActions() {
+        dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+            text = when {
+                busy -> "处理中…"
+                ready -> "安装新版"
+                available != null -> "下载新版"
+                else -> "检查更新"
+            }
+            // Keep D-pad focus stable while a request runs; action methods reject duplicates.
+            isEnabled = true
+        }
+    }
+
+    private fun <T> work(action: () -> T, done: (T) -> Unit) {
+        busy = true
+        renderActions()
+        val ticket = ++generation
+        task = worker.submit {
+            try {
+                val result = action()
+                main.post {
+                    if (active && generation == ticket) {
+                        busy = false
+                        done(result)
+                        renderActions()
+                    }
+                }
+            } catch (e: Exception) {
+                main.post {
+                    if (active && generation == ticket) {
+                        busy = false
+                        ready = false
+                        retryAfter = System.currentTimeMillis() + RETRY_MS
+                        updateStatus(
+                            if (e is IOException) e.message ?: "更新失败，请重试"
+                            else "更新校验失败，请重试",
+                        )
+                        renderActions()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun check(manual: Boolean) {
+        if (busy || !active || !idle()) return
+        updateStatus("正在检查新版…")
+        work({ repository.latest() }) { update ->
+            preferences.edit().putLong(KEY_LAST_ATTEMPT, System.currentTimeMillis()).apply()
+            retryAfter = 0L
+            available = update.takeIf { it.newerThan(installedVersionCode, Build.VERSION.SDK_INT) }
+            ready = false
+            val found = available
+            if (found == null) {
+                updateStatus(
+                    if (update.versionCode > installedVersionCode && update.minSdk > Build.VERSION.SDK_INT) {
+                        "新版需要 Android API ${update.minSdk}，当前设备继续使用本版"
+                    } else {
+                        "已是最新版本 $installedVersionName（${variant.displayName}）"
+                    },
+                )
+                worker.execute { apk.delete() }
+            } else {
+                val sizeMb = String.format(Locale.US, "%.1f", found.size / 1048576.0)
+                val notes = if (found.notes.isBlank()) "" else "\n${found.notes}"
+                updateStatus("发现 ${found.versionName} · $sizeMb MB$notes")
+                if (manual || automatic) download()
+            }
+        }
+    }
+
+    private fun download() {
+        val update = available ?: return
+        if (busy || !active || !idle()) return
+        updateStatus("正在下载 ${update.versionName}…")
+        val ticket = generation + 1
+        work({
+            repository.download(update, apk) { percent ->
+                main.post {
+                    if (generation == ticket && active) {
+                        updateStatus("正在下载 ${update.versionName} · $percent%")
+                    }
+                }
+            }
+            validateApk(update)
+        }) {
+            ready = true
+            val notes = if (update.notes.isBlank()) "" else "\n${update.notes}"
+            updateStatus("${update.versionName} 已下载并校验$notes\n\n确认后由系统覆盖安装，保留本机登录与记录。")
+            if (idle() && dialog == null && !deferred(update)) {
+                promptedCode = update.versionCode
+                show(activity.currentFocus)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun validateApk(update: AppUpdate) {
+        if (!UpdateFiles.verify(apk, update)) throw IOException("安装包校验未通过，请重新下载")
+        val pm = activity.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_META_DATA
+        } else {
+            PackageManager.GET_SIGNATURES or PackageManager.GET_META_DATA
+        }
+        val candidate = pm.getPackageArchiveInfo(apk.path, flags)
+            ?: throw IOException("安装包无法识别")
+        val installed = pm.getPackageInfo(activity.packageName, flags)
+        val version = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            candidate.longVersionCode
+        } else {
+            candidate.versionCode.toLong()
+        }
+        val minSdkMatches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            candidate.applicationInfo?.minSdkVersion == update.minSdk
+        } else {
+            true
+        }
+        val candidateVariant = candidate.applicationInfo?.metaData
+            ?.getString(META_DATA_UPDATE_VARIANT)
+        if (candidate.packageName != activity.packageName ||
+            version != update.versionCode ||
+            candidate.versionName != update.versionName ||
+            version <= installedVersionCode ||
+            !minSdkMatches ||
+            candidateVariant != variantKey ||
+            signers(installed).isEmpty() ||
+            signers(installed) != signers(candidate)
+        ) {
+            throw IOException("新版包名、版本、更新通道或签名不匹配，已阻止安装")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signers(info: PackageInfo): Set<String> =
+        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        })?.map { it.toCharsString() }?.toSet().orEmpty()
+
+    private fun canInstallPackages(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            activity.packageManager.canRequestPackageInstalls()
+
+    private fun install() {
+        val update = available ?: return
+        if (busy || !active || !ready) return
+        work({ validateApk(update) }) {
+            try {
+                if (!canInstallPackages() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    permissionRequested = true
+                    activity.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:${activity.packageName}"),
+                        ),
+                    )
+                } else {
+                    permissionRequested = false
+                    val uri = FileProvider.getUriForFile(
+                        activity,
+                        "${activity.packageName}.updates",
+                        apk,
+                    )
+                    activity.startActivity(
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            .apply { clipData = ClipData.newRawUri("更新安装包", uri) },
+                    )
+                    updateStatus("已交给系统安装器，请在系统页面确认安装")
+                }
+            } catch (_: Exception) {
+                permissionRequested = false
+                updateStatus("设备未提供安装或授权入口，请通过系统文件管理器安装新版")
+            }
+        }
+    }
+
+    companion object {
+        const val PREFS_NAME = "bbll_app_updates"
+        const val KEY_AUTOMATIC = "automatic"
+        const val KEY_LAST_ATTEMPT = "last_attempt"
+        const val KEY_DEFERRED_CODE = "deferred_code"
+        const val KEY_DEFERRED_UNTIL = "deferred_until"
+        const val META_DATA_UPDATE_VARIANT = "com.xx.blbl.update.variant"
+
+        const val STARTUP_DELAY_MS = 8_000L
+        const val POLL_INTERVAL_MS = 15_000L
+        const val AUTOMATIC_INTERVAL_MS = 6L * 60L * 60L * 1000L
+        const val RETRY_MS = 30L * 60L * 1000L
+        const val DEFER_MS = 24L * 60L * 60L * 1000L
+    }
+}

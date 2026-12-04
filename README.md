@@ -4,10 +4,10 @@ BBLL 第三方电视客户端的源码维护版。`main` 直接编译应用代�
 
 ## 下载
 
-- **Android 电视**：[BBLL-tv-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.4/BBLL-tv-release.apk)（`com.xx.blbl`）。单屏显示，跟随电视窗口尺寸和系统密度。
-- **RayNeo X3 Pro**：[BBLL-rayneo-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.4/BBLL-rayneo-release.apk)（`com.wayneshao.bbll`）。单播放器解码，视频、弹幕和控件在左右眼同时显示。
+- **Android 电视**：[BBLL-tv-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.5/BBLL-tv-release.apk)（`com.xx.blbl`）。单屏显示，跟随电视窗口尺寸和系统密度。
+- **RayNeo X3 Pro**：[BBLL-rayneo-release.apk](https://github.com/WayneShao/BBLL-RayNeo/releases/download/v1.5.5/BBLL-rayneo-release.apk)（`com.wayneshao.bbll`）。单播放器解码，视频、弹幕和控件在左右眼同时显示。
 
-[v1.5.4 实测与文件校验值](docs/releases/v1.5.4.md) · [v1.5.3](docs/releases/v1.5.3.md) · [v1.5.2](docs/releases/v1.5.2.md) · [所有 Release](https://github.com/WayneShao/BBLL-RayNeo/releases)
+[v1.5.5 实测与文件校验值](docs/releases/v1.5.5.md) · [v1.5.4](docs/releases/v1.5.4.md) · [v1.5.3](docs/releases/v1.5.3.md) · [v1.5.2](docs/releases/v1.5.2.md) · [所有 Release](https://github.com/WayneShao/BBLL-RayNeo/releases)
 
 本次 `v1.5.3` 的播放改进与长播诊断操作见[功能验收清单与长播诊断操作](docs/playback-ports.md)。
 

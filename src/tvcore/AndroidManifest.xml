@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="126"
-    android:versionName="1.5.4"
+    android:versionCode="127"
+    android:versionName="1.5.5"
     android:compileSdkVersion="35"
     android:compileSdkVersionCodename="15"
     package="com.xx.blbl"
@@ -58,6 +58,18 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <meta-data
+            android:name="com.xx.blbl.update.variant"
+            android:value="${updateVariant}"/>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.xx.blbl.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths"/>
+        </provider>
         <activity
             android:theme="@style/Theme.Blbl.NoActionBar"
             android:label="@string/app_name"

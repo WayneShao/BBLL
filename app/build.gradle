@@ -63,7 +63,11 @@ def appIdLiterals = [
         'com.xx.blbl.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
         'com.xx.blbl.androidx-startup',
         'com.xx.blbl.firebaseinitprovider',
+        'com.xx.blbl.updates',
 ]
+
+// Supplied by the local or CI build environment only; never committed to source control.
+def updateToken = providers.environmentVariable('BBLL_UPDATE_TOKEN').orElse('').get()
 
 tasks.register('generateAppManifest') {
     def source = rootProject.file('src/tvcore/AndroidManifest.xml')
@@ -358,10 +362,15 @@ android {
         applicationId 'com.xx.blbl'
         minSdk 21
         targetSdk 35
-        versionCode 126
-        versionName '1.5.4'
+        versionCode 127
+        versionName '1.5.5'
         // AppController extends MultiDexApplication.
         multiDexEnabled true
+        buildConfigField 'String', 'UPDATE_TOKEN', groovy.json.JsonOutput.toJson(updateToken)
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     flavorDimensions += 'device'
@@ -369,10 +378,14 @@ android {
         tv {
             dimension 'device'
             applicationId 'com.xx.blbl'
+            buildConfigField 'String', 'UPDATE_VARIANT', '"tv"'
+            manifestPlaceholders = [updateVariant: 'tv']
         }
         rayneo {
             dimension 'device'
             applicationId 'com.wayneshao.bbll'
+            buildConfigField 'String', 'UPDATE_VARIANT', '"rayneo"'
+            manifestPlaceholders = [updateVariant: 'rayneo']
         }
     }
 

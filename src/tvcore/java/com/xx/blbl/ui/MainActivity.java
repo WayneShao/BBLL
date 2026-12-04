@@ -23,11 +23,11 @@ import androidx.fragment.app.FragmentTransaction;
 import androidx.recyclerview.widget.RecyclerView;
 import com.microsoft.appcenter.analytics.Analytics;
 import com.microsoft.appcenter.crashes.Crashes;
-import com.microsoft.appcenter.distribute.Distribute;
 import com.xx.blbl.AppController;
 import com.xx.blbl.analytics.AppAnalytics;
 import com.xx.blbl.network.NetworkManager;
 import com.xx.blbl.platform.Presentation;
+import com.xx.blbl.update.AppUpdater;
 import com.xx.blbl.ui.fragment.main.LegacySearchFragment;
 import com.xx.blbl.ui.fragment.main.SearchFragment;
 import com.xx.blbl.ui.fragment.main.RecentSearches;
@@ -74,6 +74,8 @@ public final class MainActivity extends FragmentActivity {
 
     /* JADX INFO: renamed from: a0, reason: collision with root package name */
     public final WeakReference<MainActivity> selfRef;
+
+    private AppUpdater appUpdater;
 
     public MainActivity() {
         this.tabFragments = new ArrayList<>();
@@ -390,25 +392,9 @@ public final class MainActivity extends FragmentActivity {
                 setLeftTabVisible(false);
             }
         }
-        // The shipped build's update-track setup was inert: it only logged when
-        // Distribute had already started and never applied a track, so no track
-        // is set here (calling setUpdateTrack would change behavior).
-        Distribute.setListener(new com.microsoft.appcenter.distribute.DistributeListener() {
-            @Override
-            public boolean onReleaseAvailable(android.app.Activity activity, com.microsoft.appcenter.distribute.ReleaseDetails releaseDetails) {
-                com.xx.blbl.ui.view.InAppToast.show(activity, activity.getString(com.xx.blbl.R.string.has_update), 0);
-                return false;
-            }
-
-            @Override
-            public void onNoReleaseAvailable(android.app.Activity activity) {
-                com.xx.blbl.ui.view.InAppToast.show(activity, activity.getString(com.xx.blbl.R.string.no_update), 0);
-            }
-        });
         com.microsoft.appcenter.AppCenter.setMaxStorageSize(5242880L);
-        com.microsoft.appcenter.AppCenter.start(getApplication(), "69850fa6-00c1-43b3-9fd2-f5b1ee69068e", Analytics.class, Crashes.class, Distribute.class);
-        Distribute.setEnabled(true);
-        Distribute.disableAutomaticCheckForUpdate();
+        com.microsoft.appcenter.AppCenter.start(getApplication(), "69850fa6-00c1-43b3-9fd2-f5b1ee69068e", Analytics.class, Crashes.class);
+        this.appUpdater = new AppUpdater(this, () -> !isVideoPlayerVisible());
         try {
             Point viewport = PlaybackViewport.measure(this);
             getSession().videoWidth = viewport.x;
@@ -440,8 +426,23 @@ public final class MainActivity extends FragmentActivity {
         com.xx.blbl.storage.CacheStartup.launch(com.xx.blbl.ui.CoroutineScopes.activityIoScopeFactory.invoke());
     }
 
+    private boolean isVideoPlayerVisible() {
+        Fragment player = getSupportFragmentManager().findFragmentByTag("videoPlayer");
+        return player instanceof VideoPlayerFragment && player.isVisible();
+    }
+
+    public final void checkForAppUpdate(View from) {
+        if (this.appUpdater != null) {
+            this.appUpdater.manual(from);
+        }
+    }
+
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
     public final void onDestroy() {
+        if (this.appUpdater != null) {
+            this.appUpdater.destroy();
+            this.appUpdater = null;
+        }
         Presentation.destroy(this);
         this.tabFragments.clear();
         super.onDestroy();
@@ -465,6 +466,9 @@ public final class MainActivity extends FragmentActivity {
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
     public final void onPause() {
+        if (this.appUpdater != null) {
+            this.appUpdater.pause();
+        }
         Presentation.pause(this, true);
         super.onPause();
         Analytics.pause();
@@ -475,6 +479,9 @@ public final class MainActivity extends FragmentActivity {
     public final void onResume() {
         Presentation.pause(this, false);
         super.onResume();
+        if (this.appUpdater != null) {
+            this.appUpdater.resume();
+        }
         refreshProfile();
         Analytics.resume();
     }

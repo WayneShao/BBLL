@@ -254,6 +254,8 @@ public class RayNeoSkillComplianceTest {
 
             android.graphics.Bitmap captured = container.captureStereoFrame();
             assertNotNull("captureStereoFrame must render a bitmap for right eye", captured);
+            assertFalse("captureStereoFrame must enable drawing so HWUI re-records dispatchDraw",
+                    container.willNotDraw());
             assertEquals("right-eye capture draws danmaku child once", 1, drawCalls[0]);
 
             android.graphics.Bitmap leftTarget = android.graphics.Bitmap.createBitmap(
@@ -264,9 +266,16 @@ public class RayNeoSkillComplianceTest {
             assertTrue("left and right eyes must receive pixel-identical danmaku frame",
                     captured.sameAs(leftTarget));
 
+            android.graphics.Bitmap captured2 = container.captureStereoFrame();
+            assertNotNull(captured2);
+            assertNotSame("consecutive captures must swap double-buffered bitmaps to avoid RenderThread races",
+                    captured, captured2);
+            container.draw(new android.graphics.Canvas(leftTarget));
+            assertEquals("second stereo pair draws child once", 2, drawCalls[0]);
+
             // Subsequent draw without capture falls back to normal draw
             container.draw(new android.graphics.Canvas(leftTarget));
-            assertEquals("subsequent draw without capture draws normally", 2, drawCalls[0]);
+            assertEquals("subsequent draw without capture draws normally", 3, drawCalls[0]);
 
             container.clearStereoFrame();
             leftTarget.recycle();

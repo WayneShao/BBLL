@@ -23,8 +23,10 @@ public final class MaskedDanmakuContainer extends FrameLayout {
     private final Matrix transformMatrix = new Matrix();
     private final Path mappedPath = new Path();
     private boolean hasMappedPath = false;
-    private Bitmap stereoFrameBitmap;
-    private Canvas stereoFrameCanvas;
+    private Bitmap stereoFrontBitmap;
+    private Canvas stereoFrontCanvas;
+    private Bitmap stereoBackBitmap;
+    private Canvas stereoBackCanvas;
     private boolean hasCapturedStereoFrame = false;
 
     public MaskedDanmakuContainer(Context context) {
@@ -89,35 +91,62 @@ public final class MaskedDanmakuContainer extends FrameLayout {
             hasCapturedStereoFrame = false;
             return null;
         }
-        if (stereoFrameBitmap == null || stereoFrameBitmap.isRecycled()
-                || stereoFrameBitmap.getWidth() != w || stereoFrameBitmap.getHeight() != h) {
-            if (stereoFrameBitmap != null && !stereoFrameBitmap.isRecycled()) {
-                stereoFrameBitmap.recycle();
-            }
-            stereoFrameBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            stereoFrameCanvas = new Canvas(stereoFrameBitmap);
+        if (willNotDraw()) {
+            // Ensure Android HWUI records MaskedDanmakuContainer's own DisplayList when
+            // invalidated below so left-eye performDraw() always invokes dispatchDraw()
+            // and blits stereoFrontBitmap instead of letting child dmk_view's RenderNode
+            // draw at a second timestamp.
+            setWillNotDraw(false);
         }
-        stereoFrameBitmap.eraseColor(Color.TRANSPARENT);
-        int save = stereoFrameCanvas.save();
+        boolean frontOk = stereoFrontBitmap != null && !stereoFrontBitmap.isRecycled()
+                && stereoFrontBitmap.getWidth() == w && stereoFrontBitmap.getHeight() == h;
+        boolean backOk = stereoBackBitmap != null && !stereoBackBitmap.isRecycled()
+                && stereoBackBitmap.getWidth() == w && stereoBackBitmap.getHeight() == h;
+        if (!frontOk || !backOk) {
+            recycleBitmap(stereoFrontBitmap);
+            recycleBitmap(stereoBackBitmap);
+            stereoFrontBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            stereoFrontCanvas = new Canvas(stereoFrontBitmap);
+            stereoBackBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            stereoBackCanvas = new Canvas(stereoBackBitmap);
+        }
+        stereoBackBitmap.eraseColor(Color.TRANSPARENT);
+        int save = stereoBackCanvas.save();
         try {
             if (hasMappedPath) {
-                stereoFrameCanvas.clipPath(mappedPath);
+                stereoBackCanvas.clipPath(mappedPath);
             }
-            super.dispatchDraw(stereoFrameCanvas);
+            super.dispatchDraw(stereoBackCanvas);
         } finally {
-            stereoFrameCanvas.restoreToCount(save);
+            stereoBackCanvas.restoreToCount(save);
         }
+        Bitmap prevFront = stereoFrontBitmap;
+        Canvas prevFrontCanvas = stereoFrontCanvas;
+        stereoFrontBitmap = stereoBackBitmap;
+        stereoFrontCanvas = stereoBackCanvas;
+        stereoBackBitmap = prevFront;
+        stereoBackCanvas = prevFrontCanvas;
         hasCapturedStereoFrame = true;
-        return stereoFrameBitmap;
+        // Mark this container dirty before performDraw() of the same VSync so HWUI
+        // re-records dispatchDraw() and presents stereoFrontBitmap on the left eye.
+        invalidate();
+        return stereoFrontBitmap;
+    }
+
+    private static void recycleBitmap(Bitmap b) {
+        if (b != null && !b.isRecycled()) {
+            b.recycle();
+        }
     }
 
     public void clearStereoFrame() {
         hasCapturedStereoFrame = false;
-        if (stereoFrameBitmap != null && !stereoFrameBitmap.isRecycled()) {
-            stereoFrameBitmap.recycle();
-        }
-        stereoFrameBitmap = null;
-        stereoFrameCanvas = null;
+        recycleBitmap(stereoFrontBitmap);
+        recycleBitmap(stereoBackBitmap);
+        stereoFrontBitmap = null;
+        stereoFrontCanvas = null;
+        stereoBackBitmap = null;
+        stereoBackCanvas = null;
     }
 
     @Override
@@ -128,9 +157,9 @@ public final class MaskedDanmakuContainer extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        if (hasCapturedStereoFrame && stereoFrameBitmap != null && !stereoFrameBitmap.isRecycled()) {
+        if (hasCapturedStereoFrame && stereoFrontBitmap != null && !stereoFrontBitmap.isRecycled()) {
             hasCapturedStereoFrame = false;
-            canvas.drawBitmap(stereoFrameBitmap, 0f, 0f, null);
+            canvas.drawBitmap(stereoFrontBitmap, 0f, 0f, null);
             return;
         }
         if (!hasMappedPath) {

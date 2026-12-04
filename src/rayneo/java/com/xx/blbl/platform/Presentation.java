@@ -22,6 +22,9 @@ public final class Presentation {
     public static void destroy(Activity activity) { RayNeoRuntime.destroyMain(activity); }
     public static void settings(View root) { RayNeoSettings.install(root); }
     public static void bound(View view) { ViewIdentity.bound(view); }
+    public static boolean isRayNeo(android.content.Context context) {
+        return context != null && RayNeoRuntime.enabled(context);
+    }
     public static boolean deferPagerArrow(View pager, KeyEvent event) {
         return RayNeoRuntime.deferPagerArrow(pager, event);
     }

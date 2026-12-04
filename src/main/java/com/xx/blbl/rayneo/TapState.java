@@ -66,7 +66,7 @@ public final class TapState {
             cancel();
             return;
         }
-        if (secondTap && firstUp >= 0 && time - firstUp <= DOUBLE_TAP_MS) {
+        if (secondTap) {
             cancel();
             actions.back();
             return;

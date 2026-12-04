@@ -27,13 +27,13 @@
         app:layout_constraintBottom_toBottomOf="@+id/image_avatar"
         app:layout_constraintStart_toEndOf="@+id/image_avatar"
         app:layout_constraintTop_toTopOf="@+id/image_avatar"
-        app:tabBackground="@android:color/transparent"
+        app:tabBackground="@drawable/top_tab_focus_background"
         app:tabIndicator="@drawable/underline"
         app:tabIndicatorColor="?attr/colorAccent"
         app:tabIndicatorFullWidth="false"
         app:tabIndicatorHeight="@dimen/px10"
         app:tabMode="fixed"
-        app:tabRippleColor="?attr/colorControlHighlight"
+        app:tabRippleColor="@android:color/transparent"
         app:tabSelectedTextColor="?android:attr/textColorPrimary"
         app:tabTextAppearance="@style/TopPageTabText"/>
     <com.xx.blbl.ui.view.BbllViewPager

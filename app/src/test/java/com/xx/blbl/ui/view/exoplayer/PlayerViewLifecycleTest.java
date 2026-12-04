@@ -1,6 +1,7 @@
 package com.xx.blbl.ui.view.exoplayer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -497,6 +498,49 @@ public class PlayerViewLifecycleTest {
         assertSame("re-attach must use the same surface",
                 playerView.getVideoSurfaceView(), a.textureView);
         assertEquals("re-attach must register listeners again", 2, a.listenerCount());
+    }
+
+    @Test
+    public void backKeyCancelsDoubleTapSeekModeAndPendingCenterHoldWithoutSwallowing() throws Exception {
+        RecordingPlayer p = new RecordingPlayer();
+        p.playWhenReady = true;
+        p.playbackState = Player.STATE_READY;
+        playerView.setPlayer(p);
+        playerView.hideController();
+
+        // Enter double-tap seek mode (as triggered by DPAD_RIGHT while controller hidden)
+        playerView.keepInDoubleTapMode();
+        android.view.KeyEvent backDown = new android.view.KeyEvent(
+                android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK);
+        assertFalse("BACK must not be swallowed by double-tap seek mode",
+                playerView.dispatchKeyEvent(backDown));
+
+        // Arm pending hold-to-2x with DPAD_CENTER down (external remote deviceId=1),
+        // then interrupt with BACK before 400ms.
+        java.lang.reflect.Field pendingField = MyPlayerView.class.getDeclaredField("centerHoldPending");
+        pendingField.setAccessible(true);
+        java.lang.reflect.Field handlerField = MyPlayerView.class.getDeclaredField("holdKeyHandler");
+        handlerField.setAccessible(true);
+        java.lang.reflect.Field triggerField = MyPlayerView.class.getDeclaredField("centerHoldTrigger");
+        triggerField.setAccessible(true);
+        android.os.Handler holdHandler = (android.os.Handler) handlerField.get(playerView);
+        Runnable holdTrigger = (Runnable) triggerField.get(playerView);
+
+        android.view.KeyEvent centerDown = new android.view.KeyEvent(
+                0L, 0L, android.view.KeyEvent.ACTION_DOWN,
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0, 0, 1, 0);
+        assertTrue("playing TV remote DPAD_CENTER down should arm hold timer",
+                playerView.dispatchKeyEvent(centerDown));
+        assertTrue("centerHoldPending must be armed", pendingField.getBoolean(playerView));
+        assertTrue("hold trigger callback must be scheduled", holdHandler.hasCallbacks(holdTrigger));
+
+        assertFalse("BACK during center hold must not be swallowed",
+                playerView.dispatchKeyEvent(backDown));
+        assertFalse("BACK must clear centerHoldPending", pendingField.getBoolean(playerView));
+        assertFalse("BACK must remove pending hold callback", holdHandler.hasCallbacks(holdTrigger));
+        holdTrigger.run();
+        assertFalse("BACK during center hold must cancel pending 2x trigger",
+                playerView.isTempSpeedActive());
     }
 
     @Test

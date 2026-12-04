@@ -1456,8 +1456,12 @@ public class MyPlayerView extends FrameLayout {
             return myPlayerSettingView5.dispatchKeyEvent(event);
         }
         if (this.gestureListener.isDoubleTapping()) {
-            this.gestureListener.handleKeyDown(event);
-            return true;
+            int dtCode = event.getKeyCode();
+            if (dtCode == KeyEvent.KEYCODE_DPAD_LEFT || dtCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                this.gestureListener.handleKeyDown(event);
+                return true;
+            }
+            this.gestureListener.cancelInDoubleTapMode();
         }
         if (handleSkipPromptKey(event)) {
             return true;
@@ -2373,6 +2377,19 @@ public class MyPlayerView extends FrameLayout {
     private boolean handleHoldToSpeedKey(KeyEvent event) {
         int code = event.getKeyCode();
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) {
+            if (this.centerHoldPending) {
+                this.centerHoldPending = false;
+                this.pendingCenterDownEvent = null;
+                this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
+            }
+            if (code == KeyEvent.KEYCODE_BACK && this.tempSpeedController.isActive()) {
+                releaseTempSpeed();
+            }
+            return false;
+        }
+        // RayNeo temple long-press is system-reserved; injected virtual temple taps (deviceId <= 0)
+        // must never arm a 400ms hold-to-2x timer that fights with temple double-tap BACK.
+        if (com.xx.blbl.platform.Presentation.isRayNeo(getContext()) && event.getDeviceId() <= 0) {
             return false;
         }
         if (event.getAction() == KeyEvent.ACTION_DOWN) {

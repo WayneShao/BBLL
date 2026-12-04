@@ -134,4 +134,27 @@ public class TapStateLongPressTest {
         tap.up(1000L);
         assertTrue(events.isEmpty());
     }
+
+    @Test
+    public void realisticHumanDoubleTapWhereSecondUpExceedsWindowStillTriggersBack() {
+        FakeScheduler scheduler = new FakeScheduler();
+        List<String> events = new ArrayList<>();
+        TapState tap = new TapState(scheduler, new TapState.Actions() {
+            @Override public void click() { events.add("click"); }
+            @Override public void back() { events.add("back"); }
+            @Override public void move(float dx, float dy) { }
+        });
+
+        // Tap 1: 0..100ms; Tap 2 down at 320ms (220ms gap <= 320ms), up at 440ms (120ms tap <= 300ms,
+        // even though 440 - 100 = 340ms > DOUBLE_TAP_MS). Must trigger back, never misfire click.
+        tap.down(0L, 50f, 50f);
+        scheduler.advanceTo(100L);
+        tap.up(100L);
+        scheduler.advanceTo(320L);
+        tap.down(320L, 50f, 50f);
+        scheduler.advanceTo(440L);
+        tap.up(440L);
+        scheduler.advanceTo(1200L);
+        assertEquals(List.of("back"), events);
+    }
 }

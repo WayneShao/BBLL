@@ -16,6 +16,7 @@ public final class Presentation {
     public static void destroy(Activity activity) { }
     public static void settings(View root) { }
     public static void bound(View view) { }
+    public static boolean isRayNeo(android.content.Context context) { return false; }
     public static boolean deferPagerArrow(View pager, KeyEvent event) { return false; }
     public static void show(Dialog dialog) { dialog.show(); }
     public static PopupWindow popup(View content, int width, int height, boolean focusable) {

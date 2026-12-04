@@ -6,60 +6,41 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Choreographer;
 import android.view.Gravity;
-import android.view.PixelCopy;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
+import android.view.ViewParent;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
-import java.util.ArrayList;
 
 /**
- * Main-window dual-eye visual path, rebuilt in source from the working
- * 640x480-per-eye screen/video mirror of the pinned APK's
- * {@code com.xx.blbl.x3.RayneoMirrorHelper}.
+ * Main-window dual-eye visual path for RayNeo X3 Pro (1280x480 side-by-side).
  *
  * <p>One original content tree: the app root installed under the public
- * {@code android.R.id.content} frame is pinned to the left eye and the right
- * eye shows a bitmap copy of that same tree, so the decoder, focus and touch
- * paths stay singular. Ordinary frames are captured with a software
- * {@code content.draw(Canvas)} pass; while a video {@link TextureView} is
- * visible the window region is captured with {@link PixelCopy} instead, and
- * on any PixelCopy failure the frame falls back to the software pass with the
- * TextureView contents drawn from {@link TextureView#getBitmap}.
+ * {@code android.R.id.content} frame is pinned to the left eye (640x480) and
+ * the right eye shows a synchronized bitmap copy of that same tree, so the
+ * decoder, focus and touch paths stay singular.</p>
  *
- * <p>Input, network and app preference defaults are intentionally NOT part of
- * this class: the temple gesture and key handling live in {@code WindowInput}
- * and the mode switch in {@code RayNeoSettings} (only the read-only
- * {@code television()} gate is consulted so the cursor stays hidden in focus
- * navigation mode). No obfuscated resource id of the pinned APK is used.
- *
- * <p>Contract (all calls on the main thread):
+ * <p>Same-frame binocular synchronization:
  * <ul>
- *   <li>{@link #attach(Activity)} returns the renderer for this window's
- *       content frame, or {@code null} while the content root is not
- *       installed yet; the caller stores it per Activity.</li>
- *   <li>{@link #updateContent()} is called from global layouts. It is
- *       idempotent and re-targets the mirror when the app legitimately
- *       replaces its root (e.g. {@code setContentView} again), without ever
- *       creating a second wrapper or overlay set.</li>
- *   <li>{@link #cursor(float, float, boolean)} positions the mouse-mode
- *       cursor in left-eye coordinates and shows/hides it; the cursor
- *       auto-hides after 3s of no interaction and stays hidden in TV mode.</li>
- *   <li>{@link #setPaused(boolean)} stops and resumes the per-frame copy
- *       loop for lifecycle pauses; exactly one loop exists at a time.</li>
- *   <li>{@link #destroy()} removes the overlays, restores the app root's
- *       original layout, background and clip state, stops the loop and
- *       releases the bitmaps. A {@link PixelCopy} request still in flight
- *       keeps ownership of its bitmap until its callback fires, so the
- *       bitmap is only recycled from that callback.</li>
+ *   <li>Captures into a double-buffered software {@link Bitmap} inside
+ *       {@link ViewTreeObserver.OnPreDrawListener#onPreDraw()} (after layout,
+ *       immediately before {@code performDraw()} of the same frame) and calls
+ *       {@link View#invalidate()} on the right-eye {@link MirrorBitmapView}
+ *       only when pixels changed. Left and right eyes therefore present the
+ *       same frame together from Frame 1 onward, with zero idle CPU and zero
+ *       {@code setVisibility()} layout thrashing.</li>
+ *   <li>When a video {@link TextureView} is visible, walks the view tree in
+ *       exact Z-order, reading the current frame via
+ *       {@link TextureView#getBitmap(Bitmap)} right in the video's Z slot and
+ *       compositing danmaku, subtitles and controls on top in the same frame,
+ *       avoiding asynchronous 2-3 frame PixelCopy lag and avoiding HWUI
+ *       RenderNode GPU mirroring.</li>
  * </ul>
  */
 public final class MainStereoRenderer {
@@ -94,25 +75,23 @@ public final class MainStereoRenderer {
     private final FrameLayout.LayoutParams rightCursorParams;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Bitmap bitmap;
+    private Bitmap displayedBitmap;
+    private Bitmap scratchBitmap;
     private Bitmap textureBitmap;
+    private boolean hasDisplayedFrame;
     private boolean videoSurfaceVisible;
-    private boolean pixelCopyModeActive;
-    private boolean pixelCopyInFlight;
-    private boolean pendingBitmapRecycle;
+    private boolean videoTickRunning;
+    private boolean capturedThisVsync;
+    private boolean inPreDraw;
     private int generation;
-    private boolean running;
     private boolean paused;
     private boolean destroyed;
+
+    private ViewTreeObserver preDrawObserver;
 
     private float cursorX = FALLBACK_EYE_WIDTH / 2f;
     private float cursorY = FALLBACK_EYE_HEIGHT / 2f;
     private boolean cursorTemporarilyHidden;
-
-    private final int[] rootLocation = new int[2];
-    private final int[] textureLocation = new int[2];
-    private final Rect textureSourceRect = new Rect();
-    private final Rect textureDestRect = new Rect();
 
     private final Runnable hideCursor = new Runnable() {
         @Override public void run() {
@@ -121,29 +100,44 @@ public final class MainStereoRenderer {
         }
     };
 
-    private final Runnable installKick = new Runnable() {
-        @Override public void run() {
-            if (destroyed) return;
-            enforceRootBounds();
-            ensureBitmap(eyeWidth(), eyeHeight());
-            // The original shows the cursor at install without starting the
-            // inactivity timer; the timer starts on the first interaction.
-            updateCursorViews(true);
-            start();
+    private final ViewTreeObserver.OnPreDrawListener preDrawListener = new ViewTreeObserver.OnPreDrawListener() {
+        @Override public boolean onPreDraw() {
+            if (destroyed || paused || inPreDraw) return true;
+            if (activity.isFinishing() || activity.isDestroyed()) return true;
+            inPreDraw = true;
+            try {
+                enforceRootBounds();
+                TextureView activeVideo = findVisibleTextureView(content);
+                updateVideoCursorState(activeVideo != null);
+                syncMirrorFrame(activeVideo, false);
+                capturedThisVsync = true;
+            } catch (Throwable ignored) {
+            } finally {
+                inPreDraw = false;
+            }
+            return true;
         }
     };
 
-    private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
+    private final Choreographer.FrameCallback videoTickCallback = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
-            if (!running) return;
-            if (activity.isFinishing()) { stop(); return; }
-            if (activity.isDestroyed()) { stop(); return; }
-            try {
-                enforceRootBounds();
-                updateVideoCursorState();
-                copyLeftEye();
-            } catch (Throwable ignored) { }
-            if (running) Choreographer.getInstance().postFrameCallback(frameCallback);
+            if (!videoTickRunning || destroyed || paused) {
+                videoTickRunning = false;
+                return;
+            }
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                stopVideoTick();
+                return;
+            }
+            if (!capturedThisVsync) {
+                // Keep video playback mirroring even if SurfaceTexture updates
+                // without invalidating the parent content frame.
+                content.postInvalidateOnAnimation();
+            }
+            capturedThisVsync = false;
+            if (videoTickRunning) {
+                Choreographer.getInstance().postFrameCallback(this);
+            }
         }
     };
 
@@ -209,9 +203,9 @@ public final class MainStereoRenderer {
             if (!(view instanceof FrameLayout)) return;
             FrameLayout frame = (FrameLayout) view;
             if (frame != content) {
-                // The content frame itself changed; give the old frame its
-                // state back and start over on the new one.
                 generation++;
+                hasDisplayedFrame = false;
+                detachPreDrawObserver();
                 releaseSourceRoot();
                 removeOverlayViews();
                 restoreWindowState();
@@ -220,11 +214,15 @@ public final class MainStereoRenderer {
                 content = frame;
                 applyWindowState();
                 content.addOnLayoutChangeListener(layoutListener);
+                attachPreDrawObserver();
                 frame.setTag(RENDERER_TAG, this);
+            } else {
+                attachPreDrawObserver();
             }
             View root = findAppChild();
             if (root != sourceRoot) {
                 generation++;
+                hasDisplayedFrame = false;
                 releaseSourceRoot();
                 if (root != null) adoptSourceRoot(root);
             }
@@ -247,15 +245,18 @@ public final class MainStereoRenderer {
         }
     }
 
-    /** Stops or resumes the per-frame copy loop; only one loop exists. */
+    /** Stops or resumes mirror updates for lifecycle pauses. */
     public void setPaused(boolean value) {
         if (destroyed || paused == value) return;
         paused = value;
         if (value) {
             generation++;
-            stop();
+            stopVideoTick();
+            handler.removeCallbacks(hideCursor);
         } else {
-            start();
+            hasDisplayedFrame = false;
+            if (videoSurfaceVisible) startVideoTick();
+            content.postInvalidateOnAnimation();
         }
     }
 
@@ -263,15 +264,11 @@ public final class MainStereoRenderer {
     public void destroy() {
         if (destroyed) return;
         destroyed = true;
-        running = false;
         paused = false;
         generation++;
-        // Remove only our own callbacks: an in-flight PixelCopy completion is
-        // also delivered through this Handler and must still run so that its
-        // target bitmap is recycled by the callback that owns it.
+        stopVideoTick();
+        detachPreDrawObserver();
         try { handler.removeCallbacks(hideCursor); } catch (Throwable ignored) { }
-        try { handler.removeCallbacks(installKick); } catch (Throwable ignored) { }
-        try { Choreographer.getInstance().removeFrameCallback(frameCallback); } catch (Throwable ignored) { }
         releaseSourceRoot();
         removeOverlayViews();
         restoreWindowState();
@@ -280,16 +277,13 @@ public final class MainStereoRenderer {
             if (content.getTag(RENDERER_TAG) == this) content.setTag(RENDERER_TAG, null);
         } catch (Throwable ignored) { }
         mirrorView.setMirror(null);
-        if (textureBitmap != null && !textureBitmap.isRecycled()) textureBitmap.recycle();
+        recycleBitmap(textureBitmap);
         textureBitmap = null;
-        if (pixelCopyInFlight) {
-            // The request still owns the bitmap; its callback recycles it.
-            pendingBitmapRecycle = true;
-            bitmap = null;
-        } else {
-            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
-            bitmap = null;
-        }
+        recycleBitmap(displayedBitmap);
+        displayedBitmap = null;
+        recycleBitmap(scratchBitmap);
+        scratchBitmap = null;
+        hasDisplayedFrame = false;
     }
 
     // ---------------------------------------------------------------- install
@@ -305,7 +299,29 @@ public final class MainStereoRenderer {
         leftCursorView.bringToFront();
         rightCursorView.bringToFront();
         content.addOnLayoutChangeListener(layoutListener);
-        content.post(installKick);
+        attachPreDrawObserver();
+        updateCursorViews(true);
+        if (content.getWidth() > 0 && content.getHeight() > 0) {
+            syncMirrorFrame(findVisibleTextureView(content), true);
+        }
+    }
+
+    private void attachPreDrawObserver() {
+        ViewTreeObserver vto = content.getViewTreeObserver();
+        if (vto == null || !vto.isAlive()) return;
+        if (preDrawObserver == vto) return;
+        detachPreDrawObserver();
+        vto.addOnPreDrawListener(preDrawListener);
+        preDrawObserver = vto;
+    }
+
+    private void detachPreDrawObserver() {
+        if (preDrawObserver != null) {
+            try {
+                if (preDrawObserver.isAlive()) preDrawObserver.removeOnPreDrawListener(preDrawListener);
+            } catch (Throwable ignored) { }
+            preDrawObserver = null;
+        }
     }
 
     private void adoptSourceRoot(View root) {
@@ -341,8 +357,6 @@ public final class MainStereoRenderer {
             ViewGroup.LayoutParams current = root.getLayoutParams();
             if (originalParams instanceof FrameLayout.LayoutParams
                     && current instanceof FrameLayout.LayoutParams) {
-                // Restore the pre-attach values in the params object the
-                // per-frame enforcement kept mutating.
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) current;
                 params.width = originalWidth;
                 params.height = originalHeight;
@@ -351,8 +365,6 @@ public final class MainStereoRenderer {
                 params.topMargin = originalTopMargin;
                 root.setLayoutParams(params);
             } else if (originalParams != null) {
-                // The app used non-frame params; the enforced frame params
-                // were a temporary replacement, so put the original back.
                 root.setLayoutParams(originalParams);
             }
             root.setX(originalX);
@@ -386,8 +398,6 @@ public final class MainStereoRenderer {
         ensureChild(mirrorView, mirrorParams);
         ensureChild(leftCursorView, leftCursorParams);
         ensureChild(rightCursorView, rightCursorParams);
-        // Reorder only when the overlays are not the last three children, so
-        // repeated updateContent calls cannot schedule endless layouts.
         int count = content.getChildCount();
         if (count < 3 || content.getChildAt(count - 1) != rightCursorView
                 || content.getChildAt(count - 2) != leftCursorView
@@ -426,19 +436,16 @@ public final class MainStereoRenderer {
         return null;
     }
 
-    // ------------------------------------------------------------ frame loop
-
-    private void start() {
-        if (destroyed || running || paused) return;
-        running = true;
-        Choreographer.getInstance().removeFrameCallback(frameCallback);
-        Choreographer.getInstance().postFrameCallback(frameCallback);
+    private void startVideoTick() {
+        if (destroyed || paused || videoTickRunning) return;
+        videoTickRunning = true;
+        Choreographer.getInstance().removeFrameCallback(videoTickCallback);
+        Choreographer.getInstance().postFrameCallback(videoTickCallback);
     }
 
-    private void stop() {
-        running = false;
-        handler.removeCallbacks(hideCursor);
-        Choreographer.getInstance().removeFrameCallback(frameCallback);
+    private void stopVideoTick() {
+        videoTickRunning = false;
+        try { Choreographer.getInstance().removeFrameCallback(videoTickCallback); } catch (Throwable ignored) { }
     }
 
     // ---------------------------------------------------------- copy pipeline
@@ -453,16 +460,21 @@ public final class MainStereoRenderer {
         return height > 0 ? height : FALLBACK_EYE_HEIGHT;
     }
 
-    private boolean ensureBitmap(int width, int height) {
+    private boolean ensureBitmaps(int width, int height) {
         if (width <= 0) width = FALLBACK_EYE_WIDTH;
         if (height <= 0) height = FALLBACK_EYE_HEIGHT;
-        if (bitmap != null && !bitmap.isRecycled()
-                && bitmap.getWidth() == width && bitmap.getHeight() == height) return true;
-        if (pixelCopyInFlight) return false; // the request still owns the old bitmap
-        if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
-        bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        mirrorView.setMirror(bitmap);
-        return bitmap != null;
+        boolean displayedOk = displayedBitmap != null && !displayedBitmap.isRecycled()
+                && displayedBitmap.getWidth() == width && displayedBitmap.getHeight() == height;
+        boolean scratchOk = scratchBitmap != null && !scratchBitmap.isRecycled()
+                && scratchBitmap.getWidth() == width && scratchBitmap.getHeight() == height;
+        if (displayedOk && scratchOk) return true;
+        mirrorView.setMirror(null);
+        recycleBitmap(displayedBitmap);
+        recycleBitmap(scratchBitmap);
+        displayedBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        scratchBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        hasDisplayedFrame = false;
+        return displayedBitmap != null && scratchBitmap != null;
     }
 
     private boolean ensureTextureBitmap(int width, int height) {
@@ -470,140 +482,120 @@ public final class MainStereoRenderer {
         if (height <= 0) height = 1;
         if (textureBitmap != null && !textureBitmap.isRecycled()
                 && textureBitmap.getWidth() == width && textureBitmap.getHeight() == height) return true;
-        if (textureBitmap != null && !textureBitmap.isRecycled()) textureBitmap.recycle();
+        recycleBitmap(textureBitmap);
         textureBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         return textureBitmap != null;
     }
 
-    private void copyLeftEye() {
-        // While a request is in flight its callback owns the bitmap; do not
-        // write a software frame into the same pixels concurrently.
-        if (pixelCopyInFlight) return;
-        if (!ensureBitmap(eyeWidth(), eyeHeight())) return;
-        if (bitmap == null || bitmap.isRecycled()) return;
-        if (videoSurfaceVisible) {
-            requestPixelCopy();
-            return;
-        }
-        if (pixelCopyModeActive) {
-            pixelCopyModeActive = false;
-            updateCursorViews(true);
-        }
-        drawFromSourceRoot();
+    private static void recycleBitmap(Bitmap b) {
+        if (b != null && !b.isRecycled()) b.recycle();
     }
 
-    private void requestPixelCopy() {
-        if (pixelCopyInFlight) return;
-        if (!pixelCopyModeActive) {
-            pixelCopyModeActive = true;
-            updateCursorViews(true);
-        }
-        if (Build.VERSION.SDK_INT < 26) {
-            // PixelCopy needs API 26; keep the software mirror instead.
-            pixelCopyModeActive = false;
-            updateCursorViews(true);
-            drawFromSourceRoot();
-            return;
-        }
-        Window window = activity.getWindow();
-        if (window == null) {
-            pixelCopyModeActive = false;
-            updateCursorViews(true);
-            drawFromSourceRoot();
-            return;
-        }
-        final Bitmap target = bitmap;
-        final int requestGeneration = generation;
+    private void syncMirrorFrame(TextureView activeVideo, boolean forceSwap) {
+        if (destroyed || paused) return;
+        if (!ensureBitmaps(eyeWidth(), eyeHeight())) return;
         try {
-            pixelCopyInFlight = true;
-            PixelCopy.request(window, new Rect(0, 0, eyeWidth(), eyeHeight()), target,
-                    new PixelCopy.OnPixelCopyFinishedListener() {
-                        @Override public void onPixelCopyFinished(int result) {
-                            onPixelCopyDone(requestGeneration, target, result);
-                        }
-                    }, handler);
-        } catch (Throwable error) {
-            pixelCopyInFlight = false;
-            pixelCopyModeActive = false;
-            updateCursorViews(true);
-            drawFromSourceRoot();
-        }
-    }
-
-    private void onPixelCopyDone(int requestGeneration, Bitmap target, int result) {
-        pixelCopyInFlight = false;
-        if (requestGeneration != generation) {
-            // Stale request: the renderer was paused, re-rooted, or destroyed
-            // after this PixelCopy started. Only recycle/null the bitmap when
-            // destroy() handed ownership to this callback.
-            if (pendingBitmapRecycle && target != null && !target.isRecycled()) target.recycle();
-            if (destroyed && target == bitmap) bitmap = null;
-            return;
-        }
-        if (result != PixelCopy.SUCCESS) {
-            if (pixelCopyModeActive) {
-                pixelCopyModeActive = false;
-                updateCursorViews(true);
+            renderIntoBitmap(scratchBitmap, activeVideo);
+            boolean changed = forceSwap || !hasDisplayedFrame || activeVideo != null
+                    || !bitmapsSame(scratchBitmap, displayedBitmap);
+            if (changed) {
+                Bitmap previous = displayedBitmap;
+                displayedBitmap = scratchBitmap;
+                scratchBitmap = previous;
+                hasDisplayedFrame = true;
+                mirrorView.setMirror(displayedBitmap);
+                mirrorView.invalidate();
             }
-            drawFromSourceRoot();
-            return;
-        }
-        if (target != null && !target.isRecycled() && target == bitmap) {
-            drawBitmapToSurface();
-        }
-    }
-
-    private void drawFromSourceRoot() {
-        if (pixelCopyInFlight || bitmap == null || bitmap.isRecycled()) return;
-        try {
-            Canvas canvas = new Canvas(bitmap);
-            canvas.drawColor(Color.BLACK);
-            ArrayList<HiddenViewState> hidden = new ArrayList<HiddenViewState>();
-            int left = leftCursorView.getVisibility();
-            int right = rightCursorView.getVisibility();
-            int mirror = mirrorView.getVisibility();
-            try {
-                leftCursorView.setVisibility(View.INVISIBLE);
-                rightCursorView.setVisibility(View.INVISIBLE);
-                mirrorView.setVisibility(View.INVISIBLE);
-                drawTextureViews(canvas, content);
-                hideMirrorOccluders(content, hidden);
-                content.draw(canvas);
-            } finally {
-                restoreHiddenViews(hidden);
-                mirrorView.setVisibility(mirror);
-                leftCursorView.setVisibility(left);
-                rightCursorView.setVisibility(right);
-            }
-            drawBitmapToSurface();
         } catch (Throwable ignored) {
             clearMirror();
         }
     }
 
-    private void clearMirror() {
-        if (bitmap == null || bitmap.isRecycled()) return;
-        try {
-            Canvas canvas = new Canvas(bitmap);
-            canvas.drawColor(Color.BLACK);
-            drawBitmapToSurface();
-        } catch (Throwable ignored) { }
+    private static boolean bitmapsSame(Bitmap a, Bitmap b) {
+        if (a == null || b == null || a.isRecycled() || b.isRecycled()) return false;
+        return a.sameAs(b);
     }
 
-    private void drawTextureViews(Canvas canvas, View view) {
-        if (view == null || view.getVisibility() != View.VISIBLE
-                || view == mirrorView || view == leftCursorView || view == rightCursorView) return;
-        if (view instanceof TextureView) {
-            drawTextureView(canvas, (TextureView) view);
-        }
-        if (!(view instanceof ViewGroup)) return;
-        ViewGroup group = (ViewGroup) view;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            drawTextureViews(canvas, group.getChildAt(i));
+    private void renderIntoBitmap(Bitmap target, TextureView activeVideo) {
+        Canvas canvas = new Canvas(target);
+        canvas.drawColor(Color.BLACK);
+        int count = content.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = content.getChildAt(i);
+            if (child == null || child == mirrorView || child == leftCursorView
+                    || child == rightCursorView || child.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            if (activeVideo != null && isDescendantOrSelf(activeVideo, child)) {
+                drawSubtreeWithVideo(canvas, child, activeVideo);
+            } else {
+                int saved = canvas.save();
+                canvas.translate(child.getLeft() + child.getTranslationX(),
+                        child.getTop() + child.getTranslationY());
+                child.draw(canvas);
+                canvas.restoreToCount(saved);
+            }
         }
     }
 
-    private void drawTextureView(Canvas canvas, TextureView textureView) {
+    /**
+     * Draws the branch leading to an active {@link TextureView} in exact Z-order
+     * without toggling any view visibility. Container backgrounds draw before the
+     * video frame; the video frame draws at its exact Z slot via
+     * {@link TextureView#getBitmap(Bitmap)}; all sibling overlays (danmaku,
+     * subtitles, controls, HUD) draw on top via standard {@link View#draw(Canvas)}.
+     */
+    private void drawSubtreeWithVideo(Canvas canvas, View view, TextureView videoView) {
+        int saved = canvas.save();
+        canvas.translate(view.getLeft() + view.getTranslationX(),
+                view.getTop() + view.getTranslationY());
+        int w = view.getWidth();
+        int h = view.getHeight();
+        if (w > 0 && h > 0) {
+            canvas.clipRect(0, 0, w, h);
+        }
+        if (view == videoView) {
+            drawTextureViewAtOrigin(canvas, videoView);
+            canvas.restoreToCount(saved);
+            return;
+        }
+        Drawable bg = view.getBackground();
+        if (bg != null && w > 0 && h > 0) {
+            bg.setBounds(0, 0, w, h);
+            bg.draw(canvas);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            canvas.translate(-view.getScrollX(), -view.getScrollY());
+            int count = group.getChildCount();
+            for (int i = 0; i < count; i++) {
+                View child = group.getChildAt(i);
+                if (child == null || child.getVisibility() != View.VISIBLE) continue;
+                if (child == videoView || isDescendantOrSelf(videoView, child)) {
+                    drawSubtreeWithVideo(canvas, child, videoView);
+                } else {
+                    float alpha = child.getAlpha();
+                    if (alpha <= 0.0f) continue;
+                    int childSaved = alpha < 0.999f
+                            ? canvas.saveLayerAlpha(child.getLeft() + child.getTranslationX(),
+                                    child.getTop() + child.getTranslationY(),
+                                    child.getRight() + child.getTranslationX(),
+                                    child.getBottom() + child.getTranslationY(),
+                                    Math.round(alpha * 255.0f))
+                            : canvas.save();
+                    canvas.translate(child.getLeft() + child.getTranslationX(),
+                            child.getTop() + child.getTranslationY());
+                    child.draw(canvas);
+                    canvas.restoreToCount(childSaved);
+                }
+            }
+        } else {
+            view.draw(canvas);
+        }
+        canvas.restoreToCount(saved);
+    }
+
+    private void drawTextureViewAtOrigin(Canvas canvas, TextureView textureView) {
         if (textureView == null || !textureView.isAvailable()) return;
         int width = textureView.getWidth();
         int height = textureView.getHeight();
@@ -611,66 +603,43 @@ public final class MainStereoRenderer {
         if (!ensureTextureBitmap(width, height)) return;
         if (textureBitmap == null || textureBitmap.isRecycled()) return;
         textureView.getBitmap(textureBitmap);
-        content.getLocationOnScreen(rootLocation);
-        textureView.getLocationOnScreen(textureLocation);
-        int x = textureLocation[0] - rootLocation[0];
-        int y = textureLocation[1] - rootLocation[1];
-        textureSourceRect.set(0, 0, width, height);
-        textureDestRect.set(x, y, x + width, y + height);
-        canvas.drawBitmap(textureBitmap, textureSourceRect, textureDestRect, null);
+        canvas.drawBitmap(textureBitmap, 0.0f, 0.0f, null);
     }
 
-    private void hideMirrorOccluders(View view, ArrayList<HiddenViewState> hidden) {
-        if (!videoSurfaceVisible || view == null || view.getVisibility() != View.VISIBLE) return;
-        if (shouldHideForMirror(view)) {
-            hidden.add(new HiddenViewState(view, view.getVisibility()));
-            view.setVisibility(View.INVISIBLE);
-            return;
-        }
-        if (!(view instanceof ViewGroup)) return;
-        ViewGroup group = (ViewGroup) view;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            hideMirrorOccluders(group.getChildAt(i), hidden);
-        }
-    }
-
-    private boolean shouldHideForMirror(View view) {
-        if (view instanceof TextureView) return true;
-        int id = view.getId();
-        if (id == View.NO_ID) return false;
-        try {
-            // The ExoPlayer shutter would black out the copied video in the
-            // software fallback; resolve the entry name instead of a fixed id.
-            return "exo_shutter".equals(activity.getResources().getResourceEntryName(id));
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private void restoreHiddenViews(ArrayList<HiddenViewState> hidden) {
-        for (int i = 0; i < hidden.size(); i++) {
-            HiddenViewState state = hidden.get(i);
-            state.view.setVisibility(state.visibility);
-        }
-    }
-
-    private boolean hasVisibleTextureView(View view) {
-        if (view == null || view.getVisibility() != View.VISIBLE
-                || view == mirrorView || view == leftCursorView || view == rightCursorView) return false;
-        if (view instanceof TextureView) {
-            return view.getWidth() > 0 && view.getHeight() > 0;
-        }
-        if (!(view instanceof ViewGroup)) return false;
-        ViewGroup group = (ViewGroup) view;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            if (hasVisibleTextureView(group.getChildAt(i))) return true;
+    private static boolean isDescendantOrSelf(View target, View ancestor) {
+        if (target == ancestor) return true;
+        ViewParent parent = target.getParent();
+        while (parent instanceof View) {
+            if (parent == ancestor) return true;
+            parent = parent.getParent();
         }
         return false;
     }
 
-    private void drawBitmapToSurface() {
-        if (bitmap == null || bitmap.isRecycled()) return;
-        try { mirrorView.postInvalidateOnAnimation(); } catch (Throwable ignored) { }
+    private void clearMirror() {
+        if (displayedBitmap == null || displayedBitmap.isRecycled()) return;
+        try {
+            Canvas canvas = new Canvas(displayedBitmap);
+            canvas.drawColor(Color.BLACK);
+            mirrorView.setMirror(displayedBitmap);
+            mirrorView.invalidate();
+        } catch (Throwable ignored) { }
+    }
+
+    private TextureView findVisibleTextureView(View view) {
+        if (view == null || view.getVisibility() != View.VISIBLE
+                || view == mirrorView || view == leftCursorView || view == rightCursorView) return null;
+        if (view instanceof TextureView) {
+            TextureView tv = (TextureView) view;
+            return tv.getWidth() > 0 && tv.getHeight() > 0 && tv.isAvailable() ? tv : null;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextureView found = findVisibleTextureView(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
     }
 
     // ----------------------------------------------------------------- cursor
@@ -688,33 +657,32 @@ public final class MainStereoRenderer {
         float leftX = cursorX - half;
         float leftY = cursorY - half;
         float rightX = cursorX + eye - half;
-        // enforceRootBounds runs every frame; only touch a view when its
-        // position or visibility actually changes so the loop stays idle.
         if (leftCursorView.getX() != leftX) leftCursorView.setX(leftX);
         if (leftCursorView.getY() != leftY) leftCursorView.setY(leftY);
         if (rightCursorView.getX() != rightX) rightCursorView.setX(rightX);
         if (rightCursorView.getY() != leftY) rightCursorView.setY(leftY);
         boolean visible = requested && !cursorTemporarilyHidden;
-        int leftVisibility = visible ? View.VISIBLE : View.GONE;
-        if (leftCursorView.getVisibility() != leftVisibility) leftCursorView.setVisibility(leftVisibility);
-        // While the window is PixelCopy'd the captured left-eye image already
-        // contains the cursor, so the right-eye cursor view is not drawn.
-        int rightVisibility = (!visible || pixelCopyModeActive) ? View.GONE : View.VISIBLE;
-        if (rightCursorView.getVisibility() != rightVisibility) rightCursorView.setVisibility(rightVisibility);
+        int vis = visible ? View.VISIBLE : View.GONE;
+        if (leftCursorView.getVisibility() != vis) leftCursorView.setVisibility(vis);
+        if (rightCursorView.getVisibility() != vis) rightCursorView.setVisibility(vis);
     }
 
-    private void updateVideoCursorState() {
-        boolean visible = hasVisibleTextureView(content);
-        if (visible == videoSurfaceVisible) return;
+    private void updateVideoCursorState(boolean visible) {
+        if (visible == videoSurfaceVisible) {
+            if (visible && !videoTickRunning) startVideoTick();
+            return;
+        }
         videoSurfaceVisible = visible;
         handler.removeCallbacks(hideCursor);
         if (!visible) {
+            stopVideoTick();
             if (cursorTemporarilyHidden) {
                 cursorTemporarilyHidden = false;
                 updateCursorViews(true);
             }
             return;
         }
+        startVideoTick();
         handler.postDelayed(hideCursor, CURSOR_HIDE_DELAY_MS);
     }
 
@@ -744,7 +712,8 @@ public final class MainStereoRenderer {
             if (sourceRoot.getTranslationX() != 0.0f) sourceRoot.setTranslationX(0.0f);
             if (sourceRoot.getTranslationY() != 0.0f) sourceRoot.setTranslationY(0.0f);
         }
-        if (mirrorParams.width != eyeWidth || mirrorParams.height != eyeHeight) {
+        if (mirrorParams.width != eyeWidth || mirrorParams.height != eyeHeight
+                || mirrorParams.leftMargin != eyeWidth) {
             mirrorParams.width = eyeWidth;
             mirrorParams.height = eyeHeight;
             mirrorParams.leftMargin = eyeWidth;
@@ -760,15 +729,6 @@ public final class MainStereoRenderer {
     }
 
     // ------------------------------------------------------------- view types
-
-    private static final class HiddenViewState {
-        final View view;
-        final int visibility;
-        HiddenViewState(View view, int visibility) {
-            this.view = view;
-            this.visibility = visibility;
-        }
-    }
 
     /** Draws the right-eye copy of the left-eye bitmap. */
     private static final class MirrorBitmapView extends View {

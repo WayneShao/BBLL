@@ -200,4 +200,36 @@ public class RayNeoSkillComplianceTest {
                     1, root.getChildCount());
         }
     }
+
+    @Test
+    public void installMainAttachesRendererImmediatelyAndPopulatesRightEyeSynchronously() throws Exception {
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = controller.get();
+            simulateX3ProDisplay(activity);
+            FrameLayout root = new FrameLayout(activity);
+            activity.setContentView(root);
+            FrameLayout content = activity.findViewById(android.R.id.content);
+            content.measure(android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(480, android.view.View.MeasureSpec.EXACTLY));
+            content.layout(0, 0, 1280, 480);
+
+            RayNeoRuntime.installMain(activity);
+            Object rendererObj = content.getTag(0x7e00bb03);
+            assertTrue("installMain must attach MainStereoRenderer immediately before first draw",
+                    rendererObj instanceof MainStereoRenderer);
+
+            Field hasDisplayed = MainStereoRenderer.class.getDeclaredField("hasDisplayedFrame");
+            hasDisplayed.setAccessible(true);
+            assertTrue("right eye must be populated immediately on laid-out attach without waiting for post/vsync",
+                    hasDisplayed.getBoolean(rendererObj));
+
+            Field mirrorField = MainStereoRenderer.class.getDeclaredField("mirrorView");
+            mirrorField.setAccessible(true);
+            android.view.View mirrorView = (android.view.View) mirrorField.get(rendererObj);
+            assertEquals("mirrorView must stay VISIBLE during capture (no visibility thrashing)",
+                    android.view.View.VISIBLE, mirrorView.getVisibility());
+
+            RayNeoRuntime.destroyMain(activity);
+        }
+    }
 }

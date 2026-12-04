@@ -83,13 +83,13 @@
             android:layout_marginStart="@dimen/px30"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tabBackground="@android:color/transparent"
+            app:tabBackground="@drawable/top_tab_focus_background"
             app:tabIndicator="@drawable/underline"
             app:tabIndicatorColor="?attr/colorAccent"
             app:tabIndicatorFullWidth="false"
             app:tabIndicatorHeight="@dimen/px10"
             app:tabMode="scrollable"
-            app:tabRippleColor="?attr/colorControlHighlight"
+            app:tabRippleColor="@android:color/transparent"
             app:tabSelectedTextColor="?android:attr/textColorPrimary"
             app:tabTextAppearance="@style/SearchPageTabText"/>
         <androidx.appcompat.widget.LinearLayoutCompat

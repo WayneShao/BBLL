@@ -72,6 +72,7 @@ public final class RayNeoRuntime {
         State state = new State(window, activity, null);
         window.getDecorView().setTag(STATE_TAG, state);
         state.bind();
+        state.ensureRenderer();
     }
     public static void installDialog(Dialog dialog) {
         if (!enabled(dialog.getContext()) || dialog.getWindow() == null) return;
@@ -262,7 +263,7 @@ public final class RayNeoRuntime {
         }
         @Override public int width() { return Math.max(1, decor.getWidth() / 2); }
         @Override public int height() { return Math.max(1, decor.getHeight()); }
-        @Override public void onGlobalLayout() {
+        void ensureRenderer() {
             if (activity == null) return;
             if (renderer == null) {
                 renderer = MainStereoRenderer.attach(activity);
@@ -270,6 +271,9 @@ public final class RayNeoRuntime {
             } else {
                 renderer.updateContent();
             }
+        }
+        @Override public void onGlobalLayout() {
+            ensureRenderer();
         }
         @Override public void onViewAttachedToWindow(View view) {
             if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(this);

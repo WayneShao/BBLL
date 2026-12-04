@@ -113,35 +113,40 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
         lVar.syncDynamicTypeButtonVisibility();
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.uploaderAdapter;
         if (dVar != null && dVar.selectedPosition == 0) {
+            // Every request gets its own generation and page snapshot. Only the
+            // newest request may touch the grid, offsets or paging flags.
+            final int requestGen = ++lVar.dynamicRequestGen;
+            final int requestedPage = lVar.videoPage;
             lVar.isLoadingVideos = true;
-            if (lVar.videoPage == 1) {
+            if (requestedPage == 1) {
                 lVar.setLoading(true);
                 lVar.dynamicOffset = 0L;
                 lVar.dynamicFeedOffset = "";
-                lVar.dynamicRequestGen++;
             }
             if (lVar.dynamicTypeFilter == com.xx.blbl.model.dynamic.DynamicTypeFilter.VIDEO) {
-                BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicRequest(lVar, null));
+                BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT,
+                        new AllDynamicRequest(lVar, requestGen, requestedPage, null));
             } else {
-                final int gen = lVar.dynamicRequestGen;
-                final int reqPage = lVar.videoPage;
                 lVar.networkManager.getValue().getDynamicFeedAll(
                         lVar.dynamicTypeFilter.getValue(),
                         lVar.dynamicFeedOffset,
-                        reqPage,
+                        requestedPage,
                         new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.DynamicFeedAllResponse>>() {
                             @Override
                             public void onFailure(Throwable th) {
-                                if (gen != lVar.dynamicRequestGen) {
+                                if (!lVar.isDynamicRequestActive(requestGen)) {
                                     return;
                                 }
                                 lVar.isLoadingVideos = false;
+                                if (lVar.videoPage == requestedPage) {
+                                    lVar.videoPage = Math.max(1, requestedPage - 1);
+                                }
                                 lVar.setLoading(false);
                             }
 
                             @Override
                             public void onResponse(com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.DynamicFeedAllResponse> resp) {
-                                if (gen != lVar.dynamicRequestGen || !lVar.isAdded()) {
+                                if (!lVar.isDynamicRequestActive(requestGen)) {
                                     return;
                                 }
                                 lVar.isLoadingVideos = false;
@@ -156,7 +161,7 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
                                 List<com.xx.blbl.model.video.VideoModel> models = com.xx.blbl.network.response.DynamicFeedAllResponse.toVideoModels(data);
                                 DynamicVideoAdapter adapter = lVar.videoAdapter;
                                 if (adapter != null) {
-                                    if (reqPage == 1) {
+                                    if (requestedPage == 1) {
                                         adapter.replace(models);
                                         if (lVar.videoLayoutManager != null) {
                                             lVar.videoLayoutManager.scrollToPosition(0);
@@ -165,14 +170,17 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
                                         adapter.append(models);
                                     }
                                 }
+                                // Commit the page only after a successful response.
+                                lVar.videoPage = requestedPage;
                             }
                         });
             }
             return;
         }
-        lVar.dynamicRequestGen++;
+        final int requestGen = ++lVar.dynamicRequestGen;
+        final int requestedPage = lVar.videoPage;
         lVar.isLoadingVideos = true;
-        if (lVar.videoPage == 1) {
+        if (requestedPage == 1) {
             lVar.setLoading(true);
         }
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar2 = lVar.uploaderAdapter;
@@ -182,7 +190,13 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
         NetworkManager networkManager = lVar.networkManager.getValue();
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar3 = lVar.uploaderAdapter;
         Intrinsics.checkNotNull(dVar3);
-        networkManager.getUserDynamic(dVar3.getSelectedUid(), lVar.videoPage, 20, new DynamicTabCallback(lVar, 1));
+        networkManager.getUserDynamic(dVar3.getSelectedUid(), requestedPage, 20,
+                new DynamicTabCallback(lVar, 1, requestGen, requestedPage));
+    }
+
+    /** {@code true} when {@code requestGen} still owns the dynamic grid and the view exists. */
+    public final boolean isDynamicRequestActive(int requestGen) {
+        return requestGen == this.dynamicRequestGen && getView() != null;
     }
 
     @Override // androidx.fragment.app.Fragment
@@ -338,6 +352,7 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
         super.onDestroyView();
+        this.dynamicRequestGen++;
         this.dynamicTypeButton = null;
         this.videoLayoutManager = null;
         this.uploaderAdapter = null;

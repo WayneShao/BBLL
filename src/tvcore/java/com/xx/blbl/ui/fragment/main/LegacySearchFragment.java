@@ -96,6 +96,14 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
     /* JADX INFO: renamed from: b1, reason: collision with root package name */
     public int currentOrderIndex;
 
+    /**
+     * Generation of the in-flight "search all" request. A response whose
+     * captured generation no longer matches must not touch history or the
+     * result pager (for example after the view was destroyed or a newer
+     * keyword was submitted).
+     */
+    public int searchAllGen;
+
     public LegacySearchFragment() {
         this.networkManager = KoinJavaComponent.inject(NetworkManager.class, null, null);
         this.session = KoinJavaComponent.inject(com.xx.blbl.session.SessionState.class, null, null);
@@ -239,6 +247,7 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
         String strValueOf = String.valueOf(appCompatEditText != null ? appCompatEditText.getText() : null);
         if (!TextUtils.isEmpty(strValueOf)) {
             this.currentKeyword = strValueOf;
+            this.searchAllGen++;
             this.networkManager.getValue().searchAll(this.currentKeyword, new LegacySearchCallback(this, 1));
         } else {
             Activity mainActivityH = getActivity();
@@ -287,11 +296,15 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
+        // Invalidate any in-flight search-all response before its views go away.
+        this.searchAllGen++;
         if (resultViewPager != null) {
             resultViewPager.removeCallbacks(openInitialKeyword);
             resultViewPager.unregisterOnPageChangeCallback(showSortOnFirstPage);
         }
         if (tabs != null) { tabs.detach(); tabs = null; }
+        this.filterButton = null;
+        this.filterTextView = null;
         super.onDestroyView();
     }
 }

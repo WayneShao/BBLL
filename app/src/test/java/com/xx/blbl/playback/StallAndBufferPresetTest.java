@@ -229,6 +229,7 @@ public class StallAndBufferPresetTest {
         assertFalse(watchdog.evaluate(16 * SECOND + 1).isActionable());
 
         // The next observation becomes the new baseline; no instant re-trigger.
+        watchdog.onManualReloadFinished(20 * SECOND);
         watchdog.onPlaybackState(true, true, false, 0L, 0L, 20 * SECOND);
         assertFalse(watchdog.evaluate(20 * SECOND).isActionable());
         assertFalse(watchdog.evaluate(35 * SECOND - 1).isActionable());
@@ -254,6 +255,50 @@ public class StallAndBufferPresetTest {
         watchdog.onPlaybackState(true, true, false, 0L, 0L, 21 * SECOND);
         assertEquals(StallWatchdog.TriggerReason.STALL_TIMEOUT,
                 watchdog.evaluate(21 * SECOND + StallWatchdog.STALL_TIMEOUT_MS).reason);
+    }
+
+    @Test
+    public void manualReloadInFlightSuppressesAutomaticRecoveryBeyondStallTimeout() {
+        StallWatchdog watchdog = playableTitle(2);
+        confirmPlayback(watchdog, 1 * SECOND);
+        watchdog.onPlaybackState(true, true, false, 1_000L, 4_000L, 2 * SECOND);
+
+        watchdog.onManualReloadStarted();
+        // The reload takes longer than the 15s budget: never auto-recover on top.
+        watchdog.onPlaybackState(true, true, false, 0L, 0L, 20 * SECOND);
+        assertFalse(watchdog.evaluate(20 * SECOND).isActionable());
+        assertFalse(watchdog.evaluate(31 * SECOND).isActionable());
+        assertFalse(watchdog.evaluate(40 * SECOND).isActionable());
+        assertEquals(0, watchdog.getMirrorSwitchesUsed());
+        assertEquals(0, watchdog.getUrlRefreshesUsed());
+
+        // Once the user reload finishes, a fresh stall clock applies.
+        watchdog.onManualReloadFinished(41 * SECOND);
+        watchdog.onPlaybackState(true, true, false, 0L, 0L, 41 * SECOND);
+        assertFalse(watchdog.evaluate(
+                41 * SECOND + StallWatchdog.STALL_TIMEOUT_MS - 1).isActionable());
+        assertEquals(StallWatchdog.TriggerReason.STALL_TIMEOUT,
+                watchdog.evaluate(41 * SECOND + StallWatchdog.STALL_TIMEOUT_MS).reason);
+    }
+
+    @Test
+    public void smallBufferedIncrementsAccumulateIntoRealProgress() {
+        StallWatchdog watchdog = playableTitle(2);
+        confirmPlayback(watchdog, 1 * SECOND);
+        watchdog.onPlaybackState(true, true, false, 1_000L, 4_000L, 2 * SECOND);
+
+        // Each sample advances only 100ms (< 250ms epsilon). The baseline must
+        // not be overwritten per tick, otherwise the sum is lost.
+        watchdog.onPlaybackState(true, true, false, 1_000L, 4_100L, 3 * SECOND);
+        watchdog.onPlaybackState(true, true, false, 1_000L, 4_200L, 4 * SECOND);
+        // 4_300 - 4_000 > 250ms: this tick is a real progress refresh at 5s.
+        watchdog.onPlaybackState(true, true, false, 1_000L, 4_300L, 5 * SECOND);
+
+        // Without accumulation the 1s sample would already look 15s stale here.
+        assertFalse(watchdog.evaluate(
+                5 * SECOND + StallWatchdog.STALL_TIMEOUT_MS - 1).isActionable());
+        assertEquals(StallWatchdog.TriggerReason.STALL_TIMEOUT,
+                watchdog.evaluate(5 * SECOND + StallWatchdog.STALL_TIMEOUT_MS).reason);
     }
 
     // ----------------------------------------------------------------- helpers

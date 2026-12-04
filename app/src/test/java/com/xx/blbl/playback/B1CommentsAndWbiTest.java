@@ -494,6 +494,106 @@ public class B1CommentsAndWbiTest {
         }
     }
 
+    @Test
+    public void mainListStopsAtEndEvenWhenCursorCarriesOffset() {
+        try (ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = host.get();
+            activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat);
+            FakeSource source = new FakeSource();
+            // end=true while a next_offset is still present: the end flag wins.
+            source.hotFirst = mainPage(0, "tok-should-be-ignored", 5, true, null,
+                    Collections.singletonList(comment(1, "alice", "最后一页", 5, 0)));
+
+            AppCompatDialog dialog = CommentsSidebarDialog.show(activity, source, null);
+            View root = dialog.findViewById(android.R.id.content);
+            TextView more = root.findViewWithTag(CommentsSidebarDialog.TAG_LOAD_MORE);
+            assertNotNull(more);
+            assertEquals(activity.getString(R.string.comments_sidebar_no_more),
+                    more.getText().toString());
+            assertFalse(more.isFocusable());
+            int calls = source.cursors.size();
+            more.performClick();
+            assertEquals("cursor.isEnd() must stop paging", calls, source.cursors.size());
+            dialog.dismiss();
+        }
+    }
+
+    @Test
+    public void nestedReplyPagesAppendAndDeduplicateByRpid() {
+        try (ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = host.get();
+            activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat);
+            FakeSource source = new FakeSource();
+            CommentItemModel rootComment = comment(10, "alice", "主楼", 4, 3);
+            List<CommentItemModel> preview = new ArrayList<>();
+            preview.add(comment(101, "bob", "预览回复", 0, 0));
+            rootComment.setReplies(preview);
+            source.hotFirst = mainPage(0, null, 4, true, null,
+                    Collections.singletonList(rootComment));
+            source.replyPage = replyPage(1, 2, 3, Arrays.asList(
+                    comment(101, "bob", "预览回复", 0, 0),
+                    comment(102, "carol", "第二条回复", 0, 0)));
+            source.replyPageTwo = replyPage(2, 2, 3, Arrays.asList(
+                    comment(102, "carol", "第二条回复", 0, 0),
+                    comment(103, "dave", "第三条回复", 0, 0)));
+
+            AppCompatDialog dialog = CommentsSidebarDialog.show(activity, source, null);
+            View root = dialog.findViewById(android.R.id.content);
+            TextView toggle = root.findViewWithTag(
+                    CommentsSidebarDialog.TAG_REPLY_TOGGLE_PREFIX + 0);
+            assertTrue(toggle.performClick());
+            assertEquals(1, source.replyPages.get(0).intValue());
+            assertEquals(1, countText(root, "预览回复"));
+            assertTrue(hasText(root, "第二条回复"));
+
+            View more = root.findViewWithTag(CommentsSidebarDialog.TAG_MORE_REPLIES_PREFIX + 0);
+            assertNotNull(more);
+            assertTrue(more.performClick());
+            assertEquals(2, source.replyPages.get(1).intValue());
+            // Page 2 appended: old replies stay, the repeated rpid is not duplicated.
+            assertEquals(1, countText(root, "预览回复"));
+            assertEquals(1, countText(root, "第二条回复"));
+            assertTrue(hasText(root, "第三条回复"));
+            dialog.dismiss();
+        }
+    }
+
+    @Test
+    public void reloadClearsExpandedReplyGroupsSoBackDismissesDialog() {
+        try (ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = host.get();
+            activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat);
+            FakeSource source = new FakeSource();
+            source.hotFirst = mainPage(0, null, 2, true, null,
+                    Collections.singletonList(comment(10, "alice", "主楼", 4, 1)));
+            source.latest = mainPage(0, null, 1, true, null,
+                    Collections.singletonList(comment(11, "bob", "最新", 1, 0)));
+            source.replyPage = replyPage(1, 1, 1,
+                    Collections.singletonList(comment(101, "carol", "回复", 0, 0)));
+
+            AppCompatDialog dialog = CommentsSidebarDialog.show(activity, source, null);
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            View root = dialog.findViewById(android.R.id.content);
+            TextView toggle = root.findViewWithTag(
+                    CommentsSidebarDialog.TAG_REPLY_TOGGLE_PREFIX + 0);
+            assertTrue(toggle.performClick());
+            assertTrue(toggle.isSelected());
+
+            TextView latest = root.findViewWithTag(CommentsSidebarDialog.TAG_SORT_LATEST);
+            assertTrue(latest.performClick());
+            assertTrue(hasText(root, "最新"));
+
+            // The rebuilt list must not keep the old (detached) group in the
+            // back-collapse stack; Back now belongs to the dialog.
+            assertTrue(dialog.dispatchKeyEvent(
+                    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)));
+            assertTrue(dialog.dispatchKeyEvent(
+                    new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)));
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertFalse(dialog.isShowing());
+        }
+    }
+
     // --------------------------------------------------------------- helpers
 
     private static void layout(View view, int width, int height) {
@@ -580,11 +680,29 @@ public class B1CommentsAndWbiTest {
         return false;
     }
 
+    private static int countText(View view, String expected) {
+        int count = 0;
+        if (view instanceof TextView) {
+            CharSequence text = ((TextView) view).getText();
+            if (text != null && text.toString().contains(expected)) {
+                count++;
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                count += countText(group.getChildAt(i), expected);
+            }
+        }
+        return count;
+    }
+
     private static final class FakeSource implements CommentsSidebarDialog.CommentSource {
         VideoCommentsResponse hotFirst;
         VideoCommentsResponse hotSecond;
         VideoCommentsResponse latest;
         VideoCommentsResponse replyPage;
+        VideoCommentsResponse replyPageTwo;
         boolean failLoad;
         final List<CommentsSidebarDialog.Sort> sorts = new ArrayList<>();
         final List<String> cursors = new ArrayList<>();
@@ -610,7 +728,7 @@ public class B1CommentsAndWbiTest {
         public void loadReplies(String rootRpid, int page,
                 CommentsSidebarDialog.ReplyCallback callback) {
             replyPages.add(page);
-            callback.onReplies(replyPage);
+            callback.onReplies(page <= 1 || replyPageTwo == null ? replyPage : replyPageTwo);
         }
     }
 }

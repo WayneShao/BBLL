@@ -69,6 +69,18 @@ public class B4RiskAndMaskTest {
                                 .body(ResponseBody.create("{\"code\":0,\"data\":{\"v_voucher\":\"voucher_abc\"}}", MediaType.get("application/json")))
                                 .build();
                     }
+                    if (m == 4) {
+                        return new Response.Builder().request(req).protocol(Protocol.HTTP_1_1)
+                                .code(200).message("OK")
+                                .body(ResponseBody.create("{\"code\":0,\"data\":{\"code\":-352}}", MediaType.get("application/json")))
+                                .build();
+                    }
+                    if (m == 5) {
+                        return new Response.Builder().request(req).protocol(Protocol.HTTP_1_1)
+                                .code(200).message("OK")
+                                .body(ResponseBody.create("{\"code\":0,\"v_voucher\":\"top_voucher\"}", MediaType.get("application/json")))
+                                .build();
+                    }
                     return new Response.Builder().request(req).protocol(Protocol.HTTP_1_1)
                             .code(200).message("OK")
                             .body(ResponseBody.create("{\"code\":0,\"data\":{}}", MediaType.get("application/json")))
@@ -130,6 +142,94 @@ public class B4RiskAndMaskTest {
         } catch (RiskControlException e) {
             assertEquals(RiskControlCooldown.GROUP_COMMENTS, e.getGroup());
         }
+
+        // 7. A nested "code":-352 inside data must not trigger the cooldown
+        now.addAndGet(200_000L);
+        mode.set(4);
+        try (Response nested = client.newCall(new Request.Builder()
+                .url("https://api.bilibili.com/x/web-interface/search/type?keyword=nested").build()).execute()) {
+            assertEquals(200, nested.code());
+        }
+
+        // 8. A non-empty top-level v_voucher does trigger it
+        mode.set(5);
+        try {
+            client.newCall(new Request.Builder().url("https://api.bilibili.com/x/web-interface/search/type?keyword=voucher").build()).execute();
+            fail("Expected top-level v_voucher RiskControlException");
+        } catch (RiskControlException e) {
+            assertEquals(RiskControlCooldown.GROUP_SEARCH, e.getGroup());
+            assertEquals(-352, e.getBusinessCode());
+        }
+    }
+
+    @Test
+    public void stalePermitNeverClearsCooldownEstablishedByParallelRequest() {
+        final AtomicLong now = new AtomicLong(1_000L);
+        RiskControlCooldown cooldown = new RiskControlCooldown(now::get);
+
+        // A and B are issued before either response, both on generation 0.
+        RiskControlCooldown.AcquireResult a =
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_SEARCH);
+        RiskControlCooldown.AcquireResult b =
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_SEARCH);
+        assertTrue(a.allowed());
+        assertTrue(b.allowed());
+        assertEquals(0L, a.generation);
+        assertEquals(0L, b.generation);
+
+        // A upstream returns 412: cooldown starts and the generation moves on.
+        cooldown.recordRiskControl(RiskControlCooldown.GROUP_SEARCH, 20L);
+        // B later reports success with its stale generation 0 permit.
+        cooldown.recordSuccess(b);
+
+        now.addAndGet(1_000L);
+        RiskControlCooldown.AcquireResult stillBlocked =
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_SEARCH);
+        assertTrue("stale success must not clear A's cooldown", stillBlocked.blocked);
+        assertEquals(19_000L, stillBlocked.retryAfterMs);
+
+        // On expiry only one probe is admitted, and its success clears the state.
+        now.addAndGet(19_000L);
+        RiskControlCooldown.AcquireResult probe =
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_SEARCH);
+        assertTrue(probe.allowed());
+        assertTrue(probe.probe);
+        assertEquals(1L, probe.generation);
+        assertTrue(cooldown.checkAndAcquire(RiskControlCooldown.GROUP_SEARCH).blocked);
+
+        cooldown.recordSuccess(probe);
+        RiskControlCooldown.AcquireResult recovered =
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_SEARCH);
+        assertTrue(recovered.allowed());
+        assertFalse(recovered.blocked);
+        assertFalse(recovered.probe);
+        assertEquals(2L, recovered.generation);
+    }
+
+    @Test
+    public void liveGroupsArePartitionedSoListBlockCannotStopPlayurlOrChat() {
+        assertEquals(RiskControlCooldown.GROUP_LIVE_PLAYURL,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo?room_id=1")));
+        assertEquals(RiskControlCooldown.GROUP_LIVE_PLAYURL,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.live.bilibili.com/room/v1/Room/playUrl?cid=1")));
+        assertEquals(RiskControlCooldown.GROUP_LIVE_CHAT,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.live.bilibili.com/xlive/web-room/v1/index/getDanmuInfo?id=1")));
+        assertEquals(RiskControlCooldown.GROUP_LIVE_LIST,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.live.bilibili.com/xlive/web-interface/v1/index/getList?platform=web")));
+
+        final AtomicLong now = new AtomicLong(1_000L);
+        RiskControlCooldown cooldown = new RiskControlCooldown(now::get);
+        cooldown.recordRiskControl(RiskControlCooldown.GROUP_LIVE_LIST, 30L);
+
+        assertTrue(cooldown.checkAndAcquire(RiskControlCooldown.GROUP_LIVE_LIST).blocked);
+        assertFalse("live list 412 must not block room playurl",
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_LIVE_PLAYURL).blocked);
+        assertFalse("live list 412 must not block danmaku token",
+                cooldown.checkAndAcquire(RiskControlCooldown.GROUP_LIVE_CHAT).blocked);
     }
 
     @Test

@@ -26,17 +26,28 @@ public final class AllDynamicFailureHop extends SuspendLambda implements Functio
     final Throwable $throwable;
     int label;
     final DynamicTabFragment this$0;
+    final int requestGen;
+    final int requestedPage;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     public AllDynamicFailureHop(DynamicTabFragment lVar, Throwable th, Continuation eVar) {
+        this(lVar, th, lVar == null ? 0 : lVar.dynamicRequestGen,
+                lVar == null ? 1 : lVar.videoPage, eVar);
+    }
+
+    public AllDynamicFailureHop(DynamicTabFragment lVar, Throwable th, int requestGen,
+            int requestedPage, Continuation eVar) {
         super(2, eVar);
         this.this$0 = lVar;
         this.$throwable = th;
+        this.requestGen = requestGen;
+        this.requestedPage = requestedPage;
     }
 
     @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
     public final Continuation create(Object obj, Continuation<?> eVar) {
-        return new AllDynamicFailureHop(this.this$0, this.$throwable, eVar);
+        return new AllDynamicFailureHop(this.this$0, this.$throwable, this.requestGen,
+                this.requestedPage, eVar);
     }
 
     @Override // kotlin.jvm.functions.Function2
@@ -53,12 +64,20 @@ public final class AllDynamicFailureHop extends SuspendLambda implements Functio
             throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
         }
         ResultKt.throwOnFailure(obj);
-        Context context = this.this$0.getContext();
+        DynamicTabFragment lVar = this.this$0;
+        if (!lVar.isDynamicRequestActive(this.requestGen)) {
+            return Unit.INSTANCE;
+        }
+        Context context = lVar.getContext();
         if (context != null) {
             Throwable th = this.$throwable;
             InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
         }
-        this.this$0.setLoading(false);
+        lVar.isLoadingVideos = false;
+        if (lVar.videoPage == this.requestedPage) {
+            lVar.videoPage = Math.max(1, this.requestedPage - 1);
+        }
+        lVar.setLoading(false);
         return Unit.INSTANCE;
     }
 }

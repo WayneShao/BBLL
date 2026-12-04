@@ -1,5 +1,6 @@
 package com.xx.blbl.danmaku.mask;
 
+import android.graphics.Matrix;
 import android.graphics.Path;
 import android.util.Base64;
 import java.io.ByteArrayInputStream;
@@ -36,8 +37,8 @@ public final class DanmakuMaskParser {
             "viewBox\\s*=\\s*\"([0-9.+\\-eE\\s,]+)\"");
     private static final Pattern PATH_D_PATTERN = Pattern.compile(
             "<path\\b[^>]*\\bd\\s*=\\s*\"([^\"]+)\"");
-    private static final Pattern TOKEN_PATTERN = Pattern.compile(
-            "([MmLlHhVvCcQqZz])|([-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?)");
+    private static final Pattern NUMBER_PATTERN = Pattern.compile(
+            "[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?");
 
     public static final class SegmentIndex {
         public final long startTimeMs;
@@ -72,12 +73,24 @@ public final class DanmakuMaskParser {
         public final float sourceWidth;
         public final float sourceHeight;
         public final Path clipPath;
+        /**
+         * True for an explicitly empty frame (e.g. an all-zero mob bitmap). Such a
+         * frame still carries its {@code timeMs} so the controller can replace the
+         * previous non-empty mask instead of keeping it on screen.
+         */
+        public final boolean isEmpty;
 
         public MaskFrame(long timeMs, float sourceWidth, float sourceHeight, Path clipPath) {
+            this(timeMs, sourceWidth, sourceHeight, clipPath, clipPath == null);
+        }
+
+        public MaskFrame(long timeMs, float sourceWidth, float sourceHeight, Path clipPath,
+                boolean isEmpty) {
             this.timeMs = timeMs;
             this.sourceWidth = sourceWidth;
             this.sourceHeight = sourceHeight;
             this.clipPath = clipPath;
+            this.isEmpty = isEmpty;
         }
     }
 
@@ -204,20 +217,32 @@ public final class DanmakuMaskParser {
             }
         }
         if (svg.isEmpty()) return null;
+        float minX = 0f;
+        float minY = 0f;
         float vw = 1280f;
         float vh = 720f;
         Matcher vb = VIEWBOX_PATTERN.matcher(svg);
         if (vb.find()) {
             String[] nums = vb.group(1).trim().split("[\\s,]+");
-            if (nums.length == 4) {
-                try {
-                    vw = Float.parseFloat(nums[2]);
-                    vh = Float.parseFloat(nums[3]);
-                } catch (NumberFormatException ignored) {
-                }
+            // A present but malformed viewBox must fail closed instead of silently
+            // falling back to an unrelated 1280x720 origin.
+            if (nums.length != 4) return null;
+            try {
+                minX = Float.parseFloat(nums[0]);
+                minY = Float.parseFloat(nums[1]);
+                vw = Float.parseFloat(nums[2]);
+                vh = Float.parseFloat(nums[3]);
+            } catch (NumberFormatException e) {
+                return null;
             }
         }
-        if (vw <= 0f || vh <= 0f) return null;
+        if (!(vw > 0f) || !(vh > 0f)
+                || Float.isNaN(vw) || Float.isInfinite(vw)
+                || Float.isNaN(vh) || Float.isInfinite(vh)
+                || Float.isNaN(minX) || Float.isInfinite(minX)
+                || Float.isNaN(minY) || Float.isInfinite(minY)) {
+            return null;
+        }
 
         Path path = new Path();
         Matcher pm = PATH_D_PATTERN.matcher(svg);
@@ -227,134 +252,224 @@ public final class DanmakuMaskParser {
                 anyPath = true;
             }
         }
-        return anyPath ? new MaskFrame(timeMs, vw, vh, path) : null;
+        if (!anyPath) return null;
+        if (minX != 0f || minY != 0f) {
+            // Normalise the viewBox origin before the renderer scales the path to
+            // the real video rect. The viewBox width/height stay the source size
+            // used for that later scale, so no extra scaling is needed here.
+            Matrix normalise = new Matrix();
+            normalise.setTranslate(-minX, -minY);
+            path.transform(normalise);
+        }
+        return new MaskFrame(timeMs, vw, vh, path);
     }
 
-    /** Parses a bounded safe subset of SVG path commands (M/L/H/V/C/Q/Z). */
+    /**
+     * Parses a bounded safe subset of SVG path commands (M/L/H/V/C/Q/Z). The
+     * scanner is strict: it never uses {@code find()} to skip gaps, so an
+     * unsupported command, a missing parameter or any stray fragment rejects the
+     * whole path instead of mis-binding numbers to the wrong command.
+     */
     static boolean appendSvgPathData(Path path, String d) {
-        if (d == null || d.isEmpty()) return false;
-        Matcher m = TOKEN_PATTERN.matcher(d);
-        List<String> tokens = new ArrayList<>();
-        while (m.find() && tokens.size() <= MAX_PATH_COMMANDS * 4) {
-            tokens.add(m.group());
-        }
-        if (tokens.isEmpty()) return false;
+        if (path == null || d == null || d.isEmpty()) return false;
+        int len = d.length();
         int idx = 0;
         char cmd = 0;
         float cx = 0f, cy = 0f, sx = 0f, sy = 0f;
         int ops = 0;
-        try {
-            while (idx < tokens.size() && ops < MAX_PATH_COMMANDS) {
-                String t = tokens.get(idx);
-                if (t.length() == 1 && Character.isLetter(t.charAt(0))) {
-                    cmd = t.charAt(0);
-                    idx++;
-                    if (cmd == 'Z' || cmd == 'z') {
-                        path.close();
-                        cx = sx;
-                        cy = sy;
-                        ops++;
-                    }
-                    continue;
+        boolean sawCommand = false;
+        boolean cmdNeedsParams = false;
+        boolean cmdHasParams = false;
+        float[] params = new float[6];
+        Matcher number = NUMBER_PATTERN.matcher(d);
+
+        while (true) {
+            idx = skipPathSeparators(d, idx);
+            if (idx >= len) break;
+            char c = d.charAt(idx);
+            if (isPathCommand(c)) {
+                if (cmdNeedsParams && !cmdHasParams) return false;
+                cmd = c;
+                idx++;
+                sawCommand = true;
+                cmdNeedsParams = cmd != 'Z' && cmd != 'z';
+                cmdHasParams = false;
+                if (!cmdNeedsParams) {
+                    if (ops >= MAX_PATH_COMMANDS) return false;
+                    path.close();
+                    cx = sx;
+                    cy = sy;
+                    ops++;
                 }
-                if (cmd == 0) return false;
-                switch (cmd) {
-                    case 'M':
-                        cx = Float.parseFloat(tokens.get(idx++));
-                        cy = Float.parseFloat(tokens.get(idx++));
-                        path.moveTo(cx, cy);
-                        sx = cx; sy = cy;
-                        cmd = 'L';
-                        ops++;
-                        break;
-                    case 'm':
-                        cx += Float.parseFloat(tokens.get(idx++));
-                        cy += Float.parseFloat(tokens.get(idx++));
-                        path.moveTo(cx, cy);
-                        sx = cx; sy = cy;
-                        cmd = 'l';
-                        ops++;
-                        break;
-                    case 'L':
-                        cx = Float.parseFloat(tokens.get(idx++));
-                        cy = Float.parseFloat(tokens.get(idx++));
-                        path.lineTo(cx, cy);
-                        ops++;
-                        break;
-                    case 'l':
-                        cx += Float.parseFloat(tokens.get(idx++));
-                        cy += Float.parseFloat(tokens.get(idx++));
-                        path.lineTo(cx, cy);
-                        ops++;
-                        break;
-                    case 'H':
-                        cx = Float.parseFloat(tokens.get(idx++));
-                        path.lineTo(cx, cy);
-                        ops++;
-                        break;
-                    case 'h':
-                        cx += Float.parseFloat(tokens.get(idx++));
-                        path.lineTo(cx, cy);
-                        ops++;
-                        break;
-                    case 'V':
-                        cy = Float.parseFloat(tokens.get(idx++));
-                        path.lineTo(cx, cy);
-                        ops++;
-                        break;
-                    case 'v':
-                        cy += Float.parseFloat(tokens.get(idx++));
-                        path.lineTo(cx, cy);
-                        ops++;
-                        break;
-                    case 'C': {
-                        float x1 = Float.parseFloat(tokens.get(idx++));
-                        float y1 = Float.parseFloat(tokens.get(idx++));
-                        float x2 = Float.parseFloat(tokens.get(idx++));
-                        float y2 = Float.parseFloat(tokens.get(idx++));
-                        cx = Float.parseFloat(tokens.get(idx++));
-                        cy = Float.parseFloat(tokens.get(idx++));
-                        path.cubicTo(x1, y1, x2, y2, cx, cy);
-                        ops++;
-                        break;
-                    }
-                    case 'c': {
-                        float x1 = cx + Float.parseFloat(tokens.get(idx++));
-                        float y1 = cy + Float.parseFloat(tokens.get(idx++));
-                        float x2 = cx + Float.parseFloat(tokens.get(idx++));
-                        float y2 = cy + Float.parseFloat(tokens.get(idx++));
-                        cx += Float.parseFloat(tokens.get(idx++));
-                        cy += Float.parseFloat(tokens.get(idx++));
-                        path.cubicTo(x1, y1, x2, y2, cx, cy);
-                        ops++;
-                        break;
-                    }
-                    case 'Q': {
-                        float x1 = Float.parseFloat(tokens.get(idx++));
-                        float y1 = Float.parseFloat(tokens.get(idx++));
-                        cx = Float.parseFloat(tokens.get(idx++));
-                        cy = Float.parseFloat(tokens.get(idx++));
-                        path.quadTo(x1, y1, cx, cy);
-                        ops++;
-                        break;
-                    }
-                    case 'q': {
-                        float x1 = cx + Float.parseFloat(tokens.get(idx++));
-                        float y1 = cy + Float.parseFloat(tokens.get(idx++));
-                        cx += Float.parseFloat(tokens.get(idx++));
-                        cy += Float.parseFloat(tokens.get(idx++));
-                        path.quadTo(x1, y1, cx, cy);
-                        ops++;
-                        break;
-                    }
-                    default:
-                        return false;
-                }
+                continue;
             }
-        } catch (Exception e) {
-            return false;
+            if (cmd == 0 || !cmdNeedsParams) return false;
+
+            int need;
+            switch (cmd) {
+                case 'M': case 'm': case 'L': case 'l':
+                    need = 2;
+                    break;
+                case 'H': case 'h': case 'V': case 'v':
+                    need = 1;
+                    break;
+                case 'C': case 'c':
+                    need = 6;
+                    break;
+                case 'Q': case 'q':
+                    need = 4;
+                    break;
+                default:
+                    return false;
+            }
+            if (ops >= MAX_PATH_COMMANDS) return false;
+            int after = readPathNumbers(number, d, idx, params, need);
+            if (after < 0) return false;
+            idx = after;
+            cmdHasParams = true;
+
+            switch (cmd) {
+                case 'M':
+                    cx = params[0];
+                    cy = params[1];
+                    path.moveTo(cx, cy);
+                    sx = cx;
+                    sy = cy;
+                    cmd = 'L'; // Further coordinate pairs are implicit line-to.
+                    ops++;
+                    break;
+                case 'm':
+                    cx += params[0];
+                    cy += params[1];
+                    path.moveTo(cx, cy);
+                    sx = cx;
+                    sy = cy;
+                    cmd = 'l';
+                    ops++;
+                    break;
+                case 'L':
+                    cx = params[0];
+                    cy = params[1];
+                    path.lineTo(cx, cy);
+                    ops++;
+                    break;
+                case 'l':
+                    cx += params[0];
+                    cy += params[1];
+                    path.lineTo(cx, cy);
+                    ops++;
+                    break;
+                case 'H':
+                    cx = params[0];
+                    path.lineTo(cx, cy);
+                    ops++;
+                    break;
+                case 'h':
+                    cx += params[0];
+                    path.lineTo(cx, cy);
+                    ops++;
+                    break;
+                case 'V':
+                    cy = params[0];
+                    path.lineTo(cx, cy);
+                    ops++;
+                    break;
+                case 'v':
+                    cy += params[0];
+                    path.lineTo(cx, cy);
+                    ops++;
+                    break;
+                case 'C':
+                    cx = params[4];
+                    cy = params[5];
+                    path.cubicTo(params[0], params[1], params[2], params[3], cx, cy);
+                    ops++;
+                    break;
+                case 'c': {
+                    float x1 = cx + params[0];
+                    float y1 = cy + params[1];
+                    float x2 = cx + params[2];
+                    float y2 = cy + params[3];
+                    cx += params[4];
+                    cy += params[5];
+                    path.cubicTo(x1, y1, x2, y2, cx, cy);
+                    ops++;
+                    break;
+                }
+                case 'Q':
+                    cx = params[2];
+                    cy = params[3];
+                    path.quadTo(params[0], params[1], cx, cy);
+                    ops++;
+                    break;
+                case 'q': {
+                    float x1 = cx + params[0];
+                    float y1 = cy + params[1];
+                    cx += params[2];
+                    cy += params[3];
+                    path.quadTo(x1, y1, cx, cy);
+                    ops++;
+                    break;
+                }
+                default:
+                    return false;
+            }
         }
-        return ops > 0;
+        if (cmdNeedsParams && !cmdHasParams) return false;
+        return sawCommand && ops > 0;
+    }
+
+    private static boolean isPathCommand(char c) {
+        switch (c) {
+            case 'M': case 'm':
+            case 'L': case 'l':
+            case 'H': case 'h':
+            case 'V': case 'v':
+            case 'C': case 'c':
+            case 'Q': case 'q':
+            case 'Z': case 'z':
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static int skipPathSeparators(String d, int index) {
+        int i = index;
+        while (i < d.length()) {
+            char c = d.charAt(i);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == ',') {
+                i++;
+            } else {
+                break;
+            }
+        }
+        return i;
+    }
+
+    /**
+     * Reads exactly {@code count} numbers starting at {@code index}. Returns the
+     * index after the last number, or {@code -1} when the input is not a complete
+     * numeric group, so callers reject the path instead of skipping ahead.
+     */
+    private static int readPathNumbers(Matcher number, String d, int index,
+            float[] out, int count) {
+        int i = index;
+        for (int k = 0; k < count; k++) {
+            i = skipPathSeparators(d, i);
+            number.region(i, d.length());
+            if (!number.lookingAt()) return -1;
+            float value;
+            try {
+                value = Float.parseFloat(number.group());
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+            if (Float.isNaN(value) || Float.isInfinite(value)) return -1;
+            out[k] = value;
+            i = number.end();
+        }
+        return i;
     }
 
     /**
@@ -379,9 +494,9 @@ public final class DanmakuMaskParser {
                 byte[] bits = new byte[bitBytes];
                 in.readFully(bits);
                 Path path = mobBitsToPath(bits, w, h);
-                if (path != null) {
-                    frames.add(new MaskFrame(timeMs, w, h, path));
-                }
+                // An all-zero bitmap is a real, explicitly empty frame: keeping it
+                // lets the controller drop the previous mask at this timestamp.
+                frames.add(new MaskFrame(timeMs, w, h, path));
             }
         } catch (Exception ignored) {
         }

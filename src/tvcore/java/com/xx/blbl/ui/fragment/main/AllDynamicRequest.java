@@ -24,16 +24,26 @@ import kotlinx.coroutines.CoroutineScope;
 public final class AllDynamicRequest extends SuspendLambda implements Function2<CoroutineScope, Continuation<? super Unit>, Object> {
     int label;
     final DynamicTabFragment this$0;
+    final int requestGen;
+    final int requestedPage;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     public AllDynamicRequest(DynamicTabFragment lVar, Continuation eVar) {
+        this(lVar, lVar == null ? 0 : lVar.dynamicRequestGen,
+                lVar == null ? 1 : lVar.videoPage, eVar);
+    }
+
+    public AllDynamicRequest(DynamicTabFragment lVar, int requestGen, int requestedPage,
+            Continuation eVar) {
         super(2, eVar);
         this.this$0 = lVar;
+        this.requestGen = requestGen;
+        this.requestedPage = requestedPage;
     }
 
     @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
     public final Continuation create(Object obj, Continuation<?> eVar) {
-        return new AllDynamicRequest(this.this$0, eVar);
+        return new AllDynamicRequest(this.this$0, this.requestGen, this.requestedPage, eVar);
     }
 
     @Override // kotlin.jvm.functions.Function2
@@ -52,9 +62,9 @@ public final class AllDynamicRequest extends SuspendLambda implements Function2<
         ResultKt.throwOnFailure(obj);
         NetworkManager networkManager = this.this$0.networkManager.getValue();
         DynamicTabFragment lVar = this.this$0;
-        int i4 = lVar.videoPage;
         long j7 = lVar.dynamicOffset;
-        networkManager.getAllDynamic(i4, j7 == 0 ? null : new Long(j7), new DynamicTabCallback(this.this$0, 0));
+        networkManager.getAllDynamic(this.requestedPage, j7 == 0 ? null : new Long(j7),
+                new DynamicTabCallback(this.this$0, 0, this.requestGen, this.requestedPage));
         return Unit.INSTANCE;
     }
 }

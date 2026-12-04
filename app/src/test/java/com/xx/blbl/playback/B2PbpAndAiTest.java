@@ -136,6 +136,37 @@ public class B2PbpAndAiTest {
         assertEquals("第一章", chapters.get(0).getTitle());
     }
 
+    @Test
+    public void viewPointSecondsConvertToMillisecondsAndDisplay() {
+        ViewPointModel point = new ViewPointModel();
+        point.setType(1);
+        point.setFrom(120L);
+        point.setTo(245L);
+        point.setContent("第二章");
+
+        List<PbpCurve.Chapter> chapters = ChaptersAndAiSummaryDialog.toChapters(
+                Collections.singletonList(point), 600_000L);
+        assertEquals(1, chapters.size());
+        // The endpoint reports seconds: 120s..245s becomes 120_000ms..245_000ms.
+        assertEquals(120_000L, chapters.get(0).getFromMs());
+        assertEquals(245_000L, chapters.get(0).getToMs());
+        assertEquals("第二章", chapters.get(0).getTitle());
+
+        try (ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = host.get();
+            activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat);
+            AppCompatDialog dialog = ChaptersAndAiSummaryDialog.show(activity, "章节",
+                    chapters, null, null);
+            View root = dialog.findViewById(android.R.id.content);
+            TextView item = root.findViewWithTag(
+                    ChaptersAndAiSummaryDialog.TAG_CHAPTER_PREFIX + 0);
+            assertNotNull(item);
+            assertTrue("display should use the converted milliseconds: " + item.getText(),
+                    item.getText().toString().startsWith("02:00"));
+            dialog.dismiss();
+        }
+    }
+
     // --------------------------------------------------------------- client
 
     @Test

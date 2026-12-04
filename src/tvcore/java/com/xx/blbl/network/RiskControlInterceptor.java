@@ -1,9 +1,10 @@
 package com.xx.blbl.network;
 
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import okhttp3.Interceptor;
 import okhttp3.MediaType;
 import okhttp3.Request;
@@ -13,15 +14,15 @@ import okhttp3.ResponseBody;
 /**
  * OkHttp application interceptor enforcing {@link RiskControlCooldown}.
  *
- * <p>Peeks at most 8 KiB of JSON responses to detect top-level {@code -352}/
- * {@code -412} or non-empty {@code v_voucher} without consuming normal streams
- * or logging cookies/bodies.</p>
+ * <p>Peeks at most 8 KiB of JSON responses to detect a top-level {@code -352}/
+ * {@code -412} code or a non-empty {@code v_voucher} (top-level or under
+ * {@code data}) without consuming normal streams or logging cookies/bodies.
+ * The sample is parsed as JSON instead of pattern-matched, so a nested
+ * {@code "code":-352} inside a payload object can never trip the cooldown.</p>
  */
 public final class RiskControlInterceptor implements Interceptor {
 
     private static final long PEEK_LIMIT_BYTES = 8192L;
-    private static final Pattern CODE_PATTERN = Pattern.compile("\"code\"\\s*:\\s*(-?\\d+)");
-    private static final Pattern VOUCHER_PATTERN = Pattern.compile("\"v_voucher\"\\s*:\\s*\"([^\"]+)\"");
 
     private final RiskControlCooldown cooldown;
 
@@ -36,16 +37,17 @@ public final class RiskControlInterceptor implements Interceptor {
         if (group == null) {
             return chain.proceed(request);
         }
-        long remaining = cooldown.checkBeforeRequest(group);
-        if (remaining > 0L) {
-            throw new RiskControlException(group, 429, -352, remaining, false);
+        RiskControlCooldown.AcquireResult permit = cooldown.checkAndAcquire(group);
+        if (permit.blocked) {
+            throw new RiskControlException(group, 429, -352,
+                    Math.max(1L, (permit.retryAfterMs + 999L) / 1000L), false);
         }
 
         Response response;
         try {
             response = chain.proceed(request);
         } catch (IOException e) {
-            cooldown.recordTransportError(group);
+            cooldown.recordTransportFailure(permit);
             throw e;
         }
 
@@ -53,7 +55,7 @@ public final class RiskControlInterceptor implements Interceptor {
         if (httpCode == 412) {
             long retryAfter = parseRetryAfter(response.header("Retry-After"));
             response.close();
-            long sec = cooldown.recordBlocked(group, retryAfter);
+            long sec = cooldown.recordRiskControl(group, retryAfter);
             throw new RiskControlException(group, 412, -412, sec, true);
         }
 
@@ -65,7 +67,7 @@ public final class RiskControlInterceptor implements Interceptor {
                 if (bizCode != 0) {
                     long retryAfter = parseRetryAfter(response.header("Retry-After"));
                     response.close();
-                    long sec = cooldown.recordBlocked(group, retryAfter);
+                    long sec = cooldown.recordRiskControl(group, retryAfter);
                     throw new RiskControlException(group, 200, bizCode, sec, true);
                 }
             } catch (RiskControlException rce) {
@@ -75,7 +77,7 @@ public final class RiskControlInterceptor implements Interceptor {
             }
         }
 
-        cooldown.recordSuccess(group);
+        cooldown.recordSuccess(permit);
         return response;
     }
 
@@ -88,26 +90,93 @@ public final class RiskControlInterceptor implements Interceptor {
         return sub.contains("json");
     }
 
+    /**
+     * Reads only top-level fields from the sampled body. A truncated or
+     * non-JSON sample is treated as harmless (no trigger) so that a large or
+     * broken payload cannot start a cooldown by accident.
+     */
     static int detectBlockedBusinessCode(String sample) {
         if (sample == null || sample.isEmpty()) return 0;
-        Matcher cm = CODE_PATTERN.matcher(sample);
-        if (!cm.find()) return 0;
-        int code;
+        Integer topLevelCode = null;
+        boolean voucher = false;
         try {
-            code = Integer.parseInt(cm.group(1));
-        } catch (NumberFormatException e) {
+            JsonReader reader = new JsonReader(new StringReader(sample));
+            reader.setLenient(true);
+            reader.beginObject();
+            while (reader.hasNext()) {
+                String name = reader.nextName();
+                if ("code".equals(name)) {
+                    topLevelCode = readIntOrNull(reader);
+                } else if ("v_voucher".equals(name)) {
+                    if (isNonEmptyString(reader)) {
+                        voucher = true;
+                    }
+                } else if ("data".equals(name)) {
+                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                        reader.beginObject();
+                        while (reader.hasNext()) {
+                            String nested = reader.nextName();
+                            if ("v_voucher".equals(nested)) {
+                                if (isNonEmptyString(reader)) {
+                                    voucher = true;
+                                }
+                            } else {
+                                reader.skipValue();
+                            }
+                        }
+                        reader.endObject();
+                    } else {
+                        reader.skipValue();
+                    }
+                } else {
+                    reader.skipValue();
+                }
+            }
+            reader.endObject();
+        } catch (Exception truncatedOrMalformed) {
             return 0;
         }
-        if (code == -352 || code == -412) {
-            return code;
-        }
-        if (code == 0) {
-            Matcher vm = VOUCHER_PATTERN.matcher(sample);
-            if (vm.find() && !vm.group(1).trim().isEmpty()) {
-                return -352;
+        if (topLevelCode != null) {
+            int code = topLevelCode;
+            if (code == -352 || code == -412) {
+                return code;
             }
         }
+        if (voucher) {
+            return -352;
+        }
         return 0;
+    }
+
+    private static Integer readIntOrNull(JsonReader reader) throws IOException {
+        JsonToken token = reader.peek();
+        if (token == JsonToken.NUMBER) {
+            long value = reader.nextLong();
+            if (value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE) {
+                return (int) value;
+            }
+            return null;
+        }
+        if (token == JsonToken.NULL) {
+            reader.nextNull();
+            return null;
+        }
+        reader.skipValue();
+        return null;
+    }
+
+    private static boolean isNonEmptyString(JsonReader reader) throws IOException {
+        JsonToken token = reader.peek();
+        if (token != JsonToken.STRING) {
+            if (token != JsonToken.NULL) {
+                reader.skipValue();
+            } else {
+                reader.nextNull();
+            }
+            return false;
+        }
+        String value = reader.nextString();
+        return value != null && !value.trim().isEmpty();
     }
 
     private static long parseRetryAfter(String header) {

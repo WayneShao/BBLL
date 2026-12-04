@@ -9,6 +9,9 @@ import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import android.os.Bundle
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,6 +88,19 @@ class AppUpdaterTest {
         return info
     }
 
+    private fun dialogTexts(dialog: AlertDialog): String {
+        val collected = mutableListOf<String>()
+        fun walk(view: View?) {
+            when (view) {
+                is TextView -> collected.add(view.text?.toString().orEmpty())
+                is ViewGroup -> for (index in 0 until view.childCount) walk(view.getChildAt(index))
+                else -> Unit
+            }
+        }
+        walk(dialog.window?.decorView)
+        return collected.joinToString("\n")
+    }
+
     @Test
     fun manualCheckShowsUpToDateAndBlocksCrossChannelApk() {
         val bytes = "bbll-apk-v155".toByteArray()
@@ -150,6 +166,7 @@ class AppUpdaterTest {
     }
 
     @Test
+    @Config(sdk = [28])
     fun android9NullSigningInfoFallsBackToLegacySignatures() {
         val bytes = "bbll-tv-verified-api28".toByteArray()
         val served = fakeUpdate(UpdateVariant.TV, 128L, "1.5.6", bytes)
@@ -196,6 +213,72 @@ class AppUpdaterTest {
             }
             val dlg = ShadowDialog.getLatestDialog() as AlertDialog
             assertEquals("安装新版", dlg.getButton(DialogInterface.BUTTON_POSITIVE).text.toString())
+        } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun android9NullSigningInfoRejectsMismatchedSignature() {
+        val bytes = "bbll-tv-mismatched-api28".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 129L, "1.5.7", bytes)
+        val fakeSource = object : AppUpdateSource {
+            override fun latest(): AppUpdate = served
+            override fun download(update: AppUpdate, file: File, progress: (Int) -> Unit) {
+                file.parentFile?.mkdirs()
+                file.writeBytes(bytes)
+                progress(100)
+            }
+            override fun cancel() {}
+            override fun close() {}
+        }
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+
+        val apkPath = File(activity.cacheDir, "updates/update.apk").path
+        val spm: ShadowPackageManager = shadowOf(activity.packageManager)
+        val installedSig = "30820122300d06092a864886f70d01010105000382010f00"
+        val otherSig = "30820122300d06092a864886f70d01010105000382010f01"
+        spm.installPackage(
+            buildPackageInfo(activity.packageName, 128L, "1.5.6", "tv", installedSig).apply {
+                signingInfo = null
+            },
+        )
+        spm.setPackageArchiveInfo(
+            apkPath,
+            buildPackageInfo(activity.packageName, 129L, "1.5.7", "tv", otherSig).apply {
+                signingInfo = null
+            },
+        )
+
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { true },
+            repository = fakeSource,
+            installedVersionCode = 128L,
+            installedVersionName = "1.5.6",
+            variantKey = "tv",
+        )
+        try {
+            updater.resume()
+            updater.manual(null)
+            // A manual check finds the newer build and downloads it right away;
+            // validation must reject the APK before it becomes installable.
+            waitFor {
+                val dlg = ShadowDialog.getLatestDialog() as? AlertDialog
+                dlg != null &&
+                    dlg.getButton(DialogInterface.BUTTON_POSITIVE)?.text == "下载新版" &&
+                    dialogTexts(dlg).contains("签名")
+            }
+            val dlg = ShadowDialog.getLatestDialog() as AlertDialog
+
+            // The mismatch must stop before the package becomes installable.
+            assertTrue(dialogTexts(dlg).contains("签名"))
+            assertEquals("下载新版", dlg.getButton(DialogInterface.BUTTON_POSITIVE).text.toString())
+            assertNull(shadowOf(activity).nextStartedActivity)
         } finally {
             updater.destroy()
             controller.pause().stop().destroy()

@@ -37,9 +37,21 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final DynamicTabFragment fragment;
 
+    /** Generation of the request that produced this callback; validated on the main thread. */
+    public final int requestGen;
+
+    /** Page that was actually requested, committed only after success. */
+    public final int requestedPage;
+
     public DynamicTabCallback(DynamicTabFragment lVar, int i4) {
+        this(lVar, i4, lVar == null ? 0 : lVar.dynamicRequestGen, lVar == null ? 1 : lVar.videoPage);
+    }
+
+    public DynamicTabCallback(DynamicTabFragment lVar, int i4, int requestGen, int requestedPage) {
         this.actionType = i4;
         this.fragment = lVar;
+        this.requestGen = requestGen;
+        this.requestedPage = requestedPage;
     }
 
     @Override // a5.c
@@ -55,16 +67,22 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
         switch (this.actionType) {
             case 0:
                 DynamicTabFragment lVar = this.fragment;
-                lVar.isLoadingVideos = false;
-                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicFailureHop(lVar, th, null));
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT,
+                        new AllDynamicFailureHop(lVar, th, this.requestGen, this.requestedPage, null));
                 break;
             default:
                 DynamicTabFragment lVar2 = this.fragment;
+                if (!lVar2.isDynamicRequestActive(this.requestGen)) {
+                    return;
+                }
                 Context context = lVar2.getContext();
                 if (context != null) {
                     InAppToast.show(context, String.valueOf(th != null ? th.getMessage() : null), 0);
                 }
                 lVar2.isLoadingVideos = false;
+                if (lVar2.videoPage == this.requestedPage) {
+                    lVar2.videoPage = Math.max(1, this.requestedPage - 1);
+                }
                 lVar2.setLoading(false);
                 break;
         }
@@ -77,13 +95,18 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
         switch (this.actionType) {
             case 0:
                 DynamicTabFragment lVar = this.fragment;
-                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicResponseHop((BaseResponse) obj, lVar, null));
+                BuildersKt.launch(lVar.mainScope, EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT,
+                        new AllDynamicResponseHop((BaseResponse) obj, lVar, this.requestGen,
+                                this.requestedPage, null));
                 break;
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 DynamicTabFragment lVar2 = this.fragment;
+                if (!lVar2.isDynamicRequestActive(this.requestGen)) {
+                    return;
+                }
                 if (baseResponse != null && (userDynamicResponse = (UserDynamicResponse) baseResponse.getData()) != null && (archives = userDynamicResponse.getArchives()) != null) {
-                    if (lVar2.videoPage == 1) {
+                    if (this.requestedPage == 1) {
                         lVar2.hasMoreVideos = true;
                         DynamicVideoAdapter adapter = lVar2.videoAdapter;
                         if (adapter != null) {
@@ -102,6 +125,8 @@ public final class DynamicTabCallback implements NetResultCallback, com.xx.blbl.
                     if (archives.isEmpty()) {
                         lVar2.hasMoreVideos = false;
                     }
+                    // Only a successful response commits the page counter.
+                    lVar2.videoPage = this.requestedPage;
                 }
                 lVar2.isLoadingVideos = false;
                 lVar2.setLoading(false);

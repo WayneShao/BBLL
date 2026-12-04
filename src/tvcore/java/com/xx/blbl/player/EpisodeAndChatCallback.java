@@ -33,17 +33,28 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
      * outside the play-info boundary (chat room, legacy episode loads).
      */
     private final SeekPreviewRequestToken seekPreviewRequest;
+    private final int liveChatGen;
 
     public /* synthetic */ EpisodeAndChatCallback(PlaybackController eVar, VideoModel videoModel, int i4) {
-        this(eVar, videoModel, i4, null);
+        this(eVar, videoModel, i4, null, -1);
     }
 
     public EpisodeAndChatCallback(PlaybackController eVar, VideoModel videoModel, int i4,
             SeekPreviewRequestToken seekPreviewRequest) {
+        this(eVar, videoModel, i4, seekPreviewRequest, -1);
+    }
+
+    private EpisodeAndChatCallback(PlaybackController eVar, VideoModel videoModel, int i4,
+            SeekPreviewRequestToken seekPreviewRequest, int liveChatGen) {
         this.requestType = i4;
         this.controller = eVar;
         this.video = videoModel;
         this.seekPreviewRequest = seekPreviewRequest;
+        this.liveChatGen = liveChatGen;
+    }
+
+    public static EpisodeAndChatCallback forLiveChat(PlaybackController eVar, VideoModel videoModel, int liveChatGen) {
+        return new EpisodeAndChatCallback(eVar, videoModel, 0, null, liveChatGen);
     }
 
     /**
@@ -107,7 +118,12 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                     String str = wssUrls.isEmpty() ? "" : wssUrls.get(0);
                     if (!TextUtils.isEmpty(str) && !TextUtils.isEmpty(token)) {
                         PlaybackController eVar = this.controller;
-                        if (eVar.activeLiveChatRoomId != 0L && eVar.activeLiveChatRoomId != this.video.getAid()) {
+                        boolean currentChat = this.liveChatGen >= 0
+                                ? eVar.isLiveChatSessionCurrent(this.liveChatGen, this.video.getAid())
+                                : (eVar.playbackType == 2 && eVar.activeLiveChatRoomId > 0L
+                                        && eVar.activeLiveChatRoomId == this.video.getAid()
+                                        && eVar.isLivePageForeground());
+                        if (!currentChat) {
                             break;
                         }
                         WebSocketEcho webSocketEcho = eVar.liveChatClient;

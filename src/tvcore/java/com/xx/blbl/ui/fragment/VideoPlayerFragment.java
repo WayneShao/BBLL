@@ -179,9 +179,12 @@ public final class VideoPlayerFragment extends Fragment {
     private volatile okhttp3.Call pbpCall;
     private String pbpSourceKey;
     private java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> currentChapters = java.util.Collections.emptyList();
-    private final com.xx.blbl.danmaku.mask.DanmakuMaskController dmMaskController = new com.xx.blbl.danmaku.mask.DanmakuMaskController();
+    private com.xx.blbl.danmaku.mask.DanmakuMaskController dmMaskController;
     private String activeMaskUrl;
     private final Runnable dmMaskUpdateTask = this::updateDanmakuMaskFrame;
+    private boolean liveViewActive = false;
+    private android.app.Dialog activeCommentsDialog;
+    private android.app.Dialog activeChaptersDialog;
 
     public void markPlaybackReload(boolean completed) {
         if (completed) DiagnosticsSession.markReloadEnd();
@@ -380,13 +383,38 @@ public final class VideoPlayerFragment extends Fragment {
         this.audioController.onAudioSessionIdChanged(audioSessionId);
     }
 
+    public final boolean isLiveViewActive() {
+        return this.liveViewActive && isAdded() && getView() != null && this.playerView != null;
+    }
+
+    public final void onManualReloadSettled() {
+        this.autoReloadPending = false;
+        this.stallWatchdog.onManualReloadFinished(android.os.SystemClock.elapsedRealtime());
+    }
+
+    public final void onPlayerSeekDiscontinuity() {
+        this.stallWatchdog.onSeek(android.os.SystemClock.elapsedRealtime());
+        syncDanmakuMaskLoop();
+    }
+
+    public final void onPlayerIsPlayingChanged(boolean playing) {
+        if (playing) {
+            syncDanmakuMaskLoop();
+        } else {
+            this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
+        }
+    }
+
     public final void onPlayerPlaybackStateChanged(int playbackState) {
         ExoPlayer p = this.player;
-        if (p == null || this.controller.playbackType == 2) {
+        if (p == null) {
             return;
         }
         if (playbackState == androidx.media3.common.Player.STATE_READY) {
             this.liveBehindWindowRecoveries = 0;
+        }
+        if (this.controller.playbackType == 2) {
+            return;
         }
         this.stallWatchdog.onPlaybackState(
                 playbackState == androidx.media3.common.Player.STATE_BUFFERING,
@@ -512,7 +540,8 @@ public final class VideoPlayerFragment extends Fragment {
             return;
         }
         final long aid = vm.getAid();
-        long durMs = this.player != null && this.player.getDuration() > 0L ? this.player.getDuration() : 0L;
+        final String boundKey = currentSourceIdentityKey();
+        long durMs = currentTitleDurationMs(this.controller.installedPlayInfo);
         com.xx.blbl.ui.dialog.CommentsSidebarDialog.CommentSource source = new com.xx.blbl.ui.dialog.CommentsSidebarDialog.CommentSource() {
             @Override
             public void load(com.xx.blbl.ui.dialog.CommentsSidebarDialog.Sort sort, String cursor,
@@ -557,11 +586,17 @@ public final class VideoPlayerFragment extends Fragment {
                         });
             }
         };
-        com.xx.blbl.ui.dialog.CommentsSidebarDialog.show(ctx,
+        dismissAuxDialogs();
+        this.activeCommentsDialog = com.xx.blbl.ui.dialog.CommentsSidebarDialog.show(ctx,
                 com.xx.blbl.ui.dialog.CommentsSidebarDialog.Sort.HOT,
                 durMs,
                 source,
-                this::jumpToAbsolutePositionMs);
+                targetMs -> {
+                    if (!boundKey.equals(currentSourceIdentityKey())) {
+                        return;
+                    }
+                    jumpToAbsolutePositionMs(targetMs);
+                });
     }
 
     public final void openChaptersAndAiSummary() {
@@ -576,6 +611,7 @@ public final class VideoPlayerFragment extends Fragment {
         String title = vm != null && vm.getTitle() != null ? vm.getTitle() : "";
         final String bvid = vm != null ? vm.getBvid() : "";
         final long cid = vm != null ? vm.getCid() : 0L;
+        final String boundKey = currentSourceIdentityKey();
         final long upMid = parseLongSafe(vm != null && vm.getOwner() != null ? vm.getOwner().getMid() : null);
         com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.AiSummarySource aiSource = callback -> {
             if (!appSession.isSignedIn) {
@@ -590,7 +626,9 @@ public final class VideoPlayerFragment extends Fragment {
                     new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse>>() {
                         @Override
                         public void onResponse(com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse> resp) {
-                            if (resp != null && resp.getCode() == 0 && resp.getData() != null) {
+                            if (resp != null && resp.getCode() == -101) {
+                                callback.onNotLoggedIn();
+                            } else if (resp != null && resp.getCode() == 0 && resp.getData() != null) {
                                 callback.onConclusion(resp.getData());
                             } else {
                                 callback.onUnavailable();
@@ -603,8 +641,15 @@ public final class VideoPlayerFragment extends Fragment {
                         }
                     });
         };
-        com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.show(
-                ctx, title, this.currentChapters, this::jumpToAbsolutePositionMs, aiSource);
+        dismissAuxDialogs();
+        this.activeChaptersDialog = com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.show(
+                ctx, title, this.currentChapters,
+                targetMs -> {
+                    if (!boundKey.equals(currentSourceIdentityKey())) {
+                        return;
+                    }
+                    jumpToAbsolutePositionMs(targetMs);
+                }, aiSource);
     }
 
     private static long parseLongSafe(String raw) {
@@ -618,6 +663,83 @@ public final class VideoPlayerFragment extends Fragment {
         }
     }
 
+    private String currentSourceIdentityKey() {
+        if (this.pbpSourceKey != null && !this.pbpSourceKey.isEmpty()) {
+            return this.pbpSourceKey;
+        }
+        VideoModel vm = this.controller.currentVideo;
+        if (vm == null) {
+            return "";
+        }
+        return vm.getAid() + ":" + vm.getCid() + ":" + (vm.getBvid() == null ? "" : vm.getBvid());
+    }
+
+    private void dismissAuxDialogs() {
+        android.app.Dialog c = this.activeCommentsDialog;
+        this.activeCommentsDialog = null;
+        if (c != null && c.isShowing()) {
+            try { c.dismiss(); } catch (Exception ignored) {}
+        }
+        android.app.Dialog ch = this.activeChaptersDialog;
+        this.activeChaptersDialog = null;
+        if (ch != null && ch.isShowing()) {
+            try { ch.dismiss(); } catch (Exception ignored) {}
+        }
+    }
+
+    private long currentTitleDurationMs(PlayInfoModel info) {
+        ArrayList segments = this.controller.durlSegments;
+        if (segments != null && !segments.isEmpty() && (info == null || info.getDash() == null)) {
+            long total = 0L;
+            for (Object item : segments) {
+                if (item instanceof VideoSegmentModel) {
+                    long len = ((VideoSegmentModel) item).getLength();
+                    if (len > 0L) {
+                        total += len;
+                    }
+                }
+            }
+            if (total > 0L) {
+                return total;
+            }
+        }
+        ExoPlayer p = this.player;
+        if (p != null) {
+            long[] durs = windowDurations(p.getCurrentTimeline());
+            if (durs.length > 1) {
+                long sum = 0L;
+                for (long d : durs) {
+                    if (d > 0L) {
+                        sum += d;
+                    }
+                }
+                if (sum > 0L) {
+                    return sum;
+                }
+            }
+            if (p.getDuration() > 0L) {
+                return p.getDuration();
+            }
+        }
+        if (info != null && info.getDash() != null && info.getDash().getDuration() > 0L) {
+            return info.getDash().getDuration() * 1000L;
+        }
+        return 0L;
+    }
+
+    private long currentTitlePositionMs() {
+        ExoPlayer p = this.player;
+        if (p == null) {
+            return 0L;
+        }
+        long posMs = Math.max(0L, p.getContentPosition());
+        long[] durs = windowDurations(p.getCurrentTimeline());
+        if (durs.length <= 1) {
+            return posMs;
+        }
+        return PlaybackReloadPolicy.absolutePosition(durs, p.getCurrentMediaItemIndex(), posMs);
+    }
+
     private void jumpToAbsolutePositionMs(long targetMs) {
         ExoPlayer p = this.player;
         if (p == null) {
@@ -629,10 +751,10 @@ public final class VideoPlayerFragment extends Fragment {
     public final void onPlayerExtraMetadataLoaded(
             java.util.List<com.xx.blbl.network.response.ViewPointModel> viewPoints,
             com.xx.blbl.network.response.DmMaskInfoModel maskInfo) {
-        if (!isAdded() || this.controller.playbackType == 2) {
+        if (!isAdded() || getView() == null || this.playerView == null || this.controller.playbackType == 2) {
             return;
         }
-        long durMs = this.player != null && this.player.getDuration() > 0L ? this.player.getDuration() : 0L;
+        long durMs = currentTitleDurationMs(this.controller.installedPlayInfo);
         java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> chapters =
                 com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.toChapters(viewPoints, durMs);
         this.currentChapters = chapters;
@@ -663,10 +785,12 @@ public final class VideoPlayerFragment extends Fragment {
                 ? ident.bvid() : (current != null ? current.getBvid() : "");
         final String sourceKey = aid + ":" + cid + ":" + bvid;
         if (sourceKey.equals(this.pbpSourceKey)) {
+            refreshDanmakuMaskState(this.controller.dmMaskInfo);
             return;
         }
         this.pbpSourceKey = sourceKey;
         this.currentChapters = java.util.Collections.emptyList();
+        dismissAuxDialogs();
         cancelPbpCall();
         stopDanmakuMask();
         if (this.playerView != null) {
@@ -676,9 +800,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (this.controller.playbackType == 2 || cid <= 0L) {
             return;
         }
-        long durMs = (info != null && info.getDash() != null && info.getDash().getDuration() > 0L)
-                ? info.getDash().getDuration() * 1000L
-                : (this.player != null && this.player.getDuration() > 0L ? this.player.getDuration() : 0L);
+        long durMs = currentTitleDurationMs(info);
         this.pbpCall = com.xx.blbl.player.pbp.PbpClient.fetch(
                 aid, cid, bvid, durMs, com.xx.blbl.playback.pbp.PbpCurve.DEFAULT_MAX_BUCKETS,
                 curve -> this.mainHandler.post(() -> {
@@ -689,9 +811,16 @@ public final class VideoPlayerFragment extends Fragment {
                 }));
     }
 
+    private com.xx.blbl.danmaku.mask.DanmakuMaskController ensureDmMaskController() {
+        if (this.dmMaskController == null) {
+            this.dmMaskController = new com.xx.blbl.danmaku.mask.DanmakuMaskController();
+        }
+        return this.dmMaskController;
+    }
+
     private void refreshDanmakuMaskState(com.xx.blbl.network.response.DmMaskInfoModel maskInfo) {
         Context ctx = getContext();
-        if (ctx == null || this.controller.playbackType == 2
+        if (ctx == null || getView() == null || this.controller.playbackType == 2
                 || !com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.isEnabled(ctx)
                 || maskInfo == null || !maskInfo.hasMaskUrl()) {
             stopDanmakuMask();
@@ -700,16 +829,29 @@ public final class VideoPlayerFragment extends Fragment {
         String url = maskInfo.getMaskUrl();
         if (!url.equals(this.activeMaskUrl)) {
             this.activeMaskUrl = url;
-            this.dmMaskController.load(url);
+            ensureDmMaskController().load(url);
         }
+        syncDanmakuMaskLoop();
+    }
+
+    private void syncDanmakuMaskLoop() {
         this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
+        Context ctx = getContext();
+        if (!isAdded() || ctx == null || this.player == null || this.playerView == null
+                || this.controller.playbackType == 2
+                || this.activeMaskUrl == null
+                || !com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.isEnabled(ctx)) {
+            return;
+        }
         this.mainHandler.post(this.dmMaskUpdateTask);
     }
 
     private void stopDanmakuMask() {
         this.activeMaskUrl = null;
         this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
-        this.dmMaskController.clear();
+        if (this.dmMaskController != null) {
+            this.dmMaskController.clear();
+        }
         if (this.playerView != null) {
             this.playerView.clearDanmakuMask();
         }
@@ -720,16 +862,18 @@ public final class VideoPlayerFragment extends Fragment {
         if (!isAdded() || ctx == null || this.player == null || this.playerView == null
                 || this.controller.playbackType == 2
                 || !com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.isEnabled(ctx)
-                || this.activeMaskUrl == null) {
+                || this.activeMaskUrl == null || this.dmMaskController == null) {
             if (this.playerView != null) {
                 this.playerView.clearDanmakuMask();
             }
             return;
         }
-        long posMs = Math.max(0L, this.player.getCurrentPosition());
+        long posMs = currentTitlePositionMs();
         com.xx.blbl.danmaku.mask.DanmakuMaskParser.MaskFrame frame = this.dmMaskController.frameAt(posMs);
         this.playerView.setDanmakuMaskFrame(frame);
-        this.mainHandler.postDelayed(this.dmMaskUpdateTask, 80L);
+        if (this.player.isPlaying()) {
+            this.mainHandler.postDelayed(this.dmMaskUpdateTask, 80L);
+        }
     }
 
     public final boolean tryRecoverBehindLiveWindow() {
@@ -862,11 +1006,26 @@ public final class VideoPlayerFragment extends Fragment {
         eVar.selectedAudioQuality = (AudioQuality) obj;
         ExoPlayer f7 = uVar.player;
         long jH = f7 != null ? f7.getCurrentPosition() : 0L;
-        MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), videoUrl);
+        java.util.List<String> vidCands = eVar.lastSelectedVideoMedia != null
+                ? com.xx.blbl.playback.PlaybackCdn.candidateUrls(eVar.lastSelectedVideoMedia)
+                : java.util.Collections.singletonList(videoUrl);
+        if (vidCands.isEmpty()) {
+            vidCands = java.util.Collections.singletonList(videoUrl);
+        }
+        MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), vidCands);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
         String strE = eVar.selectDashAudioUrl();
         if (strE != null) {
-            MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), strE);
+            java.util.List<String> audCands = eVar.audioCandidateUrls(strE);
+            if (audCands.isEmpty()) {
+                audCands = java.util.Collections.singletonList(strE);
+            }
+            uVar.currentVideoCandidates = vidCands;
+            uVar.currentAudioCandidates = audCands;
+            uVar.currentMirrorOffset = 0;
+            uVar.onManualReloadSettled();
+            uVar.stallWatchdog.onNewTitleInstalled(android.os.SystemClock.elapsedRealtime(), false, vidCands.size());
+            MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
             kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
             ExoPlayer f8 = uVar.player;
             if (f8 != null) {
@@ -945,9 +1104,27 @@ public final class VideoPlayerFragment extends Fragment {
                 ExoPlayer f7 = uVar.player;
                 kotlin.jvm.internal.Intrinsics.checkNotNull(f7);
                 long jH = f7.getCurrentPosition();
-                MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), videoUrl);
+                java.util.List<String> vidCands = eVar.lastSelectedVideoMedia != null
+                        ? com.xx.blbl.playback.PlaybackCdn.candidateUrls(eVar.lastSelectedVideoMedia)
+                        : java.util.Collections.singletonList(videoUrl);
+                if (vidCands.isEmpty()) {
+                    vidCands = java.util.Collections.singletonList(videoUrl);
+                }
+                MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), vidCands);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 String strE = eVar.selectDashAudioUrl();
+                java.util.List<String> audCands = java.util.Collections.emptyList();
+                if (strE != null) {
+                    audCands = eVar.audioCandidateUrls(strE);
+                    if (audCands.isEmpty()) {
+                        audCands = java.util.Collections.singletonList(strE);
+                    }
+                }
+                uVar.currentVideoCandidates = vidCands;
+                uVar.currentAudioCandidates = audCands;
+                uVar.currentMirrorOffset = 0;
+                uVar.onManualReloadSettled();
+                uVar.stallWatchdog.onNewTitleInstalled(android.os.SystemClock.elapsedRealtime(), false, vidCands.size());
                 if (strE == null) {
                     ExoPlayer f8 = uVar.player;
                     if (f8 != null) {
@@ -968,7 +1145,7 @@ public final class VideoPlayerFragment extends Fragment {
                     }
                     return;
                 }
-                MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), strE);
+                MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
                 ExoPlayer f12 = uVar.player;
                 if (f12 != null) {
@@ -1117,6 +1294,12 @@ public final class VideoPlayerFragment extends Fragment {
     public final void onPause() {
         super.onPause();
         if (Build.VERSION.SDK_INT <= 23) {
+            this.liveViewActive = false;
+            this.controller.reloadSlot.cancel();
+            onManualReloadSettled();
+            this.controller.invalidateLiveSession(false);
+            cancelPbpCall();
+            this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
             ExoPlayer f7 = this.player;
             if (f7 != null) {
                 this.controller.resumePositionMs = f7.getCurrentPosition();
@@ -1149,10 +1332,9 @@ public final class VideoPlayerFragment extends Fragment {
     public final void onResume() {
         super.onResume();
         if (Build.VERSION.SDK_INT <= 23) {
+            this.liveViewActive = true;
             com.xx.blbl.player.PlaybackController eVar = this.controller;
-            if (eVar.liveStreamUrls != null) {
-                startLivePlayback();
-            }
+            eVar.resumeLivePlayback();
             // A stop may have interrupted a request for the part selected now:
             // reissue it once instead of installing the previous part's answer.
             // Only an installed answer for this same part may be resumed; a failed
@@ -1175,10 +1357,9 @@ public final class VideoPlayerFragment extends Fragment {
     public final void onStart() {
         super.onStart();
         if (Build.VERSION.SDK_INT > 23) {
+            this.liveViewActive = true;
             com.xx.blbl.player.PlaybackController eVar = this.controller;
-            if (eVar.liveStreamUrls != null) {
-                startLivePlayback();
-            }
+            eVar.resumeLivePlayback();
             // A stop may have interrupted a request for the part selected now:
             // reissue it once instead of installing the previous part's answer.
             // Only an installed answer for this same part may be resumed; a failed
@@ -1203,7 +1384,12 @@ public final class VideoPlayerFragment extends Fragment {
         // The player is released below; a reload answer that arrives while the page
         // is stopped must not recreate a player and start playback in the background.
         this.controller.reloadSlot.cancel();
+        onManualReloadSettled();
         if (Build.VERSION.SDK_INT > 23) {
+            this.liveViewActive = false;
+            this.controller.invalidateLiveSession(false);
+            cancelPbpCall();
+            this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
             ExoPlayer f7 = this.player;
             if (f7 != null) {
                 this.controller.resumePositionMs = f7.getCurrentPosition();
@@ -1238,6 +1424,8 @@ public final class VideoPlayerFragment extends Fragment {
         MyPlayerView myPlayerView3;
         com.xx.blbl.player.PlaybackController eVar = this.controller;
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(view, "view");
+        this.liveViewActive = true;
+        this.dmMaskController = new com.xx.blbl.danmaku.mask.DanmakuMaskController();
         MyPlayerView myPlayerView4 = (MyPlayerView) view.findViewById(com.xx.blbl.R.id.playerView);
         this.playerView = myPlayerView4;
         if (Build.VERSION.SDK_INT >= 26 && myPlayerView4 != null) {
@@ -1751,6 +1939,7 @@ public final class VideoPlayerFragment extends Fragment {
             if (plan.earlyReturn) {
                 if (reload != null) {
                     eVar.reloadSlot.fail(reloadSession);
+                    onManualReloadSettled();
                 }
                 return false;
             }
@@ -1807,6 +1996,7 @@ public final class VideoPlayerFragment extends Fragment {
                     }
                 } else {
                     eVar.reloadSlot.fail(reloadSession);
+                    onManualReloadSettled();
                 }
             } else {
                 // A fresh play starts the danmaku cursor and progress timer again; a
@@ -1868,7 +2058,8 @@ public final class VideoPlayerFragment extends Fragment {
             livePreviewView.clearSeekPreview();
             livePreviewView.clearHighEnergyAndChapters();
         }
-        if (isAdded()) {
+        if (isLiveViewActive() && this.controller.playbackType == 2) {
+            dismissAuxDialogs();
             setRelatedButtonVisible(false);
             if (isAdded() && (myPlayerView10 = this.playerView) != null) {
                 myPlayerView10.setShowHideOwnerInfo(false);
@@ -3085,11 +3276,11 @@ public final class VideoPlayerFragment extends Fragment {
         // Nothing this view asked for is still owed: a later view creation starts
         // its own request instead of replaying an interrupted one.
         eVar.cancelInterruptedOrdinaryRequest();
-        WebSocketEcho webSocketEcho = eVar.liveChatClient;
-        if (webSocketEcho != null) {
-            webSocketEcho.release();
-        }
-        eVar.liveChatClient = null;
+        this.liveViewActive = false;
+        onManualReloadSettled();
+        eVar.invalidateLiveSession(true);
+        eVar.clearSubtitleStateForNewSource();
+        dismissAuxDialogs();
         PlayerExoListener oVar = this.playerListener;
         if (oVar != null && (f7 = this.player) != null) {
             f7.removeListener(oVar);
@@ -3113,9 +3304,13 @@ public final class VideoPlayerFragment extends Fragment {
         if (constraintLayout != null) {
             constraintLayout.removeAllViews();
         }
+        this.pbpSourceKey = null;
         cancelPbpCall();
         stopDanmakuMask();
-        this.dmMaskController.release();
+        if (this.dmMaskController != null) {
+            this.dmMaskController.release();
+            this.dmMaskController = null;
+        }
         MyPlayerView myPlayerView = this.playerView;
         if (myPlayerView != null) {
             myPlayerView.clearSeekPreview();

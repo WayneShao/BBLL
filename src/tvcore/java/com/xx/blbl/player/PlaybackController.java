@@ -86,7 +86,9 @@ public final class PlaybackController {
     public long activeLiveChatRoomId = 0L;
     public final java.util.Set<String> triedLiveLineUrls = new java.util.LinkedHashSet<>();
     public int liveStreamRequestGen = 0;
+    public int liveChatRequestGen = 0;
     public int liveRequestedQn = 10000;
+    public DashMediaModel lastSelectedVideoMedia;
 
     /* renamed from: O, reason: collision with root package name */
     public float playbackSpeed;
@@ -671,6 +673,9 @@ public final class PlaybackController {
     }
 
     public final void requestPlayInfo() {
+        if (this.playbackType != 2) {
+            invalidateLiveSession(true);
+        }
         clearSubtitleStateForNewSource();
         // The request boundary is where a part change becomes visible: o5.e has
         // already rewritten VideoModel.cid in place, so the fragment gets an
@@ -876,6 +881,7 @@ public final class PlaybackController {
         }
         // A manual codec or audio switch installs this track too, so the applied state must
         // follow it; otherwise a reload would re-apply the codec that was playing before.
+        this.lastSelectedVideoMedia = selection.media;
         this.playbackVideo.record(selection, requested, true);
         String url = selection.url;
         return url == null ? "" : url;
@@ -1029,6 +1035,7 @@ public final class PlaybackController {
         // The token stays with the pre-requests below so their answers cannot
         // rewrite the page/episode model and rebuild the player for a newer page.
         SeekPreviewRequestToken seekPreviewRequest = beginSeekPreviewRequest(i7 == 0);
+        invalidateLiveSession(true);
         // Live playback has no ordinary play-info request; UGC and PGC start by
         // prefetching their page/episode list before the stream is fetched.
         enterOrdinaryStage(i7 == 2 ? ORDINARY_STAGE_NONE : ORDINARY_STAGE_PREFETCH);
@@ -1091,8 +1098,90 @@ public final class PlaybackController {
         }
     }
 
+    public final void invalidateLiveSession(boolean clearPlan) {
+        this.liveStreamRequestGen++;
+        this.liveChatRequestGen++;
+        WebSocketEcho socket = this.liveChatClient;
+        this.liveChatClient = null;
+        this.activeLiveChatRoomId = 0L;
+        if (socket != null) {
+            socket.release();
+        }
+        if (clearPlan) {
+            this.liveStreamPlan = null;
+            this.liveStreamUrls = null;
+            this.triedLiveLineUrls.clear();
+        }
+    }
+
+    public final boolean isLivePageForeground() {
+        VideoPlayerFragment frag = (VideoPlayerFragment) this.fragmentRef.get();
+        return frag != null && frag.isLiveViewActive();
+    }
+
+    public final boolean isLiveSessionCurrent(int expectedGen, long expectedRoomId) {
+        if (this.playbackType != 2 || expectedGen != this.liveStreamRequestGen || !isLivePageForeground()) {
+            return false;
+        }
+        VideoModel vm = this.currentVideo;
+        if (vm == null) {
+            return false;
+        }
+        if (expectedRoomId <= 0L || vm.getAid() == expectedRoomId) {
+            return true;
+        }
+        return this.liveStreamPlan != null && this.liveStreamPlan.getCanonicalRoomId() == expectedRoomId;
+    }
+
+    public final boolean isLiveChatSessionCurrent(int expectedChatGen, long expectedRoomId) {
+        return this.playbackType == 2
+                && expectedChatGen == this.liveChatRequestGen
+                && this.activeLiveChatRoomId > 0L
+                && this.activeLiveChatRoomId == expectedRoomId
+                && isLivePageForeground();
+    }
+
+    public final boolean resumeLivePlayback() {
+        if (this.playbackType != 2 || this.currentVideo == null || !isLivePageForeground()) {
+            return false;
+        }
+        VideoPlayerFragment frag = (VideoPlayerFragment) this.fragmentRef.get();
+        if (frag == null) {
+            return false;
+        }
+        long roomId = this.currentVideo.getAid();
+        if (this.liveStreamPlan != null && this.liveStreamPlan.hasPlayableLine()) {
+            long planRoom = this.liveStreamPlan.getCanonicalRoomId();
+            if (planRoom <= 0L || planRoom == roomId || roomId <= 0L) {
+                frag.startLivePlayback();
+                ensureLiveChatConnected(planRoom > 0L ? planRoom : roomId);
+                return true;
+            }
+        }
+        if (this.liveStreamUrls != null && !this.liveStreamUrls.isEmpty()) {
+            frag.startLivePlayback();
+            ensureLiveChatConnected(roomId);
+            return true;
+        }
+        if (roomId > 0L) {
+            requestLivePlayInfoV2(roomId, this.liveRequestedQn);
+            return true;
+        }
+        return false;
+    }
+
+    public static int mapLiveQnToV1Quality(int qn, int fallbackCode) {
+        if (qn <= 0) {
+            return fallbackCode > 0 ? fallbackCode : 4;
+        }
+        if (qn >= 10000) return 4;
+        if (qn >= 400) return 3;
+        if (qn >= 250) return 2;
+        return 1;
+    }
+
     public final void requestLivePlayInfoV2(long roomId, int qn) {
-        if (roomId <= 0L) {
+        if (this.playbackType != 2 || roomId <= 0L) {
             return;
         }
         int gen = ++this.liveStreamRequestGen;
@@ -1102,14 +1191,19 @@ public final class PlaybackController {
     }
 
     public final void requestLiveFallbackV1(long roomId, int expectedGen) {
-        if (expectedGen != this.liveStreamRequestGen || roomId <= 0L) {
+        if (!isLiveSessionCurrent(expectedGen, roomId) || roomId <= 0L) {
             return;
         }
-        network().getLiveUrl(roomId, this.selectedLiveQuality.getCode(),
+        int v1Quality = mapLiveQnToV1Quality(this.liveRequestedQn,
+                this.selectedLiveQuality != null ? this.selectedLiveQuality.getCode() : 4);
+        network().getLiveUrl(roomId, v1Quality,
                 StreamAndSubtitleCallback.forLiveV1(this, expectedGen, roomId));
     }
 
     public final void ensureLiveChatConnected(long canonicalRoomId) {
+        if (this.playbackType != 2 || !isLivePageForeground()) {
+            return;
+        }
         long targetRoom = canonicalRoomId > 0L
                 ? canonicalRoomId
                 : (this.currentVideo != null ? this.currentVideo.getAid() : 0L);
@@ -1119,10 +1213,12 @@ public final class PlaybackController {
         if (this.liveChatClient != null && this.activeLiveChatRoomId == targetRoom) {
             return;
         }
+        int chatGen = ++this.liveChatRequestGen;
         this.activeLiveChatRoomId = targetRoom;
         VideoModel chatModel = new VideoModel();
         chatModel.setAid(targetRoom);
-        network().getLiveChatRoomUrl(targetRoom, new EpisodeAndChatCallback(this, chatModel, 0));
+        network().getLiveChatRoomUrl(targetRoom,
+                EpisodeAndChatCallback.forLiveChat(this, chatModel, chatGen));
     }
 
     public final void switchLiveQuality(int qn) {

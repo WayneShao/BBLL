@@ -22,9 +22,17 @@ public final class SearchResultCallback implements NetResultCallback {
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final /* synthetic */ SearchFragment fragment;
 
+    /** Generation captured when the request was issued. */
+    public final int requestGen;
+
+    /** Keyword captured when the request was issued, not the current box text. */
+    public final String submittedKeyword;
+
     public /* synthetic */ SearchResultCallback(SearchFragment j7, int i4) {
         this.requestType = i4;
         this.fragment = j7;
+        this.requestGen = j7 == null ? 0 : j7.searchAllGen;
+        this.submittedKeyword = j7 == null || j7.currentKeyword == null ? "" : j7.currentKeyword;
     }
 
     private final void handleError(Throwable th) {
@@ -36,7 +44,10 @@ public final class SearchResultCallback implements NetResultCallback {
             case 0:
                 break;
             default:
-                this.fragment.setLoading(false);
+                SearchFragment failed = this.fragment;
+                if (failed != null && this.requestGen == failed.searchAllGen && failed.getView() != null) {
+                    failed.setLoading(false);
+                }
                 break;
         }
     }
@@ -71,14 +82,17 @@ public final class SearchResultCallback implements NetResultCallback {
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 SearchFragment j8 = this.fragment;
+                if (j8 == null || this.requestGen != j8.searchAllGen || j8.getView() == null) {
+                    return;
+                }
                 j8.setLoading(false);
-                SearchHistory.recordRecentSearch(j8.getIoScope(), j8.session, j8.recentKeywords, j8.currentKeyword);
+                SearchHistory.recordRecentSearch(j8.getIoScope(), j8.session, j8.recentKeywords, this.submittedKeyword);
                 if (baseResponse != null) {
                     SearchAllResponseData data = (SearchAllResponseData) baseResponse.getData();
                     if (data != null) {
                         Context context = j8.getContext();
                         if (context != null && j8.resultsPager != null) {
-                            j8.resultsPager.submit(context, j8.currentKeyword, data);
+                            j8.resultsPager.submit(context, this.submittedKeyword, data);
                             int curIdx = j8.resultViewPager != null ? j8.resultViewPager.getCurrentItem() : 0;
                             int vis = j8.resultsPager.isVideoTab(curIdx) ? android.view.View.VISIBLE : android.view.View.GONE;
                             if (j8.orderButton != null) j8.orderButton.setVisibility(vis);

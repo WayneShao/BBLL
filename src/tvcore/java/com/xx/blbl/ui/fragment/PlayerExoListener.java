@@ -39,6 +39,7 @@ public final class PlayerExoListener implements Player.Listener {
                 if (fragment.isAdded() && fragment.playerView != null) fragment.playerView.pauseDm();
                 if (fragment.clockView != null) fragment.clockView.setVisibility(View.VISIBLE);
             }
+            fragment.onPlayerIsPlayingChanged(player.isPlaying());
         }
         if (events.contains(Player.EVENT_PLAYER_ERROR)) {
             PlaybackException error = player.getPlayerError();
@@ -64,6 +65,16 @@ public final class PlayerExoListener implements Player.Listener {
             return;
         }
         fragment.onPlayerPlaybackStateChanged(playbackState);
+    }
+
+    @Override
+    public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+        if (!fragment.isAdded()) {
+            return;
+        }
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            fragment.onPlayerSeekDiscontinuity();
+        }
     }
 
     @Override

@@ -68,6 +68,9 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
 
     private var fetchGeneration: Int = 0
 
+    /** Set once a network response was applied; a late cache restore must not overwrite it. */
+    private var hasNetworkResult: Boolean = false
+
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (hidden) {
@@ -90,6 +93,11 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
         if (seriesType == 2) "followingSeriesCacheList" else "followingAnimationCacheList"
 
     override fun onCacheRestored(obj: Any) {
+        // A cache restore that lands after a real network page (or while a
+        // non-ALL filter is active) must not replace what is on screen.
+        if (followStatusFilter != FollowStatusFilter.ALL || hasNetworkResult || view == null) {
+            return
+        }
         if (obj is List<*>) {
             try {
                 adapter().replaceItems(obj)
@@ -227,6 +235,7 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
         if (gen != fetchGeneration) {
             return
         }
+        hasNetworkResult = true
         setLoading(false)
         val list = response?.data?.list
         if (list == null || list.isEmpty()) {
@@ -269,6 +278,13 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
         }
         setLoading(false)
         isLoadingMore = false
+    }
+
+    override fun onDestroyView() {
+        // Invalidate in-flight pages and drop the chip view before the tree goes away.
+        fetchGeneration++
+        statusButton = null
+        super.onDestroyView()
     }
 
     private fun adapter(): SeriesAdapter =

@@ -68,6 +68,12 @@ public final class StallWatchdog {
     private boolean playWhenReady;
     private boolean suppressed;
     private boolean inFlight;
+    /**
+     * A user reload owns the player until it finishes; the watchdog must not
+     * stack an automatic recovery attempt on top of it, no matter how long the
+     * reload takes.
+     */
+    private boolean manualReloadInFlight;
 
     private long lastProgressMs;
     /** A manual reload has no timestamp, so its clock starts at the next observation. */
@@ -97,6 +103,7 @@ public final class StallWatchdog {
         this.playWhenReady = false;
         this.suppressed = false;
         this.inFlight = false;
+        this.manualReloadInFlight = false;
         this.lastProgressMs = nowMs;
         this.clockResetPending = false;
         this.hasPositionBaseline = false;
@@ -114,6 +121,7 @@ public final class StallWatchdog {
         this.remainingCandidates = Math.max(0, remainingCandidates);
         this.buffering = false;
         this.inFlight = false;
+        this.manualReloadInFlight = false;
         this.lastProgressMs = nowMs;
         this.clockResetPending = false;
         this.hasPositionBaseline = false;
@@ -122,12 +130,30 @@ public final class StallWatchdog {
         clearRebufferWindow();
     }
 
-    /** A user-initiated reload wins over any queued watchdog attempt. */
+    /**
+     * A user-initiated reload wins over any queued watchdog attempt, and keeps
+     * winning until {@link #onManualReloadFinished(long)} or a new install
+     * arrives: the stall clock and rebuffer count start from zero afterwards.
+     */
     public void onManualReloadStarted() {
+        this.manualReloadInFlight = true;
         this.inFlight = false;
         this.buffering = false;
         this.lastProgressMs = 0L;
         this.clockResetPending = true;
+        this.hasPositionBaseline = false;
+        this.lastPositionMs = 0L;
+        this.lastBufferedPositionMs = 0L;
+        clearRebufferWindow();
+    }
+
+    /** The user reload completed; the next observation starts a fresh clock. */
+    public void onManualReloadFinished(long nowMs) {
+        this.manualReloadInFlight = false;
+        this.inFlight = false;
+        this.buffering = false;
+        this.lastProgressMs = nowMs;
+        this.clockResetPending = false;
         this.hasPositionBaseline = false;
         this.lastPositionMs = 0L;
         this.lastBufferedPositionMs = 0L;
@@ -206,7 +232,8 @@ public final class StallWatchdog {
                 || this.suppressed
                 || !this.buffering
                 || !this.playWhenReady
-                || this.inFlight) {
+                || this.inFlight
+                || this.manualReloadInFlight) {
             return NONE;
         }
         TriggerReason reason = TriggerReason.NONE;
@@ -259,26 +286,47 @@ public final class StallWatchdog {
 
     /**
      * Records a position/buffered-position advance and reports whether it was
-     * larger than {@link #PROGRESS_EPSILON_MS} since the previous sample.
+     * larger than {@link #PROGRESS_EPSILON_MS} since the baseline.
+     *
+     * <p>The baseline only moves when real progress exceeded the epsilon, so
+     * many tiny 100 ms buffer increments accumulate instead of each one quietly
+     * re-anchoring the baseline and hiding the progress. An expected regression
+     * (e.g. an unannounced seek) re-anchors without counting as progress.</p>
      */
     private boolean updateBaselines(long positionMs, long bufferedPositionMs) {
-        boolean advanced = false;
         if (!this.hasPositionBaseline) {
             this.hasPositionBaseline = true;
             this.lastPositionMs = positionMs;
             this.lastBufferedPositionMs = bufferedPositionMs;
             return false;
         }
-        boolean positionAdvanced = positionMs >= 0
-                && positionMs - this.lastPositionMs > PROGRESS_EPSILON_MS;
-        boolean bufferedAdvanced = bufferedPositionMs >= 0
-                && bufferedPositionMs - this.lastBufferedPositionMs > PROGRESS_EPSILON_MS;
-        advanced = positionAdvanced || bufferedAdvanced;
-        if (positionMs >= 0) {
-            this.lastPositionMs = positionMs;
+        boolean positionValid = positionMs >= 0L;
+        boolean bufferedValid = bufferedPositionMs >= 0L;
+        boolean positionRegressed = positionValid && positionMs < this.lastPositionMs;
+        boolean bufferedRegressed = bufferedValid
+                && bufferedPositionMs < this.lastBufferedPositionMs;
+        if (positionRegressed || bufferedRegressed) {
+            // Re-anchor to the new sample and do not count the jump as progress.
+            if (positionValid) {
+                this.lastPositionMs = positionMs;
+            }
+            if (bufferedValid) {
+                this.lastBufferedPositionMs = bufferedPositionMs;
+            }
+            return false;
         }
-        if (bufferedPositionMs >= 0) {
-            this.lastBufferedPositionMs = bufferedPositionMs;
+        boolean positionAdvanced = positionValid
+                && positionMs - this.lastPositionMs > PROGRESS_EPSILON_MS;
+        boolean bufferedAdvanced = bufferedValid
+                && bufferedPositionMs - this.lastBufferedPositionMs > PROGRESS_EPSILON_MS;
+        boolean advanced = positionAdvanced || bufferedAdvanced;
+        if (advanced) {
+            if (positionValid) {
+                this.lastPositionMs = positionMs;
+            }
+            if (bufferedValid) {
+                this.lastBufferedPositionMs = bufferedPositionMs;
+            }
         }
         return advanced;
     }

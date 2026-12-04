@@ -23,9 +23,17 @@ public final class LegacySearchCallback implements NetResultCallback, com.xx.blb
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final /* synthetic */ LegacySearchFragment fragment;
 
+    /** Generation captured when the request was issued. */
+    public final int requestGen;
+
+    /** Keyword captured when the request was issued, not the current box text. */
+    public final String submittedKeyword;
+
     public /* synthetic */ LegacySearchCallback(LegacySearchFragment b5, int i4) {
         this.requestType = i4;
         this.fragment = b5;
+        this.requestGen = b5 == null ? 0 : b5.searchAllGen;
+        this.submittedKeyword = b5 == null || b5.currentKeyword == null ? "" : b5.currentKeyword;
     }
 
     private final void handleError(Throwable th) {
@@ -53,7 +61,10 @@ public final class LegacySearchCallback implements NetResultCallback, com.xx.blb
             case 0:
                 break;
             default:
-                this.fragment.setLoading(false);
+                LegacySearchFragment failed = this.fragment;
+                if (failed != null && this.requestGen == failed.searchAllGen && failed.getView() != null) {
+                    failed.setLoading(false);
+                }
                 break;
         }
     }
@@ -77,15 +88,18 @@ public final class LegacySearchCallback implements NetResultCallback, com.xx.blb
             default:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 LegacySearchFragment b5 = this.fragment;
+                if (b5 == null || this.requestGen != b5.searchAllGen || b5.getView() == null) {
+                    return;
+                }
                 b5.setLoading(false);
                 b5.currentOrderIndex = 0;
-                SearchHistory.recordRecentSearch(b5.getIoScope(), b5.session, b5.recentKeywords, b5.currentKeyword);
+                SearchHistory.recordRecentSearch(b5.getIoScope(), b5.session, b5.recentKeywords, this.submittedKeyword);
                 if (baseResponse != null) {
                     SearchAllResponseData data = (SearchAllResponseData) baseResponse.getData();
                     if (data != null) {
                         Context context = b5.getContext();
                         if (context != null && b5.resultsPager != null) {
-                            b5.resultsPager.submit(context, b5.currentKeyword, data);
+                            b5.resultsPager.submit(context, this.submittedKeyword, data);
                         }
                         LinearLayoutCompat history = b5.hotSearchPanel;
                         if (history != null) {

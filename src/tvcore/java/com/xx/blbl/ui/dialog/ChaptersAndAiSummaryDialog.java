@@ -71,8 +71,10 @@ public final class ChaptersAndAiSummaryDialog {
     }
 
     /**
-     * Maps and filters {@code view_points} into chapter ranges. Entries without
-     * a positive range or a title are dropped before reaching the dialog.
+     * Maps and filters {@code view_points} into chapter ranges. The payload's
+     * {@code from}/{@code to} are seconds, so they are converted to milliseconds
+     * here exactly once; entries without a positive range or a title are
+     * dropped before reaching the dialog and the seek-bar markers.
      */
     public static List<PbpCurve.Chapter> toChapters(List<ViewPointModel> viewPoints, long durationMs) {
         if (viewPoints == null || viewPoints.isEmpty()) {
@@ -84,7 +86,7 @@ public final class ChaptersAndAiSummaryDialog {
                 continue;
             }
             chapters.add(new PbpCurve.Chapter(
-                    point.getFrom(), point.getTo(), point.getContent()));
+                    point.getFrom() * 1000L, point.getTo() * 1000L, point.getContent()));
         }
         return PbpCurve.filterChapters(chapters, durationMs);
     }
@@ -327,11 +329,27 @@ public final class ChaptersAndAiSummaryDialog {
                 partIndex++;
             }
         }
-        if (firstFocus[0] != null && firstFocus[0].isShown()) {
-            firstFocus[0].requestFocus();
-        } else {
-            closeView.requestFocus();
+        // The AI reply may arrive while the user is already browsing the chapter
+        // list or the outline; only install a default focus when nothing owns it.
+        if (!hasValidFocus(dialog)) {
+            if (firstFocus[0] != null && firstFocus[0].isShown()) {
+                firstFocus[0].requestFocus();
+            } else {
+                closeView.requestFocus();
+            }
         }
+    }
+
+    /** True when the dialog, or its content root, already owns a focused view. */
+    private static boolean hasValidFocus(AppCompatDialog dialog) {
+        if (dialog == null) {
+            return false;
+        }
+        if (dialog.getCurrentFocus() != null) {
+            return true;
+        }
+        View contentRoot = dialog.findViewById(android.R.id.content);
+        return contentRoot != null && contentRoot.findFocus() != null;
     }
 
     private static void deliver(Handler main, boolean[] closed, boolean[] delivered,

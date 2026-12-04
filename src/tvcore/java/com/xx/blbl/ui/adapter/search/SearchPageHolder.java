@@ -72,7 +72,8 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
 
     private com.xx.blbl.ui.adapter.video.SeriesCardAdapter userAdapter;
 
-    private int page = 1;
+    /** Last page whose response was committed; starts at 0 so the first request is page 1. */
+    private int loadedPage = 0;
 
     private boolean canLoadMore = true;
 
@@ -86,7 +87,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         View found = view.findViewById(R.id.recyclerView);
         this.recyclerView = (RecyclerView) found;
         this.layoutManager = new WrapContentGirdLayoutManager(view.getContext(), 4);
-        this.page = 1;
+        this.loadedPage = 0;
         this.canLoadMore = true;
         this.type = SearchType.Video;
         this.order = "totalrank";
@@ -101,7 +102,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
                         canLoadMore)) {
                     return;
                 }
-                loadPage(page + 1);
+                loadPage(loadedPage + 1);
             }
         });
     }
@@ -122,7 +123,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.type = type;
         this.duration = type == SearchType.Video ? Math.max(0, duration) : 0;
         this.tids = type == SearchType.Video ? Math.max(0, tids) : 0;
-        this.page = 1;
+        this.loadedPage = 0;
         this.canLoadMore = true;
         this.loading = false;
         this.requestGen++;
@@ -133,7 +134,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         if (list != null && this.duration == 0 && this.tids == 0) {
             this.videoAdapter.replaceItems(list);
         }
-        loadPage(1);
+        loadPage(loadedPage + 1);
     }
 
     /** Shipped {@code p153y5.d.a}: animation and film tabs (span 6, adapter 3). */
@@ -143,7 +144,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.type = type;
         this.duration = 0;
         this.tids = 0;
-        this.page = 1;
+        this.loadedPage = 0;
         this.canLoadMore = true;
         this.loading = false;
         this.requestGen++;
@@ -153,7 +154,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.movieAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.movieAdapter);
         this.movieAdapter.replaceItems(list);
-        loadPage(1);
+        loadPage(loadedPage + 1);
     }
 
     /** User tab, shipped inline in {@code p031e5.j.onBindViewHolder} (span 6, adapter 4). */
@@ -163,7 +164,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.type = SearchType.User;
         this.duration = 0;
         this.tids = 0;
-        this.page = 1;
+        this.loadedPage = 0;
         this.canLoadMore = true;
         this.loading = false;
         this.requestGen++;
@@ -173,7 +174,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.userAdapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(adapterModeFor(SearchType.User));
         this.userAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.userAdapter);
-        loadPage(1);
+        loadPage(loadedPage + 1);
     }
 
     /** Request a specific page; page counter advances only on successful response. */
@@ -291,7 +292,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
                 InAppToast.show(context, context.getString(R.string.search_empty), 0);
                 return;
             }
-            page = requestedPage;
+            loadedPage = requestedPage;
             canLoadMore = canLoadMoreAfter(result.size());
             if (adapter == null) {
                 return;

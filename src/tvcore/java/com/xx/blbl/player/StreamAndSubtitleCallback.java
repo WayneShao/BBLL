@@ -139,8 +139,11 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
     public void onFailure(Throwable th) {
         switch (this.requestType) {
             case 0:
+                if (this.liveRequestGen >= 0 && !this.controller.isLiveSessionCurrent(this.liveRequestGen, this.liveRoomId)) {
+                    break;
+                }
                 VideoPlayerFragment uVar = (VideoPlayerFragment) this.controller.fragmentRef.get();
-                if (uVar != null) {
+                if (uVar != null && uVar.isLiveViewActive() && this.controller.playbackType == 2) {
                     uVar.showPlaybackError(String.valueOf(th != null ? th.getMessage() : null));
                 }
                 break;
@@ -167,9 +170,13 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                 break;
             case 8:
                 this.controller.reloadSlot.fail(this.reloadSession);
+                VideoPlayerFragment reloadFrag = (VideoPlayerFragment) this.controller.fragmentRef.get();
+                if (reloadFrag != null) {
+                    reloadFrag.onManualReloadSettled();
+                }
                 break;
             case 9:
-                if (this.liveRequestGen == this.controller.liveStreamRequestGen) {
+                if (this.controller.isLiveSessionCurrent(this.liveRequestGen, this.liveRoomId)) {
                     this.controller.requestLiveFallbackV1(this.liveRoomId, this.liveRequestGen);
                 }
                 break;
@@ -202,7 +209,11 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
             case 0:
                 BaseResponse baseResponse = (BaseResponse) obj;
                 PlaybackController eVar = this.controller;
-                if (this.liveRequestGen >= 0 && this.liveRequestGen != eVar.liveStreamRequestGen) {
+                if (this.liveRequestGen >= 0) {
+                    if (!eVar.isLiveSessionCurrent(this.liveRequestGen, this.liveRoomId)) {
+                        break;
+                    }
+                } else if (eVar.playbackType != 2 || !eVar.isLivePageForeground()) {
                     break;
                 }
                 if (baseResponse != null && (livePlayUrlDataModel = (LivePlayUrlDataModel) baseResponse.getData()) != null && (durl = livePlayUrlDataModel.getDurl()) != null && !durl.isEmpty()) {
@@ -214,14 +225,30 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                             fallbackLines.add(new com.xx.blbl.playback.live.LiveStreamPlan.LineOption("线路 " + (fallbackLines.size() + 1), "", u));
                         }
                     }
-                    java.util.List<com.xx.blbl.playback.live.LiveStreamPlan.QualityOption> fallbackQualities = java.util.Arrays.asList(
-                            new com.xx.blbl.playback.live.LiveStreamPlan.QualityOption(10000, "原画"),
-                            new com.xx.blbl.playback.live.LiveStreamPlan.QualityOption(400, "蓝光"),
-                            new com.xx.blbl.playback.live.LiveStreamPlan.QualityOption(250, "超清"),
-                            new com.xx.blbl.playback.live.LiveStreamPlan.QualityOption(150, "高清"));
+                    int actualQn = livePlayUrlDataModel.getCurrent_qn() > 0
+                            ? livePlayUrlDataModel.getCurrent_qn()
+                            : (livePlayUrlDataModel.getCurrent_quality() > 0
+                                    ? livePlayUrlDataModel.getCurrent_quality()
+                                    : eVar.liveRequestedQn);
+                    java.util.ArrayList<com.xx.blbl.playback.live.LiveStreamPlan.QualityOption> fallbackQualities = new java.util.ArrayList<>();
+                    List<com.xx.blbl.model.live.LiveQualityModel> qDesc = livePlayUrlDataModel.getQuality_description();
+                    if (qDesc != null) {
+                        for (com.xx.blbl.model.live.LiveQualityModel qm : qDesc) {
+                            if (qm != null && qm.getQn() > 0) {
+                                String label = !android.text.TextUtils.isEmpty(qm.getDesc())
+                                        ? qm.getDesc()
+                                        : com.xx.blbl.player.live.LivePlayInfoParser.qualityLabel(qm.getQn());
+                                fallbackQualities.add(new com.xx.blbl.playback.live.LiveStreamPlan.QualityOption(qm.getQn(), label));
+                            }
+                        }
+                    }
+                    if (fallbackQualities.isEmpty() && actualQn > 0) {
+                        fallbackQualities.add(new com.xx.blbl.playback.live.LiveStreamPlan.QualityOption(
+                                actualQn, com.xx.blbl.player.live.LivePlayInfoParser.qualityLabel(actualQn)));
+                    }
                     long fallbackRoom = this.liveRoomId > 0L ? this.liveRoomId : (eVar.currentVideo != null ? eVar.currentVideo.getAid() : 0L);
                     eVar.liveStreamPlan = new com.xx.blbl.playback.live.LiveStreamPlan(
-                            fallbackRoom, 1, eVar.liveRequestedQn, fallbackQualities, fallbackLines, 0);
+                            fallbackRoom, 1, actualQn, fallbackQualities, fallbackLines, 0);
                     com.xx.blbl.playback.live.LiveStreamPlan.LineOption firstLine = eVar.liveStreamPlan.getSelectedLine();
                     if (firstLine != null) {
                         eVar.triedLiveLineUrls.add(firstLine.getUrl());
@@ -245,7 +272,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
             case 9:
                 BaseResponse v2Resp = (BaseResponse) obj;
                 PlaybackController ctrlV2 = this.controller;
-                if (this.liveRequestGen != ctrlV2.liveStreamRequestGen) {
+                if (!ctrlV2.isLiveSessionCurrent(this.liveRequestGen, this.liveRoomId)) {
                     break;
                 }
                 if (v2Resp != null && v2Resp.getCode() == 0

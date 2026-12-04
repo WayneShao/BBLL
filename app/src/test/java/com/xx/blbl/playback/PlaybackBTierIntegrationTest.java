@@ -104,4 +104,13 @@ public class PlaybackBTierIntegrationTest {
             assertTrue(R.id.button_dynamic_type != 0);
         }
     }
+
+    @Test
+    public void liveV1QualityMappingMatchesExpectedTiers() {
+        assertEquals(4, com.xx.blbl.player.PlaybackController.mapLiveQnToV1Quality(10000, 1));
+        assertEquals(3, com.xx.blbl.player.PlaybackController.mapLiveQnToV1Quality(400, 1));
+        assertEquals(2, com.xx.blbl.player.PlaybackController.mapLiveQnToV1Quality(250, 1));
+        assertEquals(1, com.xx.blbl.player.PlaybackController.mapLiveQnToV1Quality(150, 4));
+        assertEquals(3, com.xx.blbl.player.PlaybackController.mapLiveQnToV1Quality(0, 3));
+    }
 }

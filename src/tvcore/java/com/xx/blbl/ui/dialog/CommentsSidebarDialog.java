@@ -452,7 +452,7 @@ public final class CommentsSidebarDialog {
             } else if (total <= 0) {
                 total = items.size();
             }
-            cursor = response.nextOffset();
+            cursor = response.isEnd() ? null : response.nextOffset();
             // A page that repeats known rpids, or an empty page, would make
             // "load more" spin forever; stop paging even if the cursor is set.
             if (page.isEmpty() || (append && newItems == 0)) {
@@ -483,6 +483,9 @@ public final class CommentsSidebarDialog {
 
         void renderList() {
             list.removeAllViews();
+            // Rows (and their ReplyGroups) are rebuilt from scratch; stale groups
+            // must not survive in the back-collapse stack.
+            expandedGroups.clear();
             timestampIndex = 0;
             commentIndex = 0;
             if (items.isEmpty()) {
@@ -686,35 +689,59 @@ public final class CommentsSidebarDialog {
                 loading = true;
                 failed = false;
                 final int gen = ++generation;
+                final int panelGen = Panel.this.generation;
                 try {
                     source.loadReplies(root.effectiveRpid(), page, new ReplyCallback() {
                         @Override
                         public void onReplies(VideoCommentsResponse response) {
-                            runOnMain(() -> applyReplies(gen, response));
+                            runOnMain(() -> applyReplies(panelGen, gen, page, response));
                         }
 
                         @Override
                         public void onError() {
-                            runOnMain(() -> failReplies(gen));
+                            runOnMain(() -> failReplies(panelGen, gen));
                         }
                     });
                 } catch (RuntimeException error) {
-                    failReplies(gen);
+                    failReplies(panelGen, gen);
                 }
             }
 
-            void applyReplies(int gen, VideoCommentsResponse response) {
-                if (gen != generation) {
+            void applyReplies(int panelGen, int gen, int page, VideoCommentsResponse response) {
+                // Both the reply generation and the main panel generation must
+                // still be current: a sort reload invalidates every open thread.
+                if (panelGen != Panel.this.generation || gen != generation) {
                     return;
                 }
                 loading = false;
                 if (response == null || response.getCode() != 0) {
-                    failReplies(gen);
+                    failReplies(panelGen, gen);
                     return;
                 }
-                List<CommentItemModel> page = response.collectPinnedAndReplies();
-                replies.clear();
-                replies.addAll(page);
+                List<CommentItemModel> loaded = response.collectPinnedAndReplies();
+                if (page <= 1) {
+                    replies.clear();
+                    replies.addAll(loaded);
+                } else {
+                    // Later pages append; the endpoint can repeat pinned replies,
+                    // so de-duplicate by rpid instead of replacing the list.
+                    Set<String> seen = new HashSet<>();
+                    for (CommentItemModel existing : replies) {
+                        String id = existing == null ? "" : existing.effectiveRpid();
+                        if (!id.isEmpty()) {
+                            seen.add(id);
+                        }
+                    }
+                    for (CommentItemModel item : loaded) {
+                        if (item == null) {
+                            continue;
+                        }
+                        String id = item.effectiveRpid();
+                        if (id.isEmpty() || seen.add(id)) {
+                            replies.add(item);
+                        }
+                    }
+                }
                 failed = false;
                 loadedFromSource = true;
                 nextPage = nextReplyPage(response);
@@ -722,8 +749,8 @@ public final class CommentsSidebarDialog {
                 renderReplies();
             }
 
-            void failReplies(int gen) {
-                if (gen != generation) {
+            void failReplies(int panelGen, int gen) {
+                if (panelGen != Panel.this.generation || gen != generation) {
                     return;
                 }
                 loading = false;

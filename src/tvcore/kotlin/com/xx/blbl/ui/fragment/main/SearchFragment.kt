@@ -112,6 +112,14 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
     @JvmField
     var currentKeyword: String = ""
 
+    /**
+     * Generation of the in-flight "search all" request. Incremented on every
+     * submission and invalidated in [onDestroyView]; a response whose captured
+     * generation no longer matches must not touch history or the result pager.
+     */
+    @JvmField
+    var searchAllGen: Int = 0
+
     /** Recent searches, oldest first; also the cache payload. */
     @JvmField
     val recentKeywords: ArrayList<String> = ArrayList()
@@ -277,6 +285,7 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
     /** Submits [currentKeyword] to the search endpoint, or reports the missing keyword. */
     override fun onSubmitSearch() {
         if (currentKeyword.isNotEmpty()) {
+            searchAllGen++
             networkManager.value.searchAll(currentKeyword, SearchResultCallback(this, 1).asCallback())
             return
         }
@@ -324,12 +333,15 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
     }
 
     override fun onDestroyView() {
+        searchAllGen++
         resultViewPager?.let { pager ->
             pager.removeCallbacks(openInitialKeyword)
             pager.unregisterOnPageChangeCallback(showSortOnFirstPage)
         }
         tabs?.detach()
         tabs = null
+        filterButton = null
+        filterTextView = null
         super.onDestroyView()
     }
 

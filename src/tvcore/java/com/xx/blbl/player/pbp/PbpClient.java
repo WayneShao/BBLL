@@ -5,7 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.xx.blbl.playback.pbp.PbpCurve;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -14,6 +16,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import okio.BufferedSource;
 
 /**
  * Isolated loader for Bilibili's PBP ("high energy") curve.
@@ -38,6 +41,12 @@ public final class PbpClient {
                     + "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
     private static final String REFERER_PREFIX = "https://www.bilibili.com/video/";
     private static final double DEFAULT_STEP_SEC = 1.0;
+
+    /** Hard cap on the response sample; a PBP payload is far smaller in practice. */
+    private static final long MAX_BODY_BYTES = 1024L * 1024L;
+
+    /** Refuse absurd {@code events.default} arrays before allocating a double[]. */
+    private static final int MAX_DEFAULT_SAMPLES = 50_000;
 
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
             .connectTimeout(4, TimeUnit.SECONDS)
@@ -95,7 +104,11 @@ public final class PbpClient {
                         return;
                     }
                     ResponseBody body = res.body();
-                    String text = body == null ? "" : body.string();
+                    String text = readBodyCapped(body);
+                    if (text == null) {
+                        listener.onCurve(null);
+                        return;
+                    }
                     listener.onCurve(parseJson(text, durationMs, maxBuckets));
                 } catch (Exception ignored) {
                     if (!finished.isCanceled()) {
@@ -105,6 +118,31 @@ public final class PbpClient {
             }
         });
         return call;
+    }
+
+    /**
+     * Reads the body incrementally and stops once {@link #MAX_BODY_BYTES} is
+     * exceeded, instead of buffering an unbounded {@code body.string()}.
+     *
+     * @return the decoded text, or {@code null} when the body is too large
+     */
+    private static String readBodyCapped(ResponseBody body) throws IOException {
+        if (body == null) {
+            return "";
+        }
+        BufferedSource source = body.source();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        long total = 0L;
+        int read;
+        while ((read = source.read(chunk, 0, chunk.length)) != -1) {
+            total += read;
+            if (total > MAX_BODY_BYTES) {
+                return null;
+            }
+            out.write(chunk, 0, read);
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
     /** Fixed HTTPS URL, exposed for tests and for logging without secrets. */
@@ -164,7 +202,8 @@ public final class PbpClient {
                     continue;
                 }
                 JsonArray defaults = asArray(events.get("default"));
-                if (defaults == null || defaults.size() < 2) {
+                if (defaults == null || defaults.size() < 2
+                        || defaults.size() > MAX_DEFAULT_SAMPLES) {
                     continue;
                 }
                 double[] samples = new double[defaults.size()];

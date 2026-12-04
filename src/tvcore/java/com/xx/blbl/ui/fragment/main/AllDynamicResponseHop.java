@@ -25,17 +25,28 @@ public final class AllDynamicResponseHop extends SuspendLambda implements Functi
     final BaseResponse<AllDynamicResponse> $response;
     int label;
     final DynamicTabFragment this$0;
+    final int requestGen;
+    final int requestedPage;
 
     /* JADX WARN: 'super' call moved to the top of the method (can break code semantics) */
     public AllDynamicResponseHop(BaseResponse baseResponse, DynamicTabFragment lVar, Continuation eVar) {
+        this(baseResponse, lVar, lVar == null ? 0 : lVar.dynamicRequestGen,
+                lVar == null ? 1 : lVar.videoPage, eVar);
+    }
+
+    public AllDynamicResponseHop(BaseResponse baseResponse, DynamicTabFragment lVar,
+            int requestGen, int requestedPage, Continuation eVar) {
         super(2, eVar);
         this.$response = baseResponse;
         this.this$0 = lVar;
+        this.requestGen = requestGen;
+        this.requestedPage = requestedPage;
     }
 
     @Override // kotlin.coroutines.jvm.internal.BaseContinuationImpl
     public final Continuation create(Object obj, Continuation<?> eVar) {
-        return new AllDynamicResponseHop(this.$response, this.this$0, eVar);
+        return new AllDynamicResponseHop(this.$response, this.this$0, this.requestGen,
+                this.requestedPage, eVar);
     }
 
     @Override // kotlin.jvm.functions.Function2
@@ -55,10 +66,13 @@ public final class AllDynamicResponseHop extends SuspendLambda implements Functi
             throw new IllegalStateException("call to 'resume' before 'invoke' with coroutine");
         }
         ResultKt.throwOnFailure(obj);
+        DynamicTabFragment lVar = this.this$0;
+        if (!lVar.isDynamicRequestActive(this.requestGen)) {
+            return Unit.INSTANCE;
+        }
         BaseResponse<AllDynamicResponse> baseResponse = this.$response;
         if (baseResponse != null && (data2 = baseResponse.getData()) != null && (items = data2.getItems()) != null) {
-            DynamicTabFragment lVar = this.this$0;
-            if (lVar.videoPage == 1) {
+            if (this.requestedPage == 1) {
                 DynamicVideoAdapter adapter = lVar.videoAdapter;
                 if (adapter != null) {
                     adapter.replace(items);
@@ -77,10 +91,12 @@ public final class AllDynamicResponseHop extends SuspendLambda implements Functi
         }
         BaseResponse<AllDynamicResponse> baseResponse2 = this.$response;
         if (baseResponse2 != null && (data = baseResponse2.getData()) != null) {
-            this.this$0.dynamicOffset = data.getOffset();
+            lVar.dynamicOffset = data.getOffset();
+            // Commit the page only after a successful response.
+            lVar.videoPage = this.requestedPage;
         }
-        this.this$0.setLoading(false);
-        this.this$0.isLoadingVideos = false;
+        lVar.setLoading(false);
+        lVar.isLoadingVideos = false;
         return Unit.INSTANCE;
     }
 }

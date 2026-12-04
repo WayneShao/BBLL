@@ -8,8 +8,9 @@ import java.io.Serializable;
  *
  * <p>The fields are optional and tolerate both missing members and {@code null}
  * strings: every getter returns a stable value even when Gson only populated a
- * subset of the JSON object. {@code from}/{@code to} are milliseconds relative
- * to the start of the video.</p>
+ * subset of the JSON object. {@code from}/{@code to} are <strong>seconds</strong>
+ * relative to the start of the video, as returned by
+ * {@code /x/player/wbi/v2}; the UI converts them to milliseconds once.</p>
  */
 public final class ViewPointModel implements Serializable {
 

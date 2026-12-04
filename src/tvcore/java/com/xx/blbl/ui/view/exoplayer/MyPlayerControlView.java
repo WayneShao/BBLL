@@ -237,6 +237,11 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             }
             if (Intrinsics.areEqual(MyPlayerControlView.this.liveSettingButton, view)) {
                 MyPlayerControlView.this.controlViewLayoutManager.removeHideCallbacks();
+                OnVideoSettingChangeListener liveListener = MyPlayerControlView.this.onVideoSettingChangeListener;
+                if (liveListener != null) {
+                    liveListener.onLiveOptionsClick();
+                    return;
+                }
                 MyPlayerControlView myPlayerControlView2 = MyPlayerControlView.this;
                 myPlayerControlView2.displaySettingsWindow(myPlayerControlView2.liveQualityAdapter);
                 return;

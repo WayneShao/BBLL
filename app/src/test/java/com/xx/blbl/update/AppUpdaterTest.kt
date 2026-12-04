@@ -150,6 +150,59 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun android9NullSigningInfoFallsBackToLegacySignatures() {
+        val bytes = "bbll-tv-verified-api28".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 128L, "1.5.6", bytes)
+        val fakeSource = object : AppUpdateSource {
+            override fun latest(): AppUpdate = served
+            override fun download(update: AppUpdate, file: File, progress: (Int) -> Unit) {
+                file.parentFile?.mkdirs()
+                file.writeBytes(bytes)
+                progress(100)
+            }
+            override fun cancel() {}
+            override fun close() {}
+        }
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+
+        val apkPath = File(activity.cacheDir, "updates/update.apk").path
+        val spm: ShadowPackageManager = shadowOf(activity.packageManager)
+        val sig = "30820122300d06092a864886f70d01010105000382010f00"
+        val installed = buildPackageInfo(activity.packageName, 127L, "1.5.5", "tv", sig).apply {
+            signingInfo = null
+        }
+        val candidate = buildPackageInfo(activity.packageName, 128L, "1.5.6", "tv", sig).apply {
+            signingInfo = null
+        }
+        spm.installPackage(installed)
+        spm.setPackageArchiveInfo(apkPath, candidate)
+
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { true },
+            repository = fakeSource,
+            installedVersionCode = 127L,
+            installedVersionName = "1.5.5",
+            variantKey = "tv",
+        )
+        try {
+            updater.resume()
+            updater.manual(null)
+            waitFor {
+                val dlg = ShadowDialog.getLatestDialog() as? AlertDialog
+                dlg != null && dlg.getButton(DialogInterface.BUTTON_POSITIVE)?.text == "安装新版"
+            }
+            val dlg = ShadowDialog.getLatestDialog() as AlertDialog
+            assertEquals("安装新版", dlg.getButton(DialogInterface.BUTTON_POSITIVE).text.toString())
+        } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun verifiedApkMatchesChannelAndSignatureAndDoesNotPromptWhilePlaying() {
         val bytes = "bbll-tv-verified-155".toByteArray()
         val served = fakeUpdate(UpdateVariant.TV, 127L, "1.5.5", bytes)

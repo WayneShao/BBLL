@@ -32,6 +32,19 @@ public final class PlaybackRuntimeConfig {
 
     private static volatile Profile activeProfile = Profile.C_MYBV;
 
+    /** Preset default: BiliSail/myBV fast start-up. */
+    private static final int DEFAULT_BUFFER_FOR_PLAYBACK_MS = 1_000;
+    private static final int DEFAULT_BUFFER_AFTER_REBUFFER_MS = 2_000;
+
+    private static final int MIN_BUFFER_FOR_PLAYBACK_MS = 250;
+    private static final int MAX_BUFFER_FOR_PLAYBACK_MS = 5_000;
+    private static final int MIN_BUFFER_AFTER_REBUFFER_MS = 500;
+    private static final int MAX_BUFFER_AFTER_REBUFFER_MS = 10_000;
+
+    private static volatile int bufferForPlaybackMs = DEFAULT_BUFFER_FOR_PLAYBACK_MS;
+    private static volatile int bufferForPlaybackAfterRebufferMs =
+            DEFAULT_BUFFER_AFTER_REBUFFER_MS;
+
     private PlaybackRuntimeConfig() {}
 
     public static void reload(@Nullable Context context) {
@@ -98,6 +111,37 @@ public final class PlaybackRuntimeConfig {
 
     public static boolean useFastLoadControl() {
         return activeProfile != Profile.A_BASELINE;
+    }
+
+    /**
+     * Applies the user buffer preset. The start-up threshold is clamped to
+     * 250..5000ms and the post-rebuffer threshold to 500..10000ms, never below
+     * the start-up threshold: a preset must not be able to make a resume
+     * stricter than a cold start.
+     */
+    public static void setBufferPresetMs(int startupMs, int rebufferMs) {
+        int startup = clamp(startupMs, MIN_BUFFER_FOR_PLAYBACK_MS, MAX_BUFFER_FOR_PLAYBACK_MS);
+        int rebuffer = clamp(
+                rebufferMs, MIN_BUFFER_AFTER_REBUFFER_MS, MAX_BUFFER_AFTER_REBUFFER_MS);
+        if (rebuffer < startup) {
+            rebuffer = startup;
+        }
+        bufferForPlaybackMs = startup;
+        bufferForPlaybackAfterRebufferMs = rebuffer;
+    }
+
+    public static int getBufferForPlaybackMs() {
+        return bufferForPlaybackMs;
+    }
+
+    public static int getBufferForPlaybackAfterRebufferMs() {
+        return bufferForPlaybackAfterRebufferMs;
+    }
+
+    private static int clamp(int value, int min, int max) {
+        if (value < min) return min;
+        if (value > max) return max;
+        return value;
     }
 
     public static boolean useDirectStartPosition() {

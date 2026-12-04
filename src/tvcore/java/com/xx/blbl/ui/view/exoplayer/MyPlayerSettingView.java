@@ -56,8 +56,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private static final int SETTINGS_SKIP_SETTINGS = 11;
     private static final int SETTINGS_SLEEP_TIMER = 12;
     private static final int SETTINGS_INCOGNITO = 13;
+    private static final int SETTINGS_AUDIO_CONTROL = 14;
     private String skipSummary;
     private String sleepTimerSummary;
+    private String audioControlSummary;
     private List<? extends AudioQuality> audioQualities;
     private AudioQuality currentAudioQuality;
     private int currentScreenRatio;
@@ -163,6 +165,9 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             case SETTINGS_INCOGNITO:
                 if (onPlayerSettingChange != null) onPlayerSettingChange.onIncognitoToggle();
                 break;
+            case SETTINGS_AUDIO_CONTROL:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onAudioControl();
+                break;
         }
     }
 
@@ -232,6 +237,11 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         refreshDynamicMenuValues();
     }
 
+    public final void setAudioControlSummary(String summary) {
+        this.audioControlSummary = summary;
+        refreshDynamicMenuValues();
+    }
+
     private String formatSkipSummaryValue() {
         if (this.skipSummary != null && !this.skipSummary.isEmpty()) {
             return this.skipSummary;
@@ -252,6 +262,16 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 : com.xx.blbl.R.string.incognito_off);
     }
 
+    private String formatAudioControlSummaryValue() {
+        if (this.audioControlSummary != null && !this.audioControlSummary.isEmpty()) {
+            return this.audioControlSummary;
+        }
+        int pct = com.xx.blbl.player.AudioControlPreferences.getVolumePercent(getContext());
+        boolean norm = com.xx.blbl.player.AudioControlPreferences.isLoudnessNormalizationEnabled(getContext());
+        String base = pct + "%";
+        return norm ? (base + " · " + getContext().getString(com.xx.blbl.R.string.audio_control_loudness_short)) : base;
+    }
+
     /** Refreshes the dynamic subtitle summaries for diagnostics, subtitle style, skip, sleep, incognito, and danmaku options. */
     public final void refreshDynamicMenuValues() {
         String diag = formatDiagnosticsSummary();
@@ -259,8 +279,24 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         String skip = formatSkipSummaryValue();
         String sleep = formatSleepTimerSummaryValue();
         String incognito = formatIncognitoSummaryValue();
+        String audioCtrl = formatAudioControlSummaryValue();
         String dmDisplay = formatDanmakuDisplaySummary();
-        if (this.mainSettingList.size() > SETTINGS_INCOGNITO) {
+        if (this.mainSettingList.size() > SETTINGS_AUDIO_CONTROL) {
+            this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
+            this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
+            this.mainSettingList.get(SETTINGS_SKIP_SETTINGS).setShowValue(skip);
+            this.mainSettingList.get(SETTINGS_SLEEP_TIMER).setShowValue(sleep);
+            this.mainSettingList.get(SETTINGS_INCOGNITO).setShowValue(incognito);
+            this.mainSettingList.get(SETTINGS_AUDIO_CONTROL).setShowValue(audioCtrl);
+            if (this.menuLevel == 1 && this.mainAdapter != null) {
+                this.mainAdapter.updateItemValue(SETTINGS_DIAGNOSTICS, diag);
+                this.mainAdapter.updateItemValue(SETTINGS_SUBTITLE_APPEARANCE, sub);
+                this.mainAdapter.updateItemValue(SETTINGS_SKIP_SETTINGS, skip);
+                this.mainAdapter.updateItemValue(SETTINGS_SLEEP_TIMER, sleep);
+                this.mainAdapter.updateItemValue(SETTINGS_INCOGNITO, incognito);
+                this.mainAdapter.updateItemValue(SETTINGS_AUDIO_CONTROL, audioCtrl);
+            }
+        } else if (this.mainSettingList.size() > SETTINGS_INCOGNITO) {
             this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
             this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
             this.mainSettingList.get(SETTINGS_SKIP_SETTINGS).setShowValue(skip);
@@ -495,6 +531,8 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 com.xx.blbl.R.drawable.icon_about, formatSleepTimerSummaryValue()));
         mainSettingList.add(menuAction(com.xx.blbl.R.string.incognito_menu,
                 com.xx.blbl.R.drawable.icon_setting, formatIncognitoSummaryValue()));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.audio_control_menu,
+                com.xx.blbl.R.drawable.exo_styled_controls_audiotrack, formatAudioControlSummaryValue()));
         setMenuLevel(1);
         PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {

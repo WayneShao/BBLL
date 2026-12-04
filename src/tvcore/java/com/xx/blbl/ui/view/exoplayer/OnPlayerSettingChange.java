@@ -23,4 +23,7 @@ public interface OnPlayerSettingChange {
 
     default void onIncognitoToggle() {
     }
+
+    default void onAudioControl() {
+    }
 }

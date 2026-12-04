@@ -23,8 +23,6 @@ import java.util.Map;
 public final class BbllMediaSources {
     private static final int BUFFER_MIN_MS = 50_000;
     private static final int BUFFER_MAX_MS = 50_000;
-    private static final int FAST_BUFFER_FOR_PLAYBACK_MS = 1_000;
-    private static final int FAST_BUFFER_AFTER_REBUFFER_MS = 2_000;
 
     private BbllMediaSources() {}
 
@@ -57,12 +55,13 @@ public final class BbllMediaSources {
         ExoPlayer.Builder builder = new ExoPlayer.Builder(context)
                 .setMediaSourceFactory(factory(headers));
         if (PlaybackRuntimeConfig.useFastLoadControl()) {
+            // Fixed 50s window; only the user-preset start-up/resume thresholds vary.
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
                             BUFFER_MIN_MS,
                             BUFFER_MAX_MS,
-                            FAST_BUFFER_FOR_PLAYBACK_MS,
-                            FAST_BUFFER_AFTER_REBUFFER_MS)
+                            PlaybackRuntimeConfig.getBufferForPlaybackMs(),
+                            PlaybackRuntimeConfig.getBufferForPlaybackAfterRebufferMs())
                     .build();
             builder.setLoadControl(loadControl);
         }

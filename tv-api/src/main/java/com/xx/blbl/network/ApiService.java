@@ -48,7 +48,9 @@ import com.xx.blbl.network.response.HotWordWrapper;
 import com.xx.blbl.network.response.LaterWatchWrapper;
 import com.xx.blbl.network.response.ListDataModel;
 import com.xx.blbl.network.response.LiveCategoryDetailListWrapper;
+import com.xx.blbl.network.response.LiveFollowingResponse;
 import com.xx.blbl.network.response.LiveListWrapper;
+import com.xx.blbl.network.response.LiveRoomPlayInfoV2Response;
 import com.xx.blbl.network.response.MyFollowingResponseWrapper;
 import com.xx.blbl.network.response.PlayerInfoDataWrapper;
 import com.xx.blbl.network.response.RecommendListDataModel;
@@ -150,6 +152,12 @@ public interface ApiService {
 
     @GET
     Call<BaseResponse<LivePlayUrlDataModel>> getLivePlayInfo(@Url String str, @Query("cid") long j7, @Query("platform") String str2, @Query("quality") int i4);
+
+    @GET
+    Call<BaseResponse<LiveRoomPlayInfoV2Response>> getLiveRoomPlayInfoV2(@Url String str, @Query("room_id") long roomId, @Query("qn") int qn, @Query("platform") String platform, @Query("protocol") String protocol, @Query("format") String format, @Query("codec") String codec, @Query("ptype") int ptype);
+
+    @GET
+    Call<BaseResponse<LiveFollowingResponse>> getLiveFollowing(@Url String str, @Query("page") int page, @Query("page_size") int pageSize, @Query("ignoreRecord") int ignoreRecord, @Query("hit_ab") boolean hitAb);
 
     @GET
     Call<String> getMainPage(@Url String str);

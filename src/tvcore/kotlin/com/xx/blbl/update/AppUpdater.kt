@@ -339,7 +339,11 @@ class AppUpdater @JvmOverloads constructor(
         if (!UpdateFiles.verify(apk, update)) throw IOException("安装包校验未通过，请重新下载")
         val pm = activity.packageManager
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_META_DATA
+            // Android 9 (API 28) getPackageArchiveInfo only collects certificates when
+            // GET_SIGNATURES is included alongside GET_SIGNING_CERTIFICATES.
+            PackageManager.GET_SIGNING_CERTIFICATES or
+                PackageManager.GET_SIGNATURES or
+                PackageManager.GET_META_DATA
         } else {
             PackageManager.GET_SIGNATURES or PackageManager.GET_META_DATA
         }
@@ -358,26 +362,30 @@ class AppUpdater @JvmOverloads constructor(
         }
         val candidateVariant = candidate.applicationInfo?.metaData
             ?.getString(META_DATA_UPDATE_VARIANT)
-        if (candidate.packageName != activity.packageName ||
+        val mismatch = when {
+            candidate.packageName != activity.packageName -> "包名"
             version != update.versionCode ||
-            candidate.versionName != update.versionName ||
-            version <= installedVersionCode ||
-            !minSdkMatches ||
-            candidateVariant != variantKey ||
-            signers(installed).isEmpty() ||
-            signers(installed) != signers(candidate)
-        ) {
-            throw IOException("新版包名、版本、更新通道或签名不匹配，已阻止安装")
+                candidate.versionName != update.versionName ||
+                version <= installedVersionCode -> "版本"
+            !minSdkMatches -> "系统版本"
+            candidateVariant != variantKey -> "更新通道"
+            signers(installed).isEmpty() || signers(installed) != signers(candidate) -> "签名"
+            else -> null
+        }
+        if (mismatch != null) {
+            throw IOException("新版${mismatch}不匹配，已阻止安装")
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun signers(info: PackageInfo): Set<String> =
-        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            info.signingInfo?.apkContentsSigners
+    private fun signers(info: PackageInfo): Set<String> {
+        val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners?.takeIf { it.isNotEmpty() } ?: info.signatures
         } else {
             info.signatures
-        })?.map { it.toCharsString() }?.toSet().orEmpty()
+        }
+        return raw?.map { it.toCharsString() }?.toSet().orEmpty()
+    }
 
     private fun canInstallPackages(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||

@@ -26,16 +26,29 @@ public final class LiveHomeLaneAdapter extends RecyclerView.Adapter<RecyclerView
     /* JADX INFO: renamed from: a, reason: collision with root package name */
     public LiveListWrapper liveList;
 
+    public List<LiveRoomItem> followingRooms;
+
+    public final void setFollowingRooms(List<LiveRoomItem> rooms) {
+        this.followingRooms = rooms;
+        notifyDataSetChanged();
+    }
+
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
     public final int getItemCount() {
+        int count = (followingRooms != null && !followingRooms.isEmpty()) ? 1 : 0;
         LiveListWrapper liveListWrapper = this.liveList;
         if (liveListWrapper == null) {
-            return 0;
+            return count;
         }
         List<LiveRoomItem> recommend_room_list = liveListWrapper.getRecommend_room_list();
-        int i4 = (recommend_room_list == null || recommend_room_list.isEmpty()) ? 0 : 1;
+        if (recommend_room_list != null && !recommend_room_list.isEmpty()) {
+            count++;
+        }
         List<LiveRoomWrapper> room_list = liveListWrapper.getRoom_list();
-        return room_list != null ? room_list.size() + i4 : i4;
+        if (room_list != null) {
+            count += room_list.size();
+        }
+        return count;
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
@@ -46,23 +59,35 @@ public final class LiveHomeLaneAdapter extends RecyclerView.Adapter<RecyclerView
             return;
         }
         LiveLaneViewHolder row = (LiveLaneViewHolder) holder;
+        int offset = 0;
+        if (followingRooms != null && !followingRooms.isEmpty()) {
+            if (i4 == 0) {
+                String title = row.itemView.getContext().getString(R.string.live_following_lane);
+                row.bindLane(title, followingRooms);
+                return;
+            }
+            offset = 1;
+        }
         LiveListWrapper liveListWrapper = this.liveList;
         if (liveListWrapper == null) {
             return;
         }
         List<LiveRoomItem> recommend_room_list = liveListWrapper.getRecommend_room_list();
         boolean hasRecommend = recommend_room_list != null && !recommend_room_list.isEmpty();
-        if (i4 == 0 && hasRecommend) {
+        if (hasRecommend && i4 == offset) {
             String string = row.itemView.getContext().getString(R.string.hot_live);
             Intrinsics.checkNotNullExpressionValue(string, "getString(...)");
             row.bindLane(string, recommend_room_list);
             return;
         }
+        if (hasRecommend) {
+            offset++;
+        }
         List<LiveRoomWrapper> room_list = liveListWrapper.getRoom_list();
         if (room_list == null) {
             return;
         }
-        int i7 = i4 - (hasRecommend ? 1 : 0);
+        int i7 = i4 - offset;
         if (i7 < 0 || i7 >= room_list.size()) {
             return;
         }

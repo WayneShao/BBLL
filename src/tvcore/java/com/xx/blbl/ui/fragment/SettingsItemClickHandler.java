@@ -260,6 +260,29 @@ public final class SettingsItemClickHandler implements NetResultCallback, com.xx
                         });
                         Presentation.show(incognitoDialog.create());
                         return;
+                    case 18:
+                        final String[] bufferLabels = {
+                                view.getContext().getString(com.xx.blbl.R.string.buffer_preset_fast),
+                                view.getContext().getString(com.xx.blbl.R.string.buffer_preset_balanced),
+                                view.getContext().getString(com.xx.blbl.R.string.buffer_preset_stable)
+                        };
+                        final com.xx.blbl.playback.BufferPreset[] bufferValues = {
+                                com.xx.blbl.playback.BufferPreset.FAST,
+                                com.xx.blbl.playback.BufferPreset.BALANCED,
+                                com.xx.blbl.playback.BufferPreset.STABLE
+                        };
+                        androidx.appcompat.app.AlertDialog.Builder bufferDialog = new androidx.appcompat.app.AlertDialog.Builder(view.getContext());
+                        bufferDialog.setTitle(com.xx.blbl.R.string.buffer_preset_menu);
+                        bufferDialog.setItems(bufferLabels, (dialogInterface, which) -> {
+                            if (which >= 0 && which < bufferValues.length) {
+                                com.xx.blbl.player.BufferPresetPreferences.save(view.getContext(), bufferValues[which]);
+                                com.xx.blbl.player.BufferPresetPreferences.applyToRuntime(view.getContext());
+                                SettingsFragment.updateSettingValue(kVar2, 1, 18, bufferLabels[which]);
+                            }
+                            dialogInterface.dismiss();
+                        });
+                        Presentation.show(bufferDialog.create());
+                        return;
                     default:
                         return;
                 }

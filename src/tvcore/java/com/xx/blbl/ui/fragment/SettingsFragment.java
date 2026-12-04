@@ -219,7 +219,9 @@ public final class SettingsFragment extends com.xx.blbl.ui.BaseFragment implemen
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN25, "getString(...)");
         String incognitoTitle = getString(com.xx.blbl.R.string.incognito_menu);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(incognitoTitle, "getString(...)");
-        this.playerSettings = kotlin.collections.CollectionsKt.listOf(settingModel7, settingModel8, settingModel9, settingModel10, settingModel11, settingModel12, settingModel13, settingModel14, settingModel15, settingModel16, settingModel17, settingModel18, settingModel19, settingModel20, settingModel21, settingModel22, new SettingModel(strN25, "10s"), new SettingModel(incognitoTitle, "关"));
+        String bufferPresetTitle = getString(com.xx.blbl.R.string.buffer_preset_menu);
+        kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(bufferPresetTitle, "getString(...)");
+        this.playerSettings = kotlin.collections.CollectionsKt.listOf(settingModel7, settingModel8, settingModel9, settingModel10, settingModel11, settingModel12, settingModel13, settingModel14, settingModel15, settingModel16, settingModel17, settingModel18, settingModel19, settingModel20, settingModel21, settingModel22, new SettingModel(strN25, "10s"), new SettingModel(incognitoTitle, "关"), new SettingModel(bufferPresetTitle, getString(com.xx.blbl.R.string.buffer_preset_balanced)));
         String strN26 = getString(com.xx.blbl.R.string.dm_switch);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(strN26, "getString(...)");
         SettingModel settingModel23 = new SettingModel(strN26, "开");

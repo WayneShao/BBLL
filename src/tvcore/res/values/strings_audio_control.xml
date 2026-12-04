@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Independent player volume, loudness normalization and audio-only mode. -->
+    <string name="audio_control_menu">音量与听音频</string>
+    <string name="audio_control_title">音量与听音频</string>
+    <string name="audio_volume_label">播放器独立音量</string>
+    <string name="audio_loudness_label">响度均衡</string>
+    <string name="audio_loudness_hint">依据片源响度自动压低过高音量并温和提升偏小音量</string>
+    <string name="audio_only_label">仅听音频（关闭视频解码）</string>
+    <string name="audio_only_active_banner">正在仅听音频模式</string>
+    <string name="audio_only_no_audio_track">当前片源无可用音轨，无法切换仅听音频</string>
+    <string name="audio_only_exit_hint">可按确定键唤起控制栏，或在设置中恢复画面</string>
+    <string name="audio_on">开启</string>
+    <string name="audio_off">关闭</string>
+    <string name="audio_control_loudness_short">均衡</string>
+    <string name="audio_control_only_short">仅听音频</string>
+</resources>

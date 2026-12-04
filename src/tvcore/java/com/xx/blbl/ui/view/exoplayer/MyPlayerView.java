@@ -2031,6 +2031,7 @@ public class MyPlayerView extends FrameLayout {
     protected void onDetachedFromWindow() {
         releaseTempSpeed();
         hideSkipPrompt();
+        setAudioOnlyOverlay(false, null, null);
         super.onDetachedFromWindow();
     }
 
@@ -2052,6 +2053,120 @@ public class MyPlayerView extends FrameLayout {
         if (this.settingView != null) {
             this.settingView.setSkipSummary(summary);
         }
+    }
+
+    public final void setAudioControlSummary(String summary) {
+        if (this.settingView != null) {
+            this.settingView.setAudioControlSummary(summary);
+        }
+    }
+
+    private android.widget.LinearLayout audioOnlyOverlay;
+    private android.widget.ImageView audioOnlyCoverView;
+    private TextView audioOnlyTitleView;
+    private boolean audioOnlyOverlayActive;
+
+    private void ensureAudioOnlyOverlay() {
+        if (this.audioOnlyOverlay != null || this.contentFrame == null) {
+            return;
+        }
+        Context ctx = getContext();
+        float density = ctx.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER);
+        box.setBackgroundColor(0xFF10131C);
+        box.setPadding(Math.round(32 * density), Math.round(24 * density), Math.round(32 * density), Math.round(24 * density));
+        box.setVisibility(View.GONE);
+        box.setClickable(false);
+        box.setFocusable(false);
+
+        android.widget.ImageView cover = new android.widget.ImageView(ctx);
+        int coverW = Math.round(260 * density);
+        int coverH = Math.round(146 * density);
+        android.widget.LinearLayout.LayoutParams coverLp = new android.widget.LinearLayout.LayoutParams(coverW, coverH);
+        coverLp.bottomMargin = Math.round(16 * density);
+        cover.setLayoutParams(coverLp);
+        cover.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        cover.setBackgroundColor(0xFF1F2433);
+        box.addView(cover);
+
+        TextView badge = new TextView(ctx);
+        badge.setText(com.xx.blbl.R.string.audio_only_active_banner);
+        badge.setTextColor(0xFFFFFFFF);
+        badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f);
+        badge.setGravity(android.view.Gravity.CENTER);
+        box.addView(badge);
+
+        TextView titleView = new TextView(ctx);
+        android.widget.LinearLayout.LayoutParams titleLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleLp.topMargin = Math.round(8 * density);
+        titleView.setLayoutParams(titleLp);
+        titleView.setTextColor(0xCCFFFFFF);
+        titleView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f);
+        titleView.setMaxLines(2);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleView.setGravity(android.view.Gravity.CENTER);
+        box.addView(titleView);
+
+        TextView hint = new TextView(ctx);
+        android.widget.LinearLayout.LayoutParams hintLp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hintLp.topMargin = Math.round(10 * density);
+        hint.setLayoutParams(hintLp);
+        hint.setText(com.xx.blbl.R.string.audio_only_exit_hint);
+        hint.setTextColor(0x99FFFFFF);
+        hint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        hint.setGravity(android.view.Gravity.CENTER);
+        box.addView(hint);
+
+        this.contentFrame.addView(box, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        this.audioOnlyOverlay = box;
+        this.audioOnlyCoverView = cover;
+        this.audioOnlyTitleView = titleView;
+    }
+
+    public final void setAudioOnlyOverlay(boolean visible, String title, String coverUrl) {
+        this.audioOnlyOverlayActive = visible;
+        if (!visible) {
+            if (this.audioOnlyOverlay != null) {
+                this.audioOnlyOverlay.setVisibility(View.GONE);
+            }
+            if (this.videoSurfaceView != null) {
+                this.videoSurfaceView.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+        ensureAudioOnlyOverlay();
+        if (this.videoSurfaceView != null) {
+            this.videoSurfaceView.setVisibility(View.INVISIBLE);
+        }
+        if (this.audioOnlyTitleView != null) {
+            this.audioOnlyTitleView.setText(title != null ? title : "");
+        }
+        if (this.audioOnlyCoverView != null) {
+            if (coverUrl != null && !coverUrl.isEmpty()) {
+                try {
+                    com.bumptech.glide.Glide.with(getContext())
+                            .load(coverUrl)
+                            .into(this.audioOnlyCoverView);
+                } catch (RuntimeException ignored) {
+                    this.audioOnlyCoverView.setImageDrawable(null);
+                }
+            } else {
+                this.audioOnlyCoverView.setImageDrawable(null);
+            }
+        }
+        if (this.audioOnlyOverlay != null) {
+            this.audioOnlyOverlay.setVisibility(View.VISIBLE);
+        }
+    }
+
+    public final boolean isAudioOnlyOverlayVisible() {
+        return this.audioOnlyOverlayActive && this.audioOnlyOverlay != null
+                && this.audioOnlyOverlay.getVisibility() == View.VISIBLE;
     }
 
     public final void refreshDynamicSettingSummaries() {

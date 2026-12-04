@@ -182,14 +182,31 @@ public class PlayerViewLifecycleTest {
             public void onPlaybackDiagnostics() { actions.add("diagnostics"); }
             public void onSubtitleAppearance() { actions.add("subtitles"); }
             public void onDanmakuDisplayOptions() { actions.add("danmaku"); }
+            public void onAudioControl() { actions.add("audioControl"); }
         });
         clickSetting(menu, rows, R.string.reload_current_quality);
         clickSetting(menu, rows, R.string.playback_diagnostics);
         clickSetting(menu, rows, R.string.subtitle_appearance_menu);
+        clickSetting(menu, rows, R.string.audio_control_menu);
         clickSetting(menu, rows, R.string.dm_setting);
         assertEquals("RecyclerView must be told about every submenu row", menu.getItemCount(), announcedCount[0]);
         clickSetting(menu, rows, R.string.danmaku_display_options_menu);
-        assertEquals(java.util.Arrays.asList("reload", "diagnostics", "subtitles", "danmaku"), actions);
+        assertEquals(java.util.Arrays.asList("reload", "diagnostics", "subtitles", "audioControl", "danmaku"), actions);
+    }
+
+    @Test
+    public void audioOnlyOverlayHidesVideoSurfaceAndRestoresIt() {
+        View surface = playerView.getVideoSurfaceView();
+        assertNotNull(surface);
+        assertEquals(View.VISIBLE, surface.getVisibility());
+
+        playerView.setAudioOnlyOverlay(true, "Podcast Title", null);
+        assertTrue(playerView.isAudioOnlyOverlayVisible());
+        assertEquals(View.INVISIBLE, surface.getVisibility());
+
+        playerView.setAudioOnlyOverlay(false, null, null);
+        org.junit.Assert.assertFalse(playerView.isAudioOnlyOverlayVisible());
+        assertEquals(View.VISIBLE, surface.getVisibility());
     }
 
     private static void clickSetting(com.xx.blbl.ui.view.exoplayer.PlayerSettingAdapter menu, androidx.recyclerview.widget.RecyclerView rows, int label) {

@@ -138,6 +138,15 @@ object SettingsWork {
             if (player.size > 17) {
                 player[17].info = if (com.xx.blbl.player.IncognitoPreferences.isEnabled(AppController.accessor.get())) "开" else "关"
             }
+            if (player.size > 18) {
+                val ctx = AppController.accessor.get()
+                val preset = com.xx.blbl.player.BufferPresetPreferences.load(ctx)
+                player[18].info = when (preset) {
+                    com.xx.blbl.playback.BufferPreset.FAST -> ctx.getString(com.xx.blbl.R.string.buffer_preset_fast)
+                    com.xx.blbl.playback.BufferPreset.STABLE -> ctx.getString(com.xx.blbl.R.string.buffer_preset_stable)
+                    else -> ctx.getString(com.xx.blbl.R.string.buffer_preset_balanced)
+                }
+            }
 
             val danmaku = danmakuRows(fragment)
             danmaku[0].info = dmSwitch

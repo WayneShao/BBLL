@@ -60,7 +60,9 @@ import com.xx.blbl.network.response.HotWordWrapper;
 import com.xx.blbl.network.response.LaterWatchWrapper;
 import com.xx.blbl.network.response.ListDataModel;
 import com.xx.blbl.network.response.LiveCategoryDetailListWrapper;
+import com.xx.blbl.network.response.LiveFollowingResponse;
 import com.xx.blbl.network.response.LiveListWrapper;
+import com.xx.blbl.network.response.LiveRoomPlayInfoV2Response;
 import com.xx.blbl.network.response.MyFollowingResponseWrapper;
 import com.xx.blbl.network.response.PlayerInfoDataWrapper;
 import com.xx.blbl.network.response.RecommendListDataModel;
@@ -934,6 +936,41 @@ public final class NetworkManager {
             @Override // retrofit2.Callback
             public void onResponse(Call<BaseResponse<LivePlayUrlDataModel>> call, Response<BaseResponse<LivePlayUrlDataModel>> response) {
                 callback.onResponse((BaseResponse<LivePlayUrlDataModel>) response.body());
+            }
+        });
+    }
+
+    public final void getLiveRoomPlayInfoV2(long roomId, int qn, final NetResultCallback<BaseResponse<LiveRoomPlayInfoV2Response>> callback) {
+        int queryQn = qn > 0 ? qn : 10000;
+        this.netService.getLiveRoomPlayInfoV2(
+                "https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo",
+                roomId, queryQn, "web", "0,1", "0,1,2", "0,1,2", 8
+        ).enqueue(new Callback<BaseResponse<LiveRoomPlayInfoV2Response>>() {
+            @Override
+            public void onFailure(Call<BaseResponse<LiveRoomPlayInfoV2Response>> call, Throwable t7) {
+                callback.onFailure(t7);
+            }
+
+            @Override
+            public void onResponse(Call<BaseResponse<LiveRoomPlayInfoV2Response>> call, Response<BaseResponse<LiveRoomPlayInfoV2Response>> response) {
+                callback.onResponse(response.body());
+            }
+        });
+    }
+
+    public final void getLiveFollowing(int page, int pageSize, final NetResultCallback<BaseResponse<LiveFollowingResponse>> callback) {
+        this.netService.getLiveFollowing(
+                "https://api.live.bilibili.com/xlive/web-ucenter/user/following",
+                page, pageSize, 1, true
+        ).enqueue(new Callback<BaseResponse<LiveFollowingResponse>>() {
+            @Override
+            public void onFailure(Call<BaseResponse<LiveFollowingResponse>> call, Throwable t7) {
+                callback.onFailure(t7);
+            }
+
+            @Override
+            public void onResponse(Call<BaseResponse<LiveFollowingResponse>> call, Response<BaseResponse<LiveFollowingResponse>> response) {
+                callback.onResponse(response.body());
             }
         });
     }

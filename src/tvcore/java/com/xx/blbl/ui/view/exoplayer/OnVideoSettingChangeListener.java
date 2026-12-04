@@ -23,4 +23,7 @@ public interface OnVideoSettingChangeListener {
     void onSubtitleChange(int i4);
 
     void onVideoCodecChange(int i4);
+
+    default void onLiveOptionsClick() {
+    }
 }

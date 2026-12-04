@@ -99,6 +99,11 @@ public final class PlayerActionListener implements OnVideoSettingChangeListener,
         uVar.setRelatedVideosVisible(false);
     }
 
+    @Override
+    public void onLiveOptionsClick() {
+        this.fragment.openLiveStreamOptions();
+    }
+
     @Override // com.xx.blbl.ui.view.exoplayer.OnVideoSettingChangeListener
     public void onLiveQualityChange(int i4) {
         LiveQuality liveQuality;

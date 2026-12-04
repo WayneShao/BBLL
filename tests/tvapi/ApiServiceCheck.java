@@ -53,7 +53,7 @@ public final class ApiServiceCheck {
         for (Method m : ApiService.class.getDeclaredMethods()) {
             if (!declared.add(m.getName())) throw new AssertionError("duplicate method " + m.getName());
         }
-        eq(75, declared.size(), "declared method count");
+        eq(77, declared.size(), "declared method count");
         Set<String> covered = new HashSet<>();
 
         covered.add("cancelFollowSeries");
@@ -110,6 +110,10 @@ public final class ApiServiceCheck {
         check(api, "getLiveList", "GET", "", new String[]{"platform=probe"}, false);
         covered.add("getLivePlayInfo");
         check(api, "getLivePlayInfo", "GET", "", new String[]{"cid=7", "platform=probe", "quality=7"}, false);
+        covered.add("getLiveRoomPlayInfoV2");
+        check(api, "getLiveRoomPlayInfoV2", "GET", "", new String[]{"room_id=7", "qn=7", "platform=probe", "protocol=probe", "format=probe", "codec=probe", "ptype=7"}, false);
+        covered.add("getLiveFollowing");
+        check(api, "getLiveFollowing", "GET", "", new String[]{"page=7", "page_size=7", "ignoreRecord=7", "hit_ab=true"}, false);
         covered.add("getMainPage");
         check(api, "getMainPage", "GET", "", null, false);
         covered.add("getMyFollowingSeries");
@@ -229,6 +233,7 @@ public final class ApiServiceCheck {
             else if (types[i] == String.class) args[i] = "probe";
             else if (types[i] == Long.class || types[i] == long.class) args[i] = Long.valueOf(7L);
             else if (types[i] == Integer.class || types[i] == int.class) args[i] = Integer.valueOf(7);
+            else if (types[i] == Boolean.class || types[i] == boolean.class) args[i] = Boolean.TRUE;
             else throw new AssertionError("unsupported parameter type " + types[i] + " in " + name);
         }
 

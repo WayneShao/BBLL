@@ -82,6 +82,11 @@ public final class PlaybackController {
 
     /* renamed from: N, reason: collision with root package name */
     public LiveQuality selectedLiveQuality;
+    public com.xx.blbl.playback.live.LiveStreamPlan liveStreamPlan;
+    public long activeLiveChatRoomId = 0L;
+    public final java.util.Set<String> triedLiveLineUrls = new java.util.LinkedHashSet<>();
+    public int liveStreamRequestGen = 0;
+    public int liveRequestedQn = 10000;
 
     /* renamed from: O, reason: collision with root package name */
     public float playbackSpeed;
@@ -1049,7 +1054,9 @@ public final class PlaybackController {
         } else {
             VideoModel videoModel10 = this.currentVideo;
             if (videoModel10 != null) {
-                network().getLiveUrl(videoModel10.getAid(), this.selectedLiveQuality.getCode(), new StreamAndSubtitleCallback(this, 0));
+                this.triedLiveLineUrls.clear();
+                this.liveStreamPlan = null;
+                requestLivePlayInfoV2(videoModel10.getAid(), this.liveRequestedQn);
             }
             VideoModel videoModel11 = this.currentVideo;
             if (!isIncognitoEnabled()) {
@@ -1072,6 +1079,92 @@ public final class PlaybackController {
                 videoModel.setBvid(VideoId.toBvid(aid));
             }
         }
+    }
+
+    public final void requestLivePlayInfoV2(long roomId, int qn) {
+        if (roomId <= 0L) {
+            return;
+        }
+        int gen = ++this.liveStreamRequestGen;
+        this.liveRequestedQn = qn > 0 ? qn : 10000;
+        network().getLiveRoomPlayInfoV2(roomId, this.liveRequestedQn,
+                StreamAndSubtitleCallback.forLiveV2(this, gen, roomId, this.liveRequestedQn));
+    }
+
+    public final void requestLiveFallbackV1(long roomId, int expectedGen) {
+        if (expectedGen != this.liveStreamRequestGen || roomId <= 0L) {
+            return;
+        }
+        network().getLiveUrl(roomId, this.selectedLiveQuality.getCode(),
+                StreamAndSubtitleCallback.forLiveV1(this, expectedGen, roomId));
+    }
+
+    public final void ensureLiveChatConnected(long canonicalRoomId) {
+        long targetRoom = canonicalRoomId > 0L
+                ? canonicalRoomId
+                : (this.currentVideo != null ? this.currentVideo.getAid() : 0L);
+        if (targetRoom <= 0L) {
+            return;
+        }
+        if (this.liveChatClient != null && this.activeLiveChatRoomId == targetRoom) {
+            return;
+        }
+        this.activeLiveChatRoomId = targetRoom;
+        VideoModel chatModel = new VideoModel();
+        chatModel.setAid(targetRoom);
+        network().getLiveChatRoomUrl(targetRoom, new EpisodeAndChatCallback(this, chatModel, 0));
+    }
+
+    public final void switchLiveQuality(int qn) {
+        if (qn <= 0) {
+            return;
+        }
+        VideoModel vm = this.currentVideo;
+        if (vm == null) {
+            return;
+        }
+        long roomId = (this.liveStreamPlan != null && this.liveStreamPlan.getCanonicalRoomId() > 0L)
+                ? this.liveStreamPlan.getCanonicalRoomId()
+                : vm.getAid();
+        this.triedLiveLineUrls.clear();
+        requestLivePlayInfoV2(roomId, qn);
+    }
+
+    public final boolean switchLiveLine(int lineIndex) {
+        com.xx.blbl.playback.live.LiveStreamPlan plan = this.liveStreamPlan;
+        if (plan == null || lineIndex < 0 || lineIndex >= plan.getLines().size()) {
+            return false;
+        }
+        this.liveStreamPlan = plan.withLine(lineIndex);
+        com.xx.blbl.playback.live.LiveStreamPlan.LineOption selected = this.liveStreamPlan.getSelectedLine();
+        if (selected != null) {
+            this.triedLiveLineUrls.add(selected.getUrl());
+        }
+        VideoPlayerFragment frag = (VideoPlayerFragment) this.fragmentRef.get();
+        if (frag != null) {
+            frag.startLivePlayback();
+        }
+        return true;
+    }
+
+    public final boolean tryNextLiveLine() {
+        com.xx.blbl.playback.live.LiveStreamPlan plan = this.liveStreamPlan;
+        if (plan == null) {
+            return false;
+        }
+        com.xx.blbl.playback.live.LiveStreamPlan.LineOption current = plan.getSelectedLine();
+        if (current != null) {
+            this.triedLiveLineUrls.add(current.getUrl());
+        }
+        com.xx.blbl.playback.live.LiveStreamPlan.LineOption next = plan.nextUntriedLine(this.triedLiveLineUrls);
+        if (next == null) {
+            return false;
+        }
+        int nextIdx = plan.getLines().indexOf(next);
+        if (nextIdx < 0) {
+            return false;
+        }
+        return switchLiveLine(nextIdx);
     }
 
     public final void exitPlayerIfConfigured() {

@@ -193,6 +193,10 @@ public final class VideoPlayerFragment extends Fragment {
      * carries them and fall back to the normal ladder when it does not.
      */
     public final void reloadCurrentPlayback() {
+        reloadCurrentPlaybackInternal(false);
+    }
+
+    private void reloadCurrentPlaybackInternal(boolean autoRecovery) {
         com.xx.blbl.player.PlaybackController controller = this.controller;
         VideoModel videoModel = controller.currentVideo;
         ExoPlayer player = this.player;
@@ -237,6 +241,10 @@ public final class VideoPlayerFragment extends Fragment {
         PlaybackReloadSession session = controller.reloadSlot.begin(snapshot);
         if (session == null) {
             return;
+        }
+        if (!autoRecovery) {
+            this.autoReloadPending = false;
+            this.stallWatchdog.onManualReloadStarted();
         }
         markPlaybackReload(false);
         controller.reloadCurrent(session);
@@ -328,8 +336,19 @@ public final class VideoPlayerFragment extends Fragment {
     }
 
     private com.xx.blbl.playback.media3.PlaybackTraceListener traceListener;
+    private final com.xx.blbl.player.PlayerAudioController audioController =
+            new com.xx.blbl.player.PlayerAudioController();
+    private final com.xx.blbl.playback.StallWatchdog stallWatchdog =
+            new com.xx.blbl.playback.StallWatchdog();
+    private java.util.List<String> currentVideoCandidates = java.util.Collections.emptyList();
+    private java.util.List<String> currentAudioCandidates = java.util.Collections.emptyList();
+    private int currentMirrorOffset = 0;
+    private boolean currentSourceHasAudioTrack = false;
+    private boolean autoReloadPending = false;
+    private int liveBehindWindowRecoveries = 0;
 
     private void detachPlaybackDiagnostics(ExoPlayer player) {
+        this.audioController.release();
         if (debugTextHelper != null) {
             debugTextHelper.stop();
             debugTextHelper = null;
@@ -339,6 +358,250 @@ public final class VideoPlayerFragment extends Fragment {
             traceListener = null;
         }
         DiagnosticsSession.detach(player);
+    }
+
+    private void attachAudioControllerToPlayer(ExoPlayer exo) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            this.audioController.setUserVolumePercent(com.xx.blbl.player.AudioControlPreferences.getVolumePercent(ctx));
+            this.audioController.setNormalizeEnabled(com.xx.blbl.player.AudioControlPreferences.isLoudnessNormalizationEnabled(ctx));
+        }
+        this.audioController.attach(exo);
+        refreshAudioSummaryOnMenu();
+    }
+
+    public final void onPlayerAudioSessionIdChanged(int audioSessionId) {
+        this.audioController.onAudioSessionIdChanged(audioSessionId);
+    }
+
+    public final void onPlayerPlaybackStateChanged(int playbackState) {
+        ExoPlayer p = this.player;
+        if (p == null || this.controller.playbackType == 2) {
+            return;
+        }
+        if (playbackState == androidx.media3.common.Player.STATE_READY) {
+            this.liveBehindWindowRecoveries = 0;
+        }
+        this.stallWatchdog.onPlaybackState(
+                playbackState == androidx.media3.common.Player.STATE_BUFFERING,
+                p.getPlayWhenReady(),
+                this.sleepPaused || !isResumed(),
+                Math.max(0L, p.getContentPosition()),
+                Math.max(0L, p.getBufferedPosition()),
+                android.os.SystemClock.elapsedRealtime());
+    }
+
+    private void refreshAudioSummaryOnMenu() {
+        Context ctx = getContext();
+        MyPlayerView pv = this.playerView;
+        if (ctx == null || pv == null) {
+            return;
+        }
+        int pct = com.xx.blbl.player.AudioControlPreferences.getVolumePercent(ctx);
+        boolean norm = com.xx.blbl.player.AudioControlPreferences.isLoudnessNormalizationEnabled(ctx);
+        StringBuilder sb = new StringBuilder();
+        sb.append(pct).append('%');
+        if (norm) {
+            sb.append(" · ").append(ctx.getString(com.xx.blbl.R.string.audio_control_loudness_short));
+        }
+        if (this.audioController.isAudioOnly()) {
+            sb.append(" · ").append(ctx.getString(com.xx.blbl.R.string.audio_control_only_short));
+        }
+        pv.setAudioControlSummary(sb.toString());
+    }
+
+    private void syncAudioOnlyOverlay() {
+        MyPlayerView pv = this.playerView;
+        if (pv == null) {
+            return;
+        }
+        boolean active = this.controller.playbackType != 2 && this.audioController.isAudioOnly();
+        VideoModel vm = this.controller.currentVideo;
+        pv.setAudioOnlyOverlay(active,
+                vm != null ? vm.getTitle() : "",
+                vm != null ? vm.getPic() : null);
+    }
+
+    public final void openAudioControlDialog() {
+        Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        int pct = com.xx.blbl.player.AudioControlPreferences.getVolumePercent(ctx);
+        boolean norm = com.xx.blbl.player.AudioControlPreferences.isLoudnessNormalizationEnabled(ctx);
+        boolean allowAudioOnly = this.controller.playbackType != 2 && this.currentSourceHasAudioTrack;
+        com.xx.blbl.ui.dialog.AudioControlDialog.show(ctx, pct, norm,
+                this.audioController.isAudioOnly(), allowAudioOnly,
+                new com.xx.blbl.ui.dialog.AudioControlDialog.Listener() {
+                    @Override
+                    public void onVolumeChanged(int percent) {
+                        com.xx.blbl.player.AudioControlPreferences.setVolumePercent(ctx, percent);
+                        audioController.setUserVolumePercent(percent);
+                        refreshAudioSummaryOnMenu();
+                    }
+
+                    @Override
+                    public void onLoudnessChanged(boolean enabled) {
+                        com.xx.blbl.player.AudioControlPreferences.setLoudnessNormalizationEnabled(ctx, enabled);
+                        audioController.setNormalizeEnabled(enabled);
+                        refreshAudioSummaryOnMenu();
+                    }
+
+                    @Override
+                    public void onAudioOnlyChanged(boolean enabled) {
+                        if (enabled && (!allowAudioOnly || !audioController.setAudioOnly(true))) {
+                            com.xx.blbl.ui.view.InAppToast.show(ctx,
+                                    ctx.getString(com.xx.blbl.R.string.audio_only_no_audio_track), 0);
+                            return;
+                        }
+                        if (!enabled) {
+                            audioController.setAudioOnly(false);
+                        }
+                        syncAudioOnlyOverlay();
+                        refreshAudioSummaryOnMenu();
+                    }
+                });
+    }
+
+    public final void openLiveStreamOptions() {
+        Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        com.xx.blbl.playback.live.LiveStreamPlan plan = this.controller.liveStreamPlan;
+        com.xx.blbl.ui.dialog.LiveStreamOptionsDialog.show(ctx, plan,
+                new com.xx.blbl.ui.dialog.LiveStreamOptionsDialog.Listener() {
+                    @Override
+                    public void onSelectQuality(int qn) {
+                        controller.switchLiveQuality(qn);
+                    }
+
+                    @Override
+                    public void onSelectLine(int lineIndex) {
+                        controller.switchLiveLine(lineIndex);
+                    }
+
+                    @Override
+                    public void onOpenAudioControl() {
+                        openAudioControlDialog();
+                    }
+
+                    @Override
+                    public void onOpenSleepTimer() {
+                        openSleepTimerDialog();
+                    }
+                });
+    }
+
+    public final boolean tryRecoverBehindLiveWindow() {
+        ExoPlayer p = this.player;
+        if (p == null || this.liveBehindWindowRecoveries >= 3) {
+            return false;
+        }
+        this.liveBehindWindowRecoveries++;
+        Context ctx = getContext();
+        if (ctx != null) {
+            com.xx.blbl.ui.view.InAppToast.show(ctx,
+                    ctx.getString(com.xx.blbl.R.string.live_behind_window_toast), 0);
+        }
+        p.seekToDefaultPosition();
+        p.prepare();
+        if (!this.sleepPaused) {
+            p.play();
+        }
+        return true;
+    }
+
+    public final boolean tryRecoverLiveStreamError() {
+        if (!this.controller.tryNextLiveLine()) {
+            return false;
+        }
+        Context ctx = getContext();
+        if (ctx != null) {
+            com.xx.blbl.ui.view.InAppToast.show(ctx,
+                    ctx.getString(com.xx.blbl.R.string.live_switching_line_toast), 0);
+        }
+        return true;
+    }
+
+    private void handleStallWatchdogTick(ExoPlayer p) {
+        if (this.controller.playbackType == 2) {
+            return;
+        }
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        boolean isBuffering = p.getPlaybackState() == androidx.media3.common.Player.STATE_BUFFERING;
+        boolean playWhenReady = p.getPlayWhenReady();
+        boolean suppressed = this.sleepPaused || !isResumed()
+                || (this.playerView != null && this.playerView.isTempSpeedActive());
+        this.stallWatchdog.onPlaybackState(
+                isBuffering, playWhenReady, suppressed,
+                Math.max(0L, p.getContentPosition()),
+                Math.max(0L, p.getBufferedPosition()),
+                nowMs);
+        com.xx.blbl.playback.StallWatchdog.Decision decision = this.stallWatchdog.evaluate(nowMs);
+        if (!decision.isActionable()) {
+            return;
+        }
+        if (!isBuffering || !playWhenReady || this.sleepPaused) {
+            this.stallWatchdog.markAttemptFailed();
+            return;
+        }
+        if (decision.action == com.xx.blbl.playback.StallWatchdog.Action.SWITCH_MIRROR) {
+            if (!switchToNextVodMirror(p, nowMs)) {
+                this.stallWatchdog.markAttemptFailed();
+            }
+        } else if (decision.action == com.xx.blbl.playback.StallWatchdog.Action.REFRESH_PLAY_URL) {
+            Context ctx = getContext();
+            if (ctx != null) {
+                com.xx.blbl.ui.view.InAppToast.show(ctx,
+                        ctx.getString(com.xx.blbl.R.string.stall_refresh_url_toast), 0);
+            }
+            this.autoReloadPending = true;
+            reloadCurrentPlaybackInternal(true);
+        }
+    }
+
+    private boolean switchToNextVodMirror(ExoPlayer p, long nowMs) {
+        if (this.currentVideoCandidates == null || this.currentVideoCandidates.size() <= 1) {
+            return false;
+        }
+        int nextOffset = this.currentMirrorOffset + 1;
+        if (nextOffset >= this.currentVideoCandidates.size()) {
+            return false;
+        }
+        this.currentMirrorOffset = nextOffset;
+        java.util.ArrayList<String> rotatedVideo = new java.util.ArrayList<>(this.currentVideoCandidates.size());
+        for (int i = 0; i < this.currentVideoCandidates.size(); i++) {
+            rotatedVideo.add(this.currentVideoCandidates.get((nextOffset + i) % this.currentVideoCandidates.size()));
+        }
+        MediaSource videoSource = BbllMediaSources.source(videoRequestHeaders(), rotatedVideo);
+        MediaSource nextSource = videoSource;
+        if (this.currentAudioCandidates != null && !this.currentAudioCandidates.isEmpty()) {
+            java.util.ArrayList<String> rotatedAudio = new java.util.ArrayList<>(this.currentAudioCandidates.size());
+            int aOff = nextOffset % this.currentAudioCandidates.size();
+            for (int i = 0; i < this.currentAudioCandidates.size(); i++) {
+                rotatedAudio.add(this.currentAudioCandidates.get((aOff + i) % this.currentAudioCandidates.size()));
+            }
+            MediaSource audioSource = BbllMediaSources.source(videoRequestHeaders(), rotatedAudio);
+            nextSource = BbllMediaSources.merge(videoSource, audioSource);
+        }
+        long posMs = Math.max(0L, p.getContentPosition());
+        float speed = p.getPlaybackParameters().speed;
+        float pitch = p.getPlaybackParameters().pitch;
+        p.setMediaSource(nextSource, posMs);
+        p.prepare();
+        p.setPlaybackParameters(new PlaybackParameters(speed, pitch));
+        if (!this.sleepPaused) {
+            p.play();
+        }
+        int remaining = Math.max(0, this.currentVideoCandidates.size() - nextOffset - 1);
+        this.stallWatchdog.onAutoRebuildInstalled(nowMs, remaining);
+        Context ctx = getContext();
+        if (ctx != null) {
+            com.xx.blbl.ui.view.InAppToast.show(ctx,
+                    ctx.getString(com.xx.blbl.R.string.stall_switch_mirror_toast), 0);
+        }
+        return true;
     }
 
     public static final void switchAudioTrack(VideoPlayerFragment uVar, int i4) {
@@ -937,9 +1200,11 @@ public final class VideoPlayerFragment extends Fragment {
             }
             if (this.player == null) {
                 long tPlayer = android.os.SystemClock.elapsedRealtime();
+                com.xx.blbl.player.BufferPresetPreferences.applyToRuntime(AppController.accessor.get());
                 ExoPlayer f12 = BbllMediaSources.createPlayer(AppController.accessor.get(), videoRequestHeaders());
                 this.player = f12;
                 DiagnosticsSession.attach(f12);
+                attachAudioControllerToPlayer(f12);
                 MyPlayerView myPlayerView11 = this.playerView;
                 String surfaceKind = "unknown";
                 if (myPlayerView11 != null) {
@@ -1101,6 +1366,9 @@ public final class VideoPlayerFragment extends Fragment {
             String str = "";
             String strE = null;
             MediaSource abstractC0942aB = null;
+            this.currentVideoCandidates = java.util.Collections.emptyList();
+            this.currentAudioCandidates = java.util.Collections.emptyList();
+            this.currentMirrorOffset = 0;
             if (dashMediaModel != null) {
                 str = selectedVideoUrl != null
                         ? selectedVideoUrl
@@ -1112,9 +1380,13 @@ public final class VideoPlayerFragment extends Fragment {
                     videoCandidates.remove(str);
                     videoCandidates.add(0, str);
                 }
+                this.currentVideoCandidates = videoCandidates;
                 abstractC0942aB = BbllMediaSources.source(videoRequestHeaders(), videoCandidates);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 strE = eVar.selectDashAudioUrl();
+                if (strE != null) {
+                    this.currentAudioCandidates = eVar.audioCandidateUrls(strE);
+                }
                 com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
                         "T4_TRACK_SELECT targetQn=" + targetQn
                                 + " actualQn=" + dashMediaModel.getId()
@@ -1206,6 +1478,24 @@ public final class VideoPlayerFragment extends Fragment {
             if (installed) {
                 eVar.playbackVideo.record(selection, servedQuality,
                         plan.source != DashPlaybackFlow.Source.SEGMENTS);
+                this.currentSourceHasAudioTrack = plan.source == DashPlaybackFlow.Source.MERGED
+                        || plan.source == DashPlaybackFlow.Source.SEGMENTS;
+                this.audioController.setVolumeInfo(info.getVolume());
+                if (!this.currentSourceHasAudioTrack && this.audioController.isAudioOnly()) {
+                    this.audioController.setAudioOnly(false);
+                }
+                syncAudioOnlyOverlay();
+                refreshAudioSummaryOnMenu();
+                long installNow = android.os.SystemClock.elapsedRealtime();
+                if (this.autoReloadPending && reload != null) {
+                    this.autoReloadPending = false;
+                    this.stallWatchdog.onAutoRebuildInstalled(installNow,
+                            Math.max(0, this.currentVideoCandidates.size() - 1));
+                } else {
+                    this.autoReloadPending = false;
+                    this.stallWatchdog.onNewTitleInstalled(installNow, false,
+                            this.currentVideoCandidates.size());
+                }
             }
             // A manual reload must not seek the old saved position first: its own
             // window+position is applied after the new source is installed, and d0
@@ -1372,10 +1662,12 @@ public final class VideoPlayerFragment extends Fragment {
                 progressBar.setVisibility(8);
             }
             if (this.player == null) {
+                com.xx.blbl.player.BufferPresetPreferences.applyToRuntime(AppController.accessor.get());
                 Map<String, String> map = PlaybackHeaders.live(eVar.currentVideo);
                 ExoPlayer f7 = BbllMediaSources.createPlayer(AppController.accessor.get(), map);
                 this.player = f7;
                 DiagnosticsSession.attach(f7);
+                attachAudioControllerToPlayer(f7);
                 MyPlayerView myPlayerView11 = this.playerView;
                 if (myPlayerView11 != null) {
                     myPlayerView11.setPlayer(f7);
@@ -1386,9 +1678,25 @@ public final class VideoPlayerFragment extends Fragment {
                     debugTextViewHelper.start();
                 }
             }
-            List list = eVar.liveStreamUrls;
-            if (list != null && !list.isEmpty()) {
-                MediaSource abstractC0942aB = BbllMediaSources.source(videoRequestHeaders(), ((LiveDUrlModel) list.get(0)).getUrl());
+            PlayerExoListener liveExoListener = this.playerListener;
+            if (liveExoListener != null && this.player != null) {
+                this.player.removeListener(liveExoListener);
+                this.player.addListener(liveExoListener);
+            }
+            this.currentSourceHasAudioTrack = false;
+            this.audioController.setVolumeInfo(null);
+            this.audioController.setAudioOnly(false);
+            syncAudioOnlyOverlay();
+            this.liveBehindWindowRecoveries = 0;
+            this.stallWatchdog.onNewTitleInstalled(android.os.SystemClock.elapsedRealtime(), true, 0);
+            String liveUrl = null;
+            if (eVar.liveStreamPlan != null && eVar.liveStreamPlan.getSelectedLine() != null) {
+                liveUrl = eVar.liveStreamPlan.getSelectedLine().getUrl();
+            } else if (eVar.liveStreamUrls != null && !eVar.liveStreamUrls.isEmpty()) {
+                liveUrl = ((LiveDUrlModel) eVar.liveStreamUrls.get(0)).getUrl();
+            }
+            if (liveUrl != null && !liveUrl.isEmpty()) {
+                MediaSource abstractC0942aB = BbllMediaSources.source(PlaybackHeaders.live(eVar.currentVideo), liveUrl);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 ExoPlayer f8 = this.player;
                 if (f8 != null) {
@@ -1399,7 +1707,7 @@ public final class VideoPlayerFragment extends Fragment {
                     f9.prepare();
                 }
                 ExoPlayer f10 = this.player;
-                if (f10 != null) {
+                if (f10 != null && !this.sleepPaused) {
                     f10.play();
                 }
                 MyPlayerView myPlayerView12 = this.playerView;
@@ -1691,6 +1999,7 @@ public final class VideoPlayerFragment extends Fragment {
         }
         ExoPlayer p = this.player;
         if (p != null) {
+            this.stallWatchdog.onSeek(android.os.SystemClock.elapsedRealtime());
             p.seekTo(0, 0L);
             p.play();
         }
@@ -1756,6 +2065,7 @@ public final class VideoPlayerFragment extends Fragment {
             eVar.resumePositionMs = 0L;
             ExoPlayer f7 = this.player;
             if (f7 != null) {
+                this.stallWatchdog.onSeek(android.os.SystemClock.elapsedRealtime());
                 f7.seekTo(0, 0L);
             }
             if (this.playerView != null) {
@@ -2233,6 +2543,9 @@ public final class VideoPlayerFragment extends Fragment {
      */
     private void updatePlaybackProgress() {
         ExoPlayer player = this.player;
+        if (player != null) {
+            handleStallWatchdogTick(player);
+        }
         if (player == null || !player.isPlaying()) {
             this.mainHandler.postDelayed(this.progressUpdateTask, 500L);
             return;

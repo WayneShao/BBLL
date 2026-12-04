@@ -32,12 +32,23 @@ public final class PlayInfoModel implements Serializable {
     @SerializedName("clip_info_list")
     private ArrayList<ClipInfoModel> clip_info_list;
 
+    @SerializedName("volume")
+    private VolumeInfoModel volume;
+
     public final ArrayList<ClipInfoModel> getClip_info_list() {
         return this.clip_info_list;
     }
 
     public final void setClip_info_list(ArrayList<ClipInfoModel> clip_info_list) {
         this.clip_info_list = clip_info_list;
+    }
+
+    public final VolumeInfoModel getVolume() {
+        return this.volume;
+    }
+
+    public final void setVolume(VolumeInfoModel volume) {
+        this.volume = volume;
     }
 
     public final ArrayList<String> getAccept_description() {

@@ -41,12 +41,37 @@ public final class PlayerExoListener implements Player.Listener {
             }
         }
         if (events.contains(Player.EVENT_PLAYER_ERROR)) {
+            PlaybackException error = player.getPlayerError();
+            if (fragment.controller.playbackType == 2) {
+                if (error != null && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+                        && fragment.tryRecoverBehindLiveWindow()) {
+                    return;
+                }
+                if (fragment.tryRecoverLiveStreamError()) {
+                    return;
+                }
+            }
             Context context = fragment.getContext();
             if (context != null) {
-                PlaybackException error = player.getPlayerError();
                 InAppToast.show(context, String.valueOf(error == null ? null : error.getMessage()), 1);
             }
         }
+    }
+
+    @Override
+    public void onPlaybackStateChanged(int playbackState) {
+        if (!fragment.isAdded()) {
+            return;
+        }
+        fragment.onPlayerPlaybackStateChanged(playbackState);
+    }
+
+    @Override
+    public void onAudioSessionIdChanged(int audioSessionId) {
+        if (!fragment.isAdded()) {
+            return;
+        }
+        fragment.onPlayerAudioSessionIdChanged(audioSessionId);
     }
 
     private void finishInteraction() {

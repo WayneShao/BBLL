@@ -63,6 +63,11 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
         fragment.toggleIncognitoMode();
     }
 
+    @Override
+    public void onAudioControl() {
+        fragment.openAudioControlDialog();
+    }
+
     @Override // com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback
     public void pauseVideo() {
         MyPlayerView myPlayerView = this.fragment.playerView;

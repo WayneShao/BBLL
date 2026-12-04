@@ -96,13 +96,20 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                 if (baseResponse != null && (chatRoomWrapper = (ChatRoomWrapper) baseResponse.getData()) != null) {
                     String token = chatRoomWrapper.getToken();
                     List<ChatHostUrlModel> host_list = chatRoomWrapper.getHost_list();
-                    String str = "";
-                    if (host_list != null && !host_list.isEmpty()) {
-                        ChatHostUrlModel chatHostUrlModel = host_list.get(0);
-                        str = "wss://" + chatHostUrlModel.getHost() + ':' + chatHostUrlModel.getWss_port() + "/sub";
+                    java.util.ArrayList<String> wssUrls = new java.util.ArrayList<>();
+                    if (host_list != null) {
+                        for (ChatHostUrlModel item : host_list) {
+                            if (item != null && !TextUtils.isEmpty(item.getHost()) && item.getWss_port() > 0) {
+                                wssUrls.add("wss://" + item.getHost() + ':' + item.getWss_port() + "/sub");
+                            }
+                        }
                     }
+                    String str = wssUrls.isEmpty() ? "" : wssUrls.get(0);
                     if (!TextUtils.isEmpty(str) && !TextUtils.isEmpty(token)) {
                         PlaybackController eVar = this.controller;
+                        if (eVar.activeLiveChatRoomId != 0L && eVar.activeLiveChatRoomId != this.video.getAid()) {
+                            break;
+                        }
                         WebSocketEcho webSocketEcho = eVar.liveChatClient;
                         if (webSocketEcho != null) {
                             webSocketEcho.release();
@@ -111,6 +118,7 @@ public final class EpisodeAndChatCallback implements NetResultCallback {
                         WebSocketEcho webSocketEchoBuild = WebSocketEcho.build(str, token, Long.valueOf(this.video.getAid()), Long.valueOf(eVar.appSession.userMid));
                         eVar.liveChatClient = webSocketEchoBuild;
                         if (webSocketEchoBuild != null) {
+                            webSocketEchoBuild.setHostList(wssUrls);
                             webSocketEchoBuild.setOnDanmakuListener(eVar.liveDanmakuCallback::appendLiveDanmaku);
                         }
                         break;

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_options_title">直播设置</string>
+    <string name="live_quality_label">直播清晰度</string>
+    <string name="live_line_label">直播线路</string>
+    <string name="live_no_lines">暂无可切换线路</string>
+    <string name="live_tools_label">快捷工具</string>
+    <string name="live_offline_toast">当前直播间未开播</string>
+    <string name="live_switching_line_toast">直播流异常，正在切换下一条线路…</string>
+    <string name="live_behind_window_toast">直播落后最新进度，正在重新同步…</string>
+    <string name="live_following_lane">正在直播的关注</string>
+
+    <string name="buffer_preset_menu">起播缓冲策略</string>
+    <string name="buffer_preset_fast">极速起播（0.5s / 1.5s）</string>
+    <string name="buffer_preset_balanced">均衡推荐（1.0s / 2.0s）</string>
+    <string name="buffer_preset_stable">稳定抗抖动（2.5s / 5.0s）</string>
+
+    <string name="stall_switch_mirror_toast">检测到持续卡顿，已自动切换备用线路</string>
+    <string name="stall_refresh_url_toast">检测到持续卡顿，正在自动刷新播放地址…</string>
+</resources>

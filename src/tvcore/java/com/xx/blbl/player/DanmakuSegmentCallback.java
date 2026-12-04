@@ -20,9 +20,12 @@ public final class DanmakuSegmentCallback implements NetResultCallback {
     /* JADX INFO: renamed from: b, reason: collision with root package name */
     public final /* synthetic */ VideoModel video;
 
+    private final int segmentIndex;
+
     public DanmakuSegmentCallback(PlaybackController eVar, VideoModel videoModel) {
         this.controller = eVar;
         this.video = videoModel;
+        this.segmentIndex = eVar != null ? eVar.danmakuSegmentIndex : 1;
     }
 
     @Override // com.xx.blbl.network.NetResultCallback
@@ -68,6 +71,9 @@ public final class DanmakuSegmentCallback implements NetResultCallback {
                 }
             }
             uVar2.updateDanmakuData(arrayList);
+            if (this.video != null) {
+                uVar2.onDanmakuSegmentLoadedForPbp(this.video.getCid(), this.segmentIndex, elemsList);
+            }
         }
     }
 }

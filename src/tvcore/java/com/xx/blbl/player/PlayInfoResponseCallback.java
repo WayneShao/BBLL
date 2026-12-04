@@ -165,6 +165,9 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                     VideoPlayerFragment uVar3 = (VideoPlayerFragment) eVar.fragmentRef.get();
                     if (uVar3 != null) {
                         uVar3.updateDanmakuData(list2);
+                        if (eVar.currentVideo != null) {
+                            uVar3.onDanmakuXmlLoadedForPbp(eVar.currentVideo.getCid(), list2);
+                        }
                     }
                 }
                 break;

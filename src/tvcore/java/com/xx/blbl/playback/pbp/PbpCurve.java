@@ -110,6 +110,41 @@ public final class PbpCurve {
     }
 
     /**
+     * Wraps pre-normalised {@code 0f..1f} samples (such as a smoothed local
+     * danmaku-density fallback curve) after validating finiteness, bounds and
+     * non-flat shape.
+     */
+    public static PbpCurve fromNormalizedSamples(float[] normalizedValues,
+            long durationMs, double stepSec, int rawSampleCount) {
+        if (normalizedValues == null || normalizedValues.length < 2) {
+            return null;
+        }
+        if (Double.isNaN(stepSec) || Double.isInfinite(stepSec) || stepSec < MIN_STEP_SEC) {
+            return null;
+        }
+        float[] copy = new float[normalizedValues.length];
+        float min = Float.MAX_VALUE;
+        float max = -Float.MAX_VALUE;
+        for (int i = 0; i < normalizedValues.length; i++) {
+            float v = normalizedValues[i];
+            if (Float.isNaN(v) || Float.isInfinite(v) || v < 0f || v > 1f) {
+                return null;
+            }
+            copy[i] = v;
+            if (v < min) {
+                min = v;
+            }
+            if (v > max) {
+                max = v;
+            }
+        }
+        if (!(max > min)) {
+            return null;
+        }
+        return new PbpCurve(copy, Math.max(0L, durationMs), stepSec, Math.max(0, rawSampleCount));
+    }
+
+    /**
      * Keeps only chapters that can be drawn and jumped to: a positive range, a
      * non-blank title, and a start inside the known duration.
      *

@@ -178,6 +178,8 @@ public final class VideoPlayerFragment extends Fragment {
     private okhttp3.Call sponsorBlockCall = null;
     private volatile okhttp3.Call pbpCall;
     private String pbpSourceKey;
+    private boolean officialPbpApplied;
+    private com.xx.blbl.player.pbp.DanmakuPbpFallbackLoader danmakuPbpFallback;
     private java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> currentChapters = java.util.Collections.emptyList();
     private java.util.List<com.xx.blbl.playback.pbp.TimelineNode> currentAiNodes = java.util.Collections.emptyList();
     private com.xx.blbl.network.response.AiConclusionResponse cachedAiConclusion;
@@ -835,12 +837,37 @@ public final class VideoPlayerFragment extends Fragment {
         this.aiConclusionNotLoggedIn = false;
     }
 
+    private void cancelDanmakuPbpFallback() {
+        com.xx.blbl.player.pbp.DanmakuPbpFallbackLoader loader = this.danmakuPbpFallback;
+        this.danmakuPbpFallback = null;
+        if (loader != null) {
+            loader.cancel();
+        }
+    }
+
     private void cancelPbpCall() {
         okhttp3.Call call = this.pbpCall;
         this.pbpCall = null;
         if (call != null) {
             call.cancel();
         }
+        this.officialPbpApplied = false;
+        cancelDanmakuPbpFallback();
+    }
+
+    public final void onDanmakuSegmentLoadedForPbp(
+            long cid, int segmentIndex, java.util.List<com.xx.blbl.model.proto.Dm.DanmakuElem> elems) {
+        if (!isAdded() || this.officialPbpApplied || this.danmakuPbpFallback == null) {
+            return;
+        }
+        this.danmakuPbpFallback.recordSegment(cid, segmentIndex, elems);
+    }
+
+    public final void onDanmakuXmlLoadedForPbp(long cid, java.util.List<DanmakuItemData> items) {
+        if (!isAdded() || this.officialPbpApplied || this.danmakuPbpFallback == null) {
+            return;
+        }
+        this.danmakuPbpFallback.recordXmlFallback(cid, items);
     }
 
     private void bindPbpForInstalledSource(PlayInfoModel info, com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken req) {
@@ -869,13 +896,42 @@ public final class VideoPlayerFragment extends Fragment {
             return;
         }
         final long durMs = currentTitleDurationMs(info);
+        final com.xx.blbl.player.pbp.DanmakuPbpFallbackLoader fallbackLoader =
+                new com.xx.blbl.player.pbp.DanmakuPbpFallbackLoader(
+                        this.mainHandler,
+                        aid,
+                        cid,
+                        durMs,
+                        (targetCid, targetAid, segIdx, cb) ->
+                                this.controller.network().getVideoCommentWbi(targetCid, targetAid, segIdx, cb),
+                        fallbackCurve -> this.mainHandler.post(() -> {
+                            if (!isAdded() || !sourceKey.equals(this.pbpSourceKey)
+                                    || this.officialPbpApplied || this.playerView == null) {
+                                return;
+                            }
+                            if (fallbackCurve != null) {
+                                this.playerView.setHighEnergyCurve(fallbackCurve);
+                            }
+                        }));
+        this.danmakuPbpFallback = fallbackLoader;
         this.pbpCall = com.xx.blbl.player.pbp.PbpClient.fetch(
                 aid, cid, bvid, durMs, com.xx.blbl.playback.pbp.PbpCurve.DEFAULT_MAX_BUCKETS,
                 curve -> this.mainHandler.post(() -> {
                     if (!isAdded() || !sourceKey.equals(this.pbpSourceKey) || this.playerView == null) {
                         return;
                     }
-                    this.playerView.setHighEnergyCurve(curve);
+                    if (curve != null) {
+                        this.officialPbpApplied = true;
+                        cancelDanmakuPbpFallback();
+                        this.playerView.setHighEnergyCurve(curve);
+                    } else {
+                        this.playerView.setHighEnergyCurve(null);
+                        if (this.danmakuPbpFallback == fallbackLoader) {
+                            fallbackLoader.updateDurationMs(currentTitleDurationMs(this.controller.installedPlayInfo));
+                            fallbackLoader.startAfterDelay(
+                                    com.xx.blbl.player.pbp.DanmakuPbpFallbackLoader.DEFAULT_START_DELAY_MS);
+                        }
+                    }
                 }));
         if (appSession.isSignedIn && !TextUtils.isEmpty(bvid)) {
             long upMid = parseLongSafe(current != null && current.getOwner() != null ? current.getOwner().getMid() : null);

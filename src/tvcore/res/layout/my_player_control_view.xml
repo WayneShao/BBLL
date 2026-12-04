@@ -67,13 +67,20 @@
                 android:shadowRadius="1.6"
                 app:layout_constraintTop_toBottomOf="@+id/text_title"/>
         </androidx.appcompat.widget.LinearLayoutCompat>
+        <com.xx.blbl.ui.view.exoplayer.HighEnergyOverlayView
+            android:id="@+id/view_high_energy"
+            android:visibility="gone"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/px40"
+            android:layout_marginTop="@dimen/px5"
+            app:layout_constraintTop_toBottomOf="@+id/view_title"/>
         <androidx.media3.ui.DefaultTimeBar
             android:id="@+id/exo_progress"
             android:nextFocusDown="@+id/button_play"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/px5"
-            app:layout_constraintTop_toBottomOf="@+id/view_title"
+            app:layout_constraintTop_toBottomOf="@+id/view_high_energy"
             app:scrubber_dragged_size="@dimen/px40"/>
         <androidx.appcompat.widget.LinearLayoutCompat
             android:gravity="center_vertical"

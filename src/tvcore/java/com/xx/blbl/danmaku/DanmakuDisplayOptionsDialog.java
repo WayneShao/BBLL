@@ -101,6 +101,7 @@ public final class DanmakuDisplayOptionsDialog {
         final boolean[] merge = {initial.isMergeDuplicates()};
         final boolean[] blockColor = {initial.isBlockColor()};
         final String[] keywords = {initial.getBlockKeywords()};
+        final boolean[] dmMask = {com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.isEnabled(context)};
 
         final AppCompatDialog dialog = new AppCompatDialog(context, R.style.DialogTheme);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -209,6 +210,16 @@ public final class DanmakuDisplayOptionsDialog {
                         commit.run();
                     }
                 });
+        final Section maskSection = addSection(root, context,
+                R.string.dm_mask_option_label, new int[]{0, 1},
+                "danmaku:mask:", toggleLabel, new ValueChange() {
+                    @Override
+                    public void onValue(int value) {
+                        dmMask[0] = value != 0;
+                        com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.setEnabled(context, dmMask[0]);
+                        commit.run();
+                    }
+                });
 
         LinearLayout kwRow = new LinearLayout(context);
         kwRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -241,6 +252,7 @@ public final class DanmakuDisplayOptionsDialog {
         weightSection.select(weight[0]);
         mergeSection.select(merge[0] ? 1 : 0);
         colorSection.select(blockColor[0] ? 1 : 0);
+        maskSection.select(dmMask[0] ? 1 : 0);
 
         LinearLayout footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -259,12 +271,15 @@ public final class DanmakuDisplayOptionsDialog {
             merge[0] = defaults.isMergeDuplicates();
             blockColor[0] = defaults.isBlockColor();
             keywords[0] = defaults.getBlockKeywords();
+            dmMask[0] = false;
+            com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.setEnabled(context, false);
             commit.run();
             scrollSection.select(scroll[0] ? 1 : 0);
             densitySection.select(density[0]);
             weightSection.select(weight[0]);
             mergeSection.select(merge[0] ? 1 : 0);
             colorSection.select(blockColor[0] ? 1 : 0);
+            maskSection.select(0);
             refreshKwLabel.run();
         });
         footer.addView(reset, new LinearLayout.LayoutParams(

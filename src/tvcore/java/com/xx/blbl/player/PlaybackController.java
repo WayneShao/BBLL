@@ -162,6 +162,8 @@ public final class PlaybackController {
 
     /* renamed from: f, reason: collision with root package name */
     public List subtitles;
+    public List<com.xx.blbl.network.response.ViewPointModel> viewPoints;
+    public com.xx.blbl.network.response.DmMaskInfoModel dmMaskInfo;
 
     /* renamed from: f0, reason: collision with root package name */
     public boolean showBottomProgressBar;
@@ -659,6 +661,8 @@ public final class PlaybackController {
         this.subtitleFetchToken++;
         this.subtitles = null;
         this.subtitleCues = null;
+        this.viewPoints = null;
+        this.dmMaskInfo = null;
         VideoPlayerFragment page = (VideoPlayerFragment) this.fragmentRef.get();
         if (page != null && page.subtitleTextView != null) {
             page.subtitleTextView.setText("");
@@ -915,6 +919,12 @@ public final class PlaybackController {
                 }
             }
             fetchSelectedSubtitle();
+        }
+
+        this.viewPoints = data == null ? null : data.getViewPoints();
+        this.dmMaskInfo = data == null ? null : data.getDmMask();
+        if (page != null) {
+            page.onPlayerExtraMetadataLoaded(this.viewPoints, this.dmMaskInfo);
         }
 
         InteractionInfo interaction = data == null ? null : data.getInteraction();

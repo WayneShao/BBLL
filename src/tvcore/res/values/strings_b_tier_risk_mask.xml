@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="risk_control_cooldown_msg">请求暂时受限，请在 %d 秒后重试</string>
+    <string name="dm_mask_option_label">智能防挡人像（实验性）</string>
+    <string name="dm_mask_on">已开启</string>
+    <string name="dm_mask_off">关闭</string>
+</resources>

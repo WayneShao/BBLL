@@ -68,6 +68,16 @@ public final class PlayerSettingHandler implements OnPlayerSettingChange, Intera
         fragment.openAudioControlDialog();
     }
 
+    @Override
+    public void onCommentsSidebar() {
+        fragment.openCommentsSidebar();
+    }
+
+    @Override
+    public void onChaptersAndAiSummary() {
+        fragment.openChaptersAndAiSummary();
+    }
+
     @Override // com.xx.blbl.ui.view.interaction.InteractionVideoHandleCallback
     public void pauseVideo() {
         MyPlayerView myPlayerView = this.fragment.playerView;

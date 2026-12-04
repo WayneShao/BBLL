@@ -26,4 +26,10 @@ public interface OnPlayerSettingChange {
 
     default void onAudioControl() {
     }
+
+    default void onCommentsSidebar() {
+    }
+
+    default void onChaptersAndAiSummary() {
+    }
 }

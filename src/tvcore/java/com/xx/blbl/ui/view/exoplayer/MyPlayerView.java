@@ -96,6 +96,8 @@ public class MyPlayerView extends FrameLayout {
     /** Laid-out danmaku area, refreshed on the UI thread for the filter thread. */
     private volatile int dmViewWidthPx;
     private volatile int dmViewHeightPx;
+    private MaskedDanmakuContainer dmkMaskContainer;
+    private Runnable onDanmakuOptionsChangedListener;
     /** Window fallback and density, cached so the filter thread never touches a View. */
     private volatile int dmWindowWidthPx;
     private volatile int dmWindowHeightPx;
@@ -559,6 +561,7 @@ public class MyPlayerView extends FrameLayout {
         }
         setClickable(true);
         updateContentDescription();
+        this.dmkMaskContainer = (MaskedDanmakuContainer) findViewById(com.xx.blbl.R.id.dmk_mask_container);
         this.dmkView = (DanmakuView) findViewById(com.xx.blbl.R.id.dmk_view);
         if (this.dmkView != null) {
             // Keep the density budget in step with the real danmaku area.  Only
@@ -2005,6 +2008,9 @@ public class MyPlayerView extends FrameLayout {
                     public void onOptionsChanged(DanmakuDisplayOptions options) {
                         DanmakuDisplayOptions.save(getContext(), options);
                         MyPlayerView.this.applyDmDisplayOptions(options);
+                        if (MyPlayerView.this.onDanmakuOptionsChangedListener != null) {
+                            MyPlayerView.this.onDanmakuOptionsChangedListener.run();
+                        }
                     }
                 });
     }
@@ -2032,6 +2038,8 @@ public class MyPlayerView extends FrameLayout {
         releaseTempSpeed();
         hideSkipPrompt();
         setAudioOnlyOverlay(false, null, null);
+        clearDanmakuMask();
+        clearHighEnergyAndChapters();
         super.onDetachedFromWindow();
     }
 
@@ -2040,6 +2048,66 @@ public class MyPlayerView extends FrameLayout {
         if (live) {
             releaseTempSpeed();
             hideSkipPrompt();
+        }
+    }
+
+    public final void setOnDanmakuOptionsChangedListener(Runnable listener) {
+        this.onDanmakuOptionsChangedListener = listener;
+    }
+
+    public final void setDanmakuMaskFrame(com.xx.blbl.danmaku.mask.DanmakuMaskParser.MaskFrame frame) {
+        if (this.dmkMaskContainer == null) {
+            return;
+        }
+        if (frame == null) {
+            this.dmkMaskContainer.clearMask();
+            return;
+        }
+        android.graphics.RectF rect = computeVideoDisplayRect();
+        this.dmkMaskContainer.setMaskFrame(frame, rect);
+    }
+
+    public final void clearDanmakuMask() {
+        if (this.dmkMaskContainer != null) {
+            this.dmkMaskContainer.clearMask();
+        }
+    }
+
+    private android.graphics.RectF computeVideoDisplayRect() {
+        if (this.contentFrame != null && this.contentFrame.getWidth() > 0 && this.contentFrame.getHeight() > 0
+                && this.dmkMaskContainer != null) {
+            float left = this.contentFrame.getLeft() - this.dmkMaskContainer.getLeft();
+            float top = this.contentFrame.getTop() - this.dmkMaskContainer.getTop();
+            return new android.graphics.RectF(left, top,
+                    left + this.contentFrame.getWidth(),
+                    top + this.contentFrame.getHeight());
+        }
+        int w = this.dmkMaskContainer != null ? this.dmkMaskContainer.getWidth() : getWidth();
+        int h = this.dmkMaskContainer != null ? this.dmkMaskContainer.getHeight() : getHeight();
+        return new android.graphics.RectF(0f, 0f, Math.max(1, w), Math.max(1, h));
+    }
+
+    public final void setHighEnergyCurve(com.xx.blbl.playback.pbp.PbpCurve curve) {
+        if (this.controller != null) {
+            this.controller.setHighEnergyCurve(curve);
+        }
+    }
+
+    public final void setChapterMarkers(java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> chapters) {
+        if (this.controller != null) {
+            this.controller.setChapterMarkers(chapters);
+        }
+    }
+
+    public final void clearHighEnergyAndChapters() {
+        if (this.controller != null) {
+            this.controller.clearHighEnergyAndChapters();
+        }
+    }
+
+    public final void setChaptersSummary(String summary) {
+        if (this.settingView != null) {
+            this.settingView.setChaptersSummary(summary);
         }
     }
 

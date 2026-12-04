@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B3: independent search, follow-series and dynamic filters. -->
+    <string name="search_filter_title">筛选</string>
+    <string name="search_filter_duration">时长</string>
+    <string name="search_filter_zone">分区</string>
+    <string name="search_filter_apply">应用</string>
+    <string name="search_filter_reset">重置</string>
+    <string name="search_filter_button">筛选</string>
+
+    <string name="follow_status_title">关注状态</string>
+    <string name="follow_status_button_prefix">关注状态：</string>
+    <string name="follow_status_all">全部</string>
+    <string name="follow_status_want">想看</string>
+    <string name="follow_status_watching">在看</string>
+    <string name="follow_status_watched">看过</string>
+
+    <string name="dynamic_type_title">动态类型</string>
+    <string name="dynamic_type_button_prefix">类型：</string>
+</resources>

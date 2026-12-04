@@ -152,10 +152,35 @@ public final class LivePlayInfoParser {
                 areaName = item.getAreaName();
             }
             room.setArea_v2_name(areaName);
-            room.setOnline(item.getOnline());
+            long online = item.getOnline();
+            if (online <= 0L) {
+                online = parseViewerText(item.getTextSmall());
+            }
+            room.setOnline(online);
             rooms.add(room);
         }
         return rooms;
+    }
+
+    private static long parseViewerText(String text) {
+        if (text == null) {
+            return 0L;
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return 0L;
+        }
+        try {
+            boolean wan = trimmed.endsWith("万");
+            String num = wan ? trimmed.substring(0, trimmed.length() - 1).trim() : trimmed;
+            double parsed = Double.parseDouble(num);
+            if (parsed <= 0.0 || Double.isNaN(parsed) || Double.isInfinite(parsed)) {
+                return 0L;
+            }
+            return wan ? Math.round(parsed * 10000.0) : Math.round(parsed);
+        } catch (NumberFormatException ignored) {
+            return 0L;
+        }
     }
 
     private static List<Integer> collectAcceptQns(List<Stream> streams) {

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B1: comment sidebar -->
+    <string name="comments_sidebar_title">评论</string>
+    <string name="comments_sidebar_count">共 %1$d 条</string>
+    <string name="comments_sidebar_hot">热门</string>
+    <string name="comments_sidebar_latest">最新</string>
+    <string name="comments_sidebar_close">关闭</string>
+    <string name="comments_sidebar_loading">评论加载中…</string>
+    <string name="comments_sidebar_empty">暂无评论</string>
+    <string name="comments_sidebar_error">评论加载失败</string>
+    <string name="comments_sidebar_retry">重试</string>
+    <string name="comments_sidebar_load_more">加载更多评论</string>
+    <string name="comments_sidebar_no_more">没有更多评论了</string>
+    <string name="comments_sidebar_pinned">置顶</string>
+    <string name="comments_sidebar_reply_count">回复 %1$d</string>
+    <string name="comments_sidebar_like_count">赞 %1$d</string>
+    <string name="comments_sidebar_author_unknown">匿名用户</string>
+    <string name="comments_sidebar_jump_hint">确定跳转 %1$s</string>
+    <string name="comments_sidebar_replies_title">回复</string>
+    <string name="comments_sidebar_replies_of">回复 %1$s</string>
+    <string name="comments_sidebar_back">返回评论</string>
+    <string name="comments_sidebar_reply_loading">回复加载中…</string>
+    <string name="comments_sidebar_reply_empty">暂无回复</string>
+    <string name="comments_sidebar_reply_error">回复加载失败</string>
+    <string name="comments_sidebar_reply_load_more">加载更多回复</string>
+    <string name="comments_sidebar_reply_no_more">没有更多回复了</string>
+</resources>

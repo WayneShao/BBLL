@@ -1,6 +1,15 @@
 package com.xx.blbl.ui.fragment.main.me
 
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import com.xx.blbl.model.series.FollowStatusFilter
+import com.xx.blbl.ui.dialog.FollowStatusDialog
 import com.xx.blbl.R
 import com.xx.blbl.model.series.SeriesModel
 import com.xx.blbl.network.NetResultCallback
@@ -48,9 +57,16 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
     @JvmField
     val pageSize: Int = 20
 
-    /** Following type: 1 series, 2 animation (from the fragment arguments). */
+    /** Following type: 1 bangumi, 2 cinema (from the fragment arguments). */
     @JvmField
     var seriesType: Int = 1
+
+    @JvmField
+    var followStatusFilter: FollowStatusFilter = FollowStatusFilter.ALL
+
+    private var statusButton: TextView? = null
+
+    private var fetchGeneration: Int = 0
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
@@ -92,6 +108,46 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
         activity?.openSignIn()
     }
 
+    override fun bindContentView(view: View) {
+        super.bindContentView(view)
+        val rv = recyclerView ?: return
+        val parent = rv.parent as? ViewGroup ?: return
+        val ctx = view.context
+        val density = ctx.resources.displayMetrics.density
+        val barHeight = (44f * density + 0.5f).toInt()
+        val chip = TextView(ctx).apply {
+            id = View.generateViewId()
+            isFocusable = true
+            isClickable = true
+            setBackgroundResource(R.drawable.cell_background)
+            setTextColor(ContextCompat.getColor(ctx, R.color.white))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER_VERTICAL
+            val hPad = (16f * density + 0.5f).toInt()
+            val vPad = (6f * density + 0.5f).toInt()
+            setPadding(hPad, vPad, hPad, vPad)
+            text = ctx.getString(R.string.follow_status_button_prefix) + FollowStatusDialog.label(ctx, followStatusFilter)
+            setOnClickListener {
+                val hostCtx = context ?: return@setOnClickListener
+                FollowStatusDialog.show(hostCtx, followStatusFilter) { next ->
+                    if (next != followStatusFilter) {
+                        followStatusFilter = next
+                        text = hostCtx.getString(R.string.follow_status_button_prefix) + FollowStatusDialog.label(hostCtx, next)
+                        reloadFirstPage()
+                    }
+                }
+            }
+        }
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.END
+            topMargin = (6f * density + 0.5f).toInt()
+            marginEnd = (16f * density + 0.5f).toInt()
+        }
+        rv.setPadding(rv.paddingLeft, rv.paddingTop + barHeight, rv.paddingRight, rv.paddingBottom)
+        parent.addView(chip, lp)
+        statusButton = chip
+    }
+
     override fun createAdapter(): BaseListAdapter {
         val adapter = SeriesAdapter(0)
         seriesAdapter = adapter
@@ -105,10 +161,12 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
             showErrorPanel(R.mipmap.empty, getString(R.string.need_sign_in))
         } else {
             isLoadingMore = true
-            if (page == 1) {
+            if (page == 1 && followStatusFilter == FollowStatusFilter.ALL) {
                 restoreCacheOnce()
             }
-            getIoScope().launch { fetch(page) }
+            val gen = if (page == 1) ++fetchGeneration else fetchGeneration
+            val status = followStatusFilter
+            getIoScope().launch { fetch(page, status, gen) }
         }
     }
 
@@ -125,9 +183,10 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
     }
 
     /** Requests one following page on the IO scope. */
-    private suspend fun fetch(page: Int) {
+    private suspend fun fetch(page: Int, status: FollowStatusFilter, gen: Int) {
         networkManager.value.getMyFollowingSeries(
             seriesType,
+            status.getCode(),
             page,
             pageSize,
             session.value.userMid,
@@ -135,12 +194,18 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
                 override fun onResponse(
                     response: BaseResponse<MyFollowingResponseWrapper>?,
                 ) {
+                    if (gen != fetchGeneration) {
+                        return
+                    }
                     isLoadingMore = false
-                    mainScope.launch { handleResponse(page, response) }
+                    mainScope.launch { handleResponse(page, status, gen, response) }
                 }
 
                 override fun onFailure(throwable: Throwable?) {
-                    mainScope.launch { handleFailure(page) }
+                    if (gen != fetchGeneration) {
+                        return
+                    }
+                    mainScope.launch { handleFailure(page, gen) }
                 }
             },
         )
@@ -155,12 +220,25 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
      */
     private fun handleResponse(
         page: Int,
+        status: FollowStatusFilter,
+        gen: Int,
         response: BaseResponse<MyFollowingResponseWrapper>?,
     ) {
+        if (gen != fetchGeneration) {
+            return
+        }
         setLoading(false)
-        val list = response?.data?.list ?: return
-        if (list.isEmpty()) {
-            showEmpty()
+        val list = response?.data?.list
+        if (list == null || list.isEmpty()) {
+            if (page == 1) {
+                adapter().replaceItems(emptyList<SeriesModel>())
+                if (status == FollowStatusFilter.ALL) {
+                    showEmpty()
+                } else {
+                    showContent()
+                    context?.let { com.xx.blbl.ui.view.InAppToast.show(it, getString(R.string.search_empty), 0) }
+                }
+            }
             setHasMorePages(false)
             return
         }
@@ -168,8 +246,10 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
         if (page == 1) {
             adapter().replaceItems(list)
             setHasMorePages(true)
-            @Suppress("UNCHECKED_CAST")
-            saveCache(list as Serializable)
+            if (status == FollowStatusFilter.ALL) {
+                @Suppress("UNCHECKED_CAST")
+                saveCache(list as Serializable)
+            }
             scrollToTop()
         } else {
             adapter().appendItems(list)
@@ -180,7 +260,10 @@ class FollowedSeriesFragment : BaseListFragment<SeriesModel>() {
     }
 
     /** Failure path: page one shows the network error panel. */
-    private fun handleFailure(page: Int) {
+    private fun handleFailure(page: Int, gen: Int) {
+        if (gen != fetchGeneration) {
+            return
+        }
         if (page == 1) {
             showNetworkError()
         }

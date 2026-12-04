@@ -35,11 +35,16 @@
             android:layout_height="@dimen/exo_error_message_height"
             android:layout_marginBottom="@dimen/exo_error_message_margin_bottom"/>
     </androidx.media3.ui.AspectRatioFrameLayout>
-    <com.kuaishou.akdanmaku.ui.DanmakuView
-        android:layout_gravity="top"
-        android:id="@+id/dmk_view"
+    <com.xx.blbl.ui.view.exoplayer.MaskedDanmakuContainer
+        android:id="@+id/dmk_mask_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"/>
+        android:layout_height="match_parent">
+        <com.kuaishou.akdanmaku.ui.DanmakuView
+            android:layout_gravity="top"
+            android:id="@+id/dmk_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"/>
+    </com.xx.blbl.ui.view.exoplayer.MaskedDanmakuContainer>
     <View
         android:id="@+id/exo_controller_placeholder"
         android:layout_width="match_parent"

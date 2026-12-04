@@ -53,7 +53,7 @@ public final class ApiServiceCheck {
         for (Method m : ApiService.class.getDeclaredMethods()) {
             if (!declared.add(m.getName())) throw new AssertionError("duplicate method " + m.getName());
         }
-        eq(77, declared.size(), "declared method count");
+        eq(81, declared.size(), "declared method count");
         Set<String> covered = new HashSet<>();
 
         covered.add("cancelFollowSeries");
@@ -70,6 +70,14 @@ public final class ApiServiceCheck {
         check(api, "followSeries", "POST", "pgc/web/follow/add", null, true);
         covered.add("getAllDynamic");
         check(api, "getAllDynamic", "GET", "x/polymer/web-dynamic/desktop/v1/feed/video", new String[]{"offset=7", "page=7"}, false);
+        covered.add("getDynamicFeedAll");
+        check(api, "getDynamicFeedAll", "GET", "x/polymer/web-dynamic/v1/feed/all?features=itemOpusStyle", new String[]{"type=probe", "offset=probe", "page=7"}, false);
+        covered.add("getVideoCommentsWbi");
+        check(api, "getVideoCommentsWbi", "GET", "x/v2/reply/wbi/main", new String[]{"probe=1"}, false);
+        covered.add("getVideoCommentReplies");
+        check(api, "getVideoCommentReplies", "GET", "x/v2/reply/reply", new String[]{"type=7", "oid=7", "root=probe", "pn=7", "ps=7"}, false);
+        covered.add("getAiConclusionWbi");
+        check(api, "getAiConclusionWbi", "GET", "x/web-interface/view/conclusion/get", new String[]{"probe=1"}, false);
         covered.add("getAllSeries");
         check(api, "getAllSeries", "GET", "pgc/season/index/result", new String[]{"probe=1"}, false);
         covered.add("getAnimations");

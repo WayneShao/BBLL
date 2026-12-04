@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B2: PBP high-energy curve, chapters and AI conclusion -->
+    <string name="pbp_ai_dialog_title">章节与 AI 总结</string>
+    <string name="pbp_chapters_header">章节</string>
+    <string name="pbp_chapters_empty">暂无章节</string>
+    <string name="pbp_ai_header">AI 总结</string>
+    <string name="pbp_ai_loading">AI 总结加载中…</string>
+    <string name="pbp_ai_not_logged_in">登录后可查看 AI 总结</string>
+    <string name="pbp_ai_processing">AI 正在生成总结，请稍后再试</string>
+    <string name="pbp_ai_unavailable">暂无 AI 总结</string>
+    <string name="pbp_ai_empty">AI 总结暂无内容</string>
+    <string name="pbp_ai_close">关闭</string>
+    <string name="chapters_ai_menu_title">章节与 AI 总结</string>
+    <string name="chapters_ai_menu_summary_default">AI 总结</string>
+    <string name="chapters_ai_menu_summary_count">%1$d 个章节</string>
+</resources>

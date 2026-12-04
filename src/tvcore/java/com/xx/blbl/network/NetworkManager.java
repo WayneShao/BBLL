@@ -41,7 +41,11 @@ import com.xx.blbl.model.video.detail.VideoDetailModel;
 import com.franmontiel.persistentcookiejar.PersistentCookieJar;
 import com.franmontiel.persistentcookiejar.cache.SetCookieCache;
 import com.franmontiel.persistentcookiejar.persistence.SharedPrefsCookiePersistor;
+import com.xx.blbl.network.response.AiConclusionResponse;
 import com.xx.blbl.network.response.AllDynamicResponse;
+import com.xx.blbl.network.response.DynamicFeedAllResponse;
+import com.xx.blbl.network.response.VideoCommentsResponse;
+import com.xx.blbl.playback.WbiCanonicalSigner;
 import com.xx.blbl.network.response.Base2Response;
 import com.xx.blbl.network.response.BaseBaseResponse;
 import com.xx.blbl.network.response.BaseResponse;
@@ -132,6 +136,7 @@ public final class NetworkManager {
     private final ApiService netService;
     private String serviceTime;
     private final WbiGenerator wbiGenerator;
+    private final RiskControlCooldown riskControlCooldown = new RiskControlCooldown();
     private String wbiImageKey;
     private String wbiSubKey;
 
@@ -274,6 +279,7 @@ public final class NetworkManager {
         OkHttpClient client = new OkHttpClient.Builder()
                 .cookieJar(persistentCookieJar)
                 .addInterceptor(new HeaderInterceptor())
+                .addInterceptor(new RiskControlInterceptor(this.riskControlCooldown))
                 .addNetworkInterceptor(new HttpCacheInterceptor())
                 .retryOnConnectionFailure(true)
                 .connectTimeout(30L, TimeUnit.SECONDS)
@@ -548,6 +554,125 @@ public final class NetworkManager {
             @Override // retrofit2.Callback
             public void onResponse(Call<Base2Response<FollowSeriesResult>> call, Response<Base2Response<FollowSeriesResult>> response) {
                 callback.onResponse((Base2Response<FollowSeriesResult>) response.body());
+            }
+        });
+    }
+
+    public final RiskControlCooldown getRiskControlCooldown() {
+        return this.riskControlCooldown;
+    }
+
+    public final void getDynamicFeedAll(String type, String offset, int page, final NetResultCallback<BaseResponse<DynamicFeedAllResponse>> callback) {
+        String safeType = TextUtils.isEmpty(type) ? "video" : type;
+        String safeOffset = TextUtils.isEmpty(offset) ? null : offset;
+        this.netService.getDynamicFeedAll(safeType, safeOffset, page).enqueue(new Callback<BaseResponse<DynamicFeedAllResponse>>() {
+            @Override
+            public void onFailure(Call<BaseResponse<DynamicFeedAllResponse>> call, Throwable t) {
+                callback.onFailure(t);
+            }
+
+            @Override
+            public void onResponse(Call<BaseResponse<DynamicFeedAllResponse>> call, Response<BaseResponse<DynamicFeedAllResponse>> response) {
+                callback.onResponse(response.body());
+            }
+        });
+    }
+
+    private void withWbiKeys(final Runnable action) {
+        if (!TextUtils.isEmpty(this.wbiImageKey) && !TextUtils.isEmpty(this.wbiSubKey)) {
+            action.run();
+            return;
+        }
+        getUserDetailInfo(new NetResultCallback<BaseResponse<UserDetailInfoModel>>() {
+            @Override
+            public void onFailure(Throwable th) {
+                action.run();
+            }
+
+            @Override
+            public void onResponse(BaseResponse<UserDetailInfoModel> response) {
+                if (response != null && response.getData() != null && response.getData().getWbi_img() != null) {
+                    WbiImage wbi = response.getData().getWbi_img();
+                    if (!TextUtils.isEmpty(wbi.getImg_url())) {
+                        wbiImageKey = wbi.getImg_url();
+                    }
+                    if (!TextUtils.isEmpty(wbi.getSub_url())) {
+                        wbiSubKey = wbi.getSub_url();
+                    }
+                }
+                action.run();
+            }
+        });
+    }
+
+    public final void getVideoCommentsWbi(final long aid, final int mode, final String cursorOffset, final NetResultCallback<VideoCommentsResponse> callback) {
+        withWbiKeys(new Runnable() {
+            @Override
+            public void run() {
+                java.util.LinkedHashMap<String, String> params = new java.util.LinkedHashMap<>();
+                params.put("type", "1");
+                params.put("oid", String.valueOf(aid));
+                params.put("mode", String.valueOf(mode));
+                params.put("ps", "20");
+                params.put("plat", "1");
+                params.put("web_location", "1315875");
+                java.util.HashMap<String, String> pagination = new java.util.HashMap<>();
+                pagination.put("offset", cursorOffset == null ? "" : cursorOffset);
+                params.put("pagination_str", gson.toJson(pagination));
+                java.util.Map<String, String> signed = WbiCanonicalSigner.sign(params, wbiImageKey, wbiSubKey, System.currentTimeMillis() / 1000L);
+                netService.getVideoCommentsWbi(signed).enqueue(new Callback<VideoCommentsResponse>() {
+                    @Override
+                    public void onFailure(Call<VideoCommentsResponse> call, Throwable t) {
+                        callback.onFailure(t);
+                    }
+
+                    @Override
+                    public void onResponse(Call<VideoCommentsResponse> call, Response<VideoCommentsResponse> response) {
+                        callback.onResponse(response.body());
+                    }
+                });
+            }
+        });
+    }
+
+    public final void getVideoCommentReplies(long aid, String rootRpid, int page, final NetResultCallback<VideoCommentsResponse> callback) {
+        this.netService.getVideoCommentReplies(1, aid, rootRpid, Math.max(1, page), 20).enqueue(new Callback<VideoCommentsResponse>() {
+            @Override
+            public void onFailure(Call<VideoCommentsResponse> call, Throwable t) {
+                callback.onFailure(t);
+            }
+
+            @Override
+            public void onResponse(Call<VideoCommentsResponse> call, Response<VideoCommentsResponse> response) {
+                callback.onResponse(response.body());
+            }
+        });
+    }
+
+    public final void getAiConclusionWbi(final String bvid, final long cid, final long upMid, final NetResultCallback<BaseResponse<AiConclusionResponse>> callback) {
+        withWbiKeys(new Runnable() {
+            @Override
+            public void run() {
+                java.util.LinkedHashMap<String, String> params = new java.util.LinkedHashMap<>();
+                if (!TextUtils.isEmpty(bvid)) {
+                    params.put("bvid", bvid);
+                }
+                params.put("cid", String.valueOf(cid));
+                if (upMid > 0L) {
+                    params.put("up_mid", String.valueOf(upMid));
+                }
+                java.util.Map<String, String> signed = WbiCanonicalSigner.sign(params, wbiImageKey, wbiSubKey, System.currentTimeMillis() / 1000L);
+                netService.getAiConclusionWbi(signed).enqueue(new Callback<BaseResponse<AiConclusionResponse>>() {
+                    @Override
+                    public void onFailure(Call<BaseResponse<AiConclusionResponse>> call, Throwable t) {
+                        callback.onFailure(t);
+                    }
+
+                    @Override
+                    public void onResponse(Call<BaseResponse<AiConclusionResponse>> call, Response<BaseResponse<AiConclusionResponse>> response) {
+                        callback.onResponse(response.body());
+                    }
+                });
             }
         });
     }
@@ -988,7 +1113,11 @@ public final class NetworkManager {
     }
 
     public final void getMyFollowingSeries(int i4, int i7, int i8, long j7, final NetResultCallback<BaseResponse<MyFollowingResponseWrapper>> callback) {
-        this.netService.getMyFollowingSeries(i4, 0, i7, i8, j7, System.currentTimeMillis()).enqueue(new Callback<BaseResponse<MyFollowingResponseWrapper>>() { // from class: com.xx.blbl.network.NetworkManager.getMyFollowingSeries.1
+        getMyFollowingSeries(i4, 0, i7, i8, j7, callback);
+    }
+
+    public final void getMyFollowingSeries(int i4, int followStatus, int i7, int i8, long j7, final NetResultCallback<BaseResponse<MyFollowingResponseWrapper>> callback) {
+        this.netService.getMyFollowingSeries(i4, followStatus, i7, i8, j7, System.currentTimeMillis()).enqueue(new Callback<BaseResponse<MyFollowingResponseWrapper>>() { // from class: com.xx.blbl.network.NetworkManager.getMyFollowingSeries.1
             @Override // retrofit2.Callback
             public void onFailure(Call<BaseResponse<MyFollowingResponseWrapper>> call, Throwable t7) {
                 callback.onFailure(t7);
@@ -1681,7 +1810,11 @@ public final class NetworkManager {
     }
 
     public final void searchByType(SearchType searchType, String keyword, int i4, String order, final NetResultCallback<BaseResponse<SearchResponseWrapper>> callback) {
-        this.netService.searchByType(searchType.getValue(), keyword, order, 0, 0, i4, 20, "pc", 0).enqueue(new Callback<BaseResponse<SearchResponseWrapper>>() { // from class: com.xx.blbl.network.NetworkManager.searchByType.1
+        searchByType(searchType, keyword, i4, order, 0, 0, callback);
+    }
+
+    public final void searchByType(SearchType searchType, String keyword, int i4, String order, int duration, int tids, final NetResultCallback<BaseResponse<SearchResponseWrapper>> callback) {
+        this.netService.searchByType(searchType.getValue(), keyword, order, duration, tids, i4, 20, "pc", 0).enqueue(new Callback<BaseResponse<SearchResponseWrapper>>() { // from class: com.xx.blbl.network.NetworkManager.searchByType.1
             @Override // retrofit2.Callback
             public void onFailure(Call<BaseResponse<SearchResponseWrapper>> call, Throwable t7) {
                 callback.onFailure(t7);

@@ -79,6 +79,10 @@ public final class SearchResultCallback implements NetResultCallback {
                         Context context = j8.getContext();
                         if (context != null && j8.resultsPager != null) {
                             j8.resultsPager.submit(context, j8.currentKeyword, data);
+                            int curIdx = j8.resultViewPager != null ? j8.resultViewPager.getCurrentItem() : 0;
+                            int vis = j8.resultsPager.isVideoTab(curIdx) ? android.view.View.VISIBLE : android.view.View.GONE;
+                            if (j8.orderButton != null) j8.orderButton.setVisibility(vis);
+                            if (j8.filterButton != null) j8.filterButton.setVisibility(vis);
                         }
                         j8.setResultsVisible(true);
                     }

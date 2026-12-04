@@ -29,7 +29,10 @@ import com.xx.blbl.model.user.UserStatModel;
 import com.xx.blbl.model.video.VideoModel;
 import com.xx.blbl.model.video.VideoPvModel;
 import com.xx.blbl.model.video.detail.VideoDetailModel;
+import com.xx.blbl.network.response.AiConclusionResponse;
 import com.xx.blbl.network.response.AllDynamicResponse;
+import com.xx.blbl.network.response.DynamicFeedAllResponse;
+import com.xx.blbl.network.response.VideoCommentsResponse;
 import com.xx.blbl.network.response.Base2Response;
 import com.xx.blbl.network.response.BaseBaseResponse;
 import com.xx.blbl.network.response.BaseResponse;
@@ -92,6 +95,18 @@ public interface ApiService {
 
     @GET("x/polymer/web-dynamic/desktop/v1/feed/video")
     Call<BaseResponse<AllDynamicResponse>> getAllDynamic(@Query("offset") Long l7, @Query("page") int i4);
+
+    @GET("x/polymer/web-dynamic/v1/feed/all?features=itemOpusStyle")
+    Call<BaseResponse<DynamicFeedAllResponse>> getDynamicFeedAll(@Query("type") String type, @Query("offset") String offset, @Query("page") int page);
+
+    @GET("x/v2/reply/wbi/main")
+    Call<VideoCommentsResponse> getVideoCommentsWbi(@QueryMap Map<String, String> params);
+
+    @GET("x/v2/reply/reply")
+    Call<VideoCommentsResponse> getVideoCommentReplies(@Query("type") int type, @Query("oid") long oid, @Query("root") String root, @Query("pn") int pn, @Query("ps") int ps);
+
+    @GET("x/web-interface/view/conclusion/get")
+    Call<BaseResponse<AiConclusionResponse>> getAiConclusionWbi(@QueryMap Map<String, String> params);
 
     @GET("pgc/season/index/result")
     Call<BaseResponse<GetAllSeriesWrapper>> getAllSeries(@QueryMap Map<String, String> map);

@@ -93,18 +93,84 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
 
     /* JADX INFO: renamed from: X0, reason: collision with root package name */
     public final int uploaderLoadThreshold = 12;
+    public android.widget.TextView dynamicTypeButton;
+    public com.xx.blbl.model.dynamic.DynamicTypeFilter dynamicTypeFilter = com.xx.blbl.model.dynamic.DynamicTypeFilter.VIDEO;
+    public String dynamicFeedOffset = "";
+    public int dynamicRequestGen = 0;
+
+    public final void syncDynamicTypeButtonVisibility() {
+        if (this.dynamicTypeButton == null) {
+            return;
+        }
+        boolean isAllTab = this.uploaderAdapter == null || this.uploaderAdapter.selectedPosition == 0;
+        this.dynamicTypeButton.setVisibility(isAllTab ? View.VISIBLE : View.GONE);
+        if (getContext() != null) {
+            this.dynamicTypeButton.setText(getString(R.string.dynamic_type_button_prefix) + this.dynamicTypeFilter.getLabel());
+        }
+    }
 
     public static final void loadDynamicVideos(DynamicTabFragment lVar) {
+        lVar.syncDynamicTypeButtonVisibility();
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = lVar.uploaderAdapter;
         if (dVar != null && dVar.selectedPosition == 0) {
             lVar.isLoadingVideos = true;
             if (lVar.videoPage == 1) {
                 lVar.setLoading(true);
                 lVar.dynamicOffset = 0L;
+                lVar.dynamicFeedOffset = "";
+                lVar.dynamicRequestGen++;
             }
-            BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicRequest(lVar, null));
+            if (lVar.dynamicTypeFilter == com.xx.blbl.model.dynamic.DynamicTypeFilter.VIDEO) {
+                BuildersKt.launch(lVar.getIoScope(), EmptyCoroutineContext.INSTANCE, CoroutineStart.DEFAULT, new AllDynamicRequest(lVar, null));
+            } else {
+                final int gen = lVar.dynamicRequestGen;
+                final int reqPage = lVar.videoPage;
+                lVar.networkManager.getValue().getDynamicFeedAll(
+                        lVar.dynamicTypeFilter.getValue(),
+                        lVar.dynamicFeedOffset,
+                        reqPage,
+                        new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.DynamicFeedAllResponse>>() {
+                            @Override
+                            public void onFailure(Throwable th) {
+                                if (gen != lVar.dynamicRequestGen) {
+                                    return;
+                                }
+                                lVar.isLoadingVideos = false;
+                                lVar.setLoading(false);
+                            }
+
+                            @Override
+                            public void onResponse(com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.DynamicFeedAllResponse> resp) {
+                                if (gen != lVar.dynamicRequestGen || !lVar.isAdded()) {
+                                    return;
+                                }
+                                lVar.isLoadingVideos = false;
+                                lVar.setLoading(false);
+                                com.xx.blbl.network.response.DynamicFeedAllResponse data = resp == null ? null : resp.getData();
+                                if (data == null) {
+                                    lVar.hasMoreVideos = false;
+                                    return;
+                                }
+                                lVar.dynamicFeedOffset = data.getOffset() == null ? "" : data.getOffset();
+                                lVar.hasMoreVideos = data.getHas_more();
+                                List<com.xx.blbl.model.video.VideoModel> models = com.xx.blbl.network.response.DynamicFeedAllResponse.toVideoModels(data);
+                                DynamicVideoAdapter adapter = lVar.videoAdapter;
+                                if (adapter != null) {
+                                    if (reqPage == 1) {
+                                        adapter.replace(models);
+                                        if (lVar.videoLayoutManager != null) {
+                                            lVar.videoLayoutManager.scrollToPosition(0);
+                                        }
+                                    } else if (!models.isEmpty()) {
+                                        adapter.append(models);
+                                    }
+                                }
+                            }
+                        });
+            }
             return;
         }
+        lVar.dynamicRequestGen++;
         lVar.isLoadingVideos = true;
         if (lVar.videoPage == 1) {
             lVar.setLoading(true);
@@ -181,6 +247,24 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
     public final void bindContentView(View view) {
         this.uploaderRecyclerView = (RecyclerView) view.findViewById(R.id.recyclerViewLeft);
         this.videoRecyclerView = (RecyclerView) view.findViewById(R.id.recyclerViewRight);
+        this.dynamicTypeButton = (android.widget.TextView) view.findViewById(R.id.button_dynamic_type);
+        if (this.dynamicTypeButton != null) {
+            this.dynamicTypeButton.setOnClickListener(v -> {
+                if (getContext() == null) return;
+                com.xx.blbl.ui.dialog.DynamicTypeDialog.show(getContext(), dynamicTypeFilter, next -> {
+                    if (next != null && next != dynamicTypeFilter) {
+                        dynamicTypeFilter = next;
+                        syncDynamicTypeButtonVisibility();
+                        videoPage = 1;
+                        dynamicOffset = 0L;
+                        dynamicFeedOffset = "";
+                        hasMoreVideos = true;
+                        loadDynamicVideos(DynamicTabFragment.this);
+                    }
+                });
+            });
+        }
+        syncDynamicTypeButtonVisibility();
         com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter dVar = new com.xx.blbl.ui.adapter.dynamic.FollowingUploaderAdapter(0);
         this.uploaderAdapter = dVar;
         RecyclerView recyclerView = this.uploaderRecyclerView;
@@ -254,6 +338,7 @@ public final class DynamicTabFragment extends com.xx.blbl.ui.fragment.BaseTabFra
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment
     public final void onDestroyView() {
         super.onDestroyView();
+        this.dynamicTypeButton = null;
         this.videoLayoutManager = null;
         this.uploaderAdapter = null;
         DynamicVideoAdapter adapter = this.videoAdapter;

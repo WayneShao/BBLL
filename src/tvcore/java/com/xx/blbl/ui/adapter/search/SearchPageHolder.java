@@ -54,6 +54,12 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
 
     private String keyword = "";
 
+    private int duration = 0;
+
+    private int tids = 0;
+
+    private int requestGen = 0;
+
     private final Lazy<NetworkManager> network;
 
     private final RecyclerView recyclerView;
@@ -95,8 +101,7 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
                         canLoadMore)) {
                     return;
                 }
-                page++;
-                load();
+                loadPage(page + 1);
             }
         });
     }
@@ -107,18 +112,28 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
      */
     public void bindVideoResults(SearchType type, List<SearchItemModel> list, String keyword,
             String order) {
+        bindVideoResults(type, list, keyword, order, 0, 0);
+    }
+
+    public void bindVideoResults(SearchType type, List<SearchItemModel> list, String keyword,
+            String order, int duration, int tids) {
         this.keyword = keyword;
         this.order = order;
         this.type = type;
+        this.duration = type == SearchType.Video ? Math.max(0, duration) : 0;
+        this.tids = type == SearchType.Video ? Math.max(0, tids) : 0;
         this.page = 1;
+        this.canLoadMore = true;
+        this.loading = false;
+        this.requestGen++;
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(), spanFor(type));
         this.videoAdapter = new com.xx.blbl.ui.adapter.video.VideoCardAdapter(adapterModeFor(type));
         this.recyclerView.setAdapter(this.videoAdapter);
         this.recyclerView.setLayoutManager(this.layoutManager);
-        if (list != null) {
+        if (list != null && this.duration == 0 && this.tids == 0) {
             this.videoAdapter.replaceItems(list);
         }
-        load();
+        loadPage(1);
     }
 
     /** Shipped {@code p153y5.d.a}: animation and film tabs (span 6, adapter 3). */
@@ -126,14 +141,19 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.order = "totalrank";
         this.keyword = keyword;
         this.type = type;
+        this.duration = 0;
+        this.tids = 0;
         this.page = 1;
+        this.canLoadMore = true;
+        this.loading = false;
+        this.requestGen++;
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(), spanFor(type));
         this.recyclerView.setLayoutManager(this.layoutManager);
         this.movieAdapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(adapterModeFor(type));
         this.movieAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.movieAdapter);
         this.movieAdapter.replaceItems(list);
-        load();
+        loadPage(1);
     }
 
     /** User tab, shipped inline in {@code p031e5.j.onBindViewHolder} (span 6, adapter 4). */
@@ -141,21 +161,27 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
         this.order = "totalrank";
         this.keyword = keyword;
         this.type = SearchType.User;
+        this.duration = 0;
+        this.tids = 0;
         this.page = 1;
+        this.canLoadMore = true;
+        this.loading = false;
+        this.requestGen++;
         this.layoutManager = new WrapContentGirdLayoutManager(itemView.getContext(),
                 spanFor(SearchType.User));
         this.recyclerView.setLayoutManager(this.layoutManager);
         this.userAdapter = new com.xx.blbl.ui.adapter.video.SeriesCardAdapter(adapterModeFor(SearchType.User));
         this.userAdapter.hasMore = false;
         this.recyclerView.setAdapter(this.userAdapter);
-        load();
+        loadPage(1);
     }
 
-    /** Shipped {@code p153y5.d.c}: mark loading and request the current page. */
-    private void load() {
+    /** Request a specific page; page counter advances only on successful response. */
+    private void loadPage(int requestedPage) {
         this.loading = true;
-        this.network.getValue().searchByType(this.type, this.keyword, this.page, this.order,
-                new SearchPageResponse());
+        final int gen = this.requestGen;
+        this.network.getValue().searchByType(this.type, this.keyword, requestedPage, this.order,
+                this.duration, this.tids, new SearchPageResponse(gen, requestedPage));
     }
 
     /** Shipped {@code C0383j} case 5 pagination gate. */
@@ -219,13 +245,27 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
     private final class SearchPageResponse
             implements NetResultCallback<BaseResponse<SearchResponseWrapper>> {
 
+        private final int gen;
+        private final int requestedPage;
+
+        SearchPageResponse(int gen, int requestedPage) {
+            this.gen = gen;
+            this.requestedPage = requestedPage;
+        }
+
         @Override
         public void onFailure(Throwable th) {
+            if (gen != requestGen) {
+                return;
+            }
             loading = false;
         }
 
         @Override
         public void onResponse(BaseResponse<SearchResponseWrapper> response) {
+            if (gen != requestGen) {
+                return;
+            }
             loading = false;
             if (response == null) {
                 return;
@@ -238,18 +278,26 @@ public final class SearchPageHolder extends RecyclerView.ViewHolder {
             if (result == null) {
                 return;
             }
+            com.xx.blbl.ui.BaseListAdapter adapter = adapterForType();
             if (result.isEmpty()) {
+                canLoadMore = false;
+                if (adapter != null) {
+                    adapter.hasMore = false;
+                    if (requestedPage == 1) {
+                        adapter.replaceItems(java.util.Collections.emptyList());
+                    }
+                }
                 Context context = itemView.getContext();
                 InAppToast.show(context, context.getString(R.string.search_empty), 0);
                 return;
             }
+            page = requestedPage;
             canLoadMore = canLoadMoreAfter(result.size());
-            com.xx.blbl.ui.BaseListAdapter adapter = adapterForType();
             if (adapter == null) {
                 return;
             }
             adapter.hasMore = canLoadMore;
-            if (page == 1) {
+            if (requestedPage == 1) {
                 adapter.replaceItems(result);
             } else {
                 adapter.appendItems(result);

@@ -14,6 +14,7 @@ import com.xx.blbl.model.search.SearchAllResult;
 import com.xx.blbl.model.search.SearchCategoryItem;
 import com.xx.blbl.model.search.SearchItemModel;
 import com.xx.blbl.model.search.SearchType;
+import com.xx.blbl.model.search.SearchVideoFilter;
 import com.xx.blbl.model.search.SearchVideoOrder;
 import com.xx.blbl.platform.Presentation;
 import java.util.ArrayList;
@@ -41,6 +42,8 @@ public final class SearchResultsPager extends RecyclerView.Adapter<SearchPageHol
     private String keyword = "";
 
     private SearchVideoOrder order = SearchVideoOrder.TotalRank;
+
+    private SearchVideoFilter filter = SearchVideoFilter.DEFAULT;
 
     private SearchAllResponseData response;
 
@@ -100,9 +103,37 @@ public final class SearchResultsPager extends RecyclerView.Adapter<SearchPageHol
      * Shipped {@code p031e5.j.c}: store the order and rebind the first page
      * only, which is the tab that owns the order control.
      */
+    public int videoTabIndex() {
+        for (int i = 0; i < this.categories.size(); i++) {
+            if (this.categories.get(i).getType() == SearchType.Video) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public boolean isVideoTab(int position) {
+        return typeAt(position) == SearchType.Video;
+    }
+
+    public SearchVideoFilter getVideoFilter() {
+        return this.filter;
+    }
+
     public void setVideoOrder(SearchVideoOrder order) {
         this.order = order;
-        notifyItemChanged(0);
+        int idx = videoTabIndex();
+        if (idx >= 0) {
+            notifyItemChanged(idx);
+        }
+    }
+
+    public void setVideoFilter(SearchVideoFilter nextFilter) {
+        this.filter = nextFilter == null ? SearchVideoFilter.DEFAULT : nextFilter;
+        int idx = videoTabIndex();
+        if (idx >= 0) {
+            notifyItemChanged(idx);
+        }
     }
 
     @Override // androidx.recyclerview.widget.RecyclerView.Adapter
@@ -142,10 +173,9 @@ public final class SearchResultsPager extends RecyclerView.Adapter<SearchPageHol
         }
         switch (type) {
             case Video:
-                List<SearchItemModel> video = slice(results, type);
-                if (video != null) {
-                    holder.bindVideoResults(type, video, this.keyword, this.order.getValue());
-                }
+                List<SearchItemModel> video = this.filter.isDefault() ? slice(results, type) : null;
+                holder.bindVideoResults(type, video, this.keyword, this.order.getValue(),
+                        this.filter.getDuration(), this.filter.getTid());
                 return;
             case Animation:
             case FilmAndTv:

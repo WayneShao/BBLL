@@ -57,9 +57,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
     private static final int SETTINGS_SLEEP_TIMER = 12;
     private static final int SETTINGS_INCOGNITO = 13;
     private static final int SETTINGS_AUDIO_CONTROL = 14;
+    private static final int SETTINGS_COMMENTS = 15;
+    private static final int SETTINGS_CHAPTERS_AI = 16;
     private String skipSummary;
     private String sleepTimerSummary;
     private String audioControlSummary;
+    private String chaptersSummary;
     private List<? extends AudioQuality> audioQualities;
     private AudioQuality currentAudioQuality;
     private int currentScreenRatio;
@@ -168,6 +171,12 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
             case SETTINGS_AUDIO_CONTROL:
                 if (onPlayerSettingChange != null) onPlayerSettingChange.onAudioControl();
                 break;
+            case SETTINGS_COMMENTS:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onCommentsSidebar();
+                break;
+            case SETTINGS_CHAPTERS_AI:
+                if (onPlayerSettingChange != null) onPlayerSettingChange.onChaptersAndAiSummary();
+                break;
         }
     }
 
@@ -242,6 +251,18 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         refreshDynamicMenuValues();
     }
 
+    public final void setChaptersSummary(String summary) {
+        this.chaptersSummary = summary;
+        refreshDynamicMenuValues();
+    }
+
+    private String formatChaptersSummaryValue() {
+        if (this.chaptersSummary != null && !this.chaptersSummary.isEmpty()) {
+            return this.chaptersSummary;
+        }
+        return getContext().getString(com.xx.blbl.R.string.chapters_ai_menu_summary_default);
+    }
+
     private String formatSkipSummaryValue() {
         if (this.skipSummary != null && !this.skipSummary.isEmpty()) {
             return this.skipSummary;
@@ -281,13 +302,15 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
         String incognito = formatIncognitoSummaryValue();
         String audioCtrl = formatAudioControlSummaryValue();
         String dmDisplay = formatDanmakuDisplaySummary();
-        if (this.mainSettingList.size() > SETTINGS_AUDIO_CONTROL) {
+        String chaptersText = formatChaptersSummaryValue();
+        if (this.mainSettingList.size() > SETTINGS_CHAPTERS_AI) {
             this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
             this.mainSettingList.get(SETTINGS_SUBTITLE_APPEARANCE).setShowValue(sub);
             this.mainSettingList.get(SETTINGS_SKIP_SETTINGS).setShowValue(skip);
             this.mainSettingList.get(SETTINGS_SLEEP_TIMER).setShowValue(sleep);
             this.mainSettingList.get(SETTINGS_INCOGNITO).setShowValue(incognito);
             this.mainSettingList.get(SETTINGS_AUDIO_CONTROL).setShowValue(audioCtrl);
+            this.mainSettingList.get(SETTINGS_CHAPTERS_AI).setShowValue(chaptersText);
             if (this.menuLevel == 1 && this.mainAdapter != null) {
                 this.mainAdapter.updateItemValue(SETTINGS_DIAGNOSTICS, diag);
                 this.mainAdapter.updateItemValue(SETTINGS_SUBTITLE_APPEARANCE, sub);
@@ -295,6 +318,7 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 this.mainAdapter.updateItemValue(SETTINGS_SLEEP_TIMER, sleep);
                 this.mainAdapter.updateItemValue(SETTINGS_INCOGNITO, incognito);
                 this.mainAdapter.updateItemValue(SETTINGS_AUDIO_CONTROL, audioCtrl);
+                this.mainAdapter.updateItemValue(SETTINGS_CHAPTERS_AI, chaptersText);
             }
         } else if (this.mainSettingList.size() > SETTINGS_INCOGNITO) {
             this.mainSettingList.get(SETTINGS_DIAGNOSTICS).setShowValue(diag);
@@ -533,6 +557,10 @@ public final class MyPlayerSettingView extends LinearLayoutCompat implements Vie
                 com.xx.blbl.R.drawable.icon_setting, formatIncognitoSummaryValue()));
         mainSettingList.add(menuAction(com.xx.blbl.R.string.audio_control_menu,
                 com.xx.blbl.R.drawable.exo_styled_controls_audiotrack, formatAudioControlSummaryValue()));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.comments_sidebar_title,
+                com.xx.blbl.R.drawable.icon_dm_enable, null));
+        mainSettingList.add(menuAction(com.xx.blbl.R.string.chapters_ai_menu_title,
+                com.xx.blbl.R.drawable.icon_about, formatChaptersSummaryValue()));
         setMenuLevel(1);
         PlayerSettingAdapter gVar = this.mainAdapter;
         if (gVar != null) {

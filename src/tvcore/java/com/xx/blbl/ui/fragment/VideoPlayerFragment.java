@@ -176,6 +176,12 @@ public final class VideoPlayerFragment extends Fragment {
     private boolean privateSessionTouched = false;
     private final com.xx.blbl.playback.skip.SkipSegmentTracker skipTracker = new com.xx.blbl.playback.skip.SkipSegmentTracker();
     private okhttp3.Call sponsorBlockCall = null;
+    private volatile okhttp3.Call pbpCall;
+    private String pbpSourceKey;
+    private java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> currentChapters = java.util.Collections.emptyList();
+    private final com.xx.blbl.danmaku.mask.DanmakuMaskController dmMaskController = new com.xx.blbl.danmaku.mask.DanmakuMaskController();
+    private String activeMaskUrl;
+    private final Runnable dmMaskUpdateTask = this::updateDanmakuMaskFrame;
 
     public void markPlaybackReload(boolean completed) {
         if (completed) DiagnosticsSession.markReloadEnd();
@@ -491,6 +497,239 @@ public final class VideoPlayerFragment extends Fragment {
                         openSleepTimerDialog();
                     }
                 });
+    }
+
+    public final void openCommentsSidebar() {
+        Context ctx = getContext();
+        if (ctx == null || this.controller.playbackType == 2) {
+            return;
+        }
+        if (this.playerView != null) {
+            this.playerView.showHideSettingView(false);
+        }
+        VideoModel vm = this.controller.currentVideo;
+        if (vm == null || vm.getAid() <= 0L) {
+            return;
+        }
+        final long aid = vm.getAid();
+        long durMs = this.player != null && this.player.getDuration() > 0L ? this.player.getDuration() : 0L;
+        com.xx.blbl.ui.dialog.CommentsSidebarDialog.CommentSource source = new com.xx.blbl.ui.dialog.CommentsSidebarDialog.CommentSource() {
+            @Override
+            public void load(com.xx.blbl.ui.dialog.CommentsSidebarDialog.Sort sort, String cursor,
+                    final com.xx.blbl.ui.dialog.CommentsSidebarDialog.PageCallback callback) {
+                int mode = sort == com.xx.blbl.ui.dialog.CommentsSidebarDialog.Sort.LATEST ? 2 : 3;
+                controller.network().getVideoCommentsWbi(aid, mode, cursor,
+                        new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.VideoCommentsResponse>() {
+                            @Override
+                            public void onResponse(com.xx.blbl.network.response.VideoCommentsResponse resp) {
+                                if (resp != null && resp.getCode() == 0) {
+                                    callback.onPage(resp);
+                                } else {
+                                    callback.onError();
+                                }
+                            }
+
+                            @Override
+                            public void onFailure(Throwable th) {
+                                callback.onError();
+                            }
+                        });
+            }
+
+            @Override
+            public void loadReplies(String rootRpid, int page,
+                    final com.xx.blbl.ui.dialog.CommentsSidebarDialog.ReplyCallback callback) {
+                controller.network().getVideoCommentReplies(aid, rootRpid, page,
+                        new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.VideoCommentsResponse>() {
+                            @Override
+                            public void onResponse(com.xx.blbl.network.response.VideoCommentsResponse resp) {
+                                if (resp != null && resp.getCode() == 0) {
+                                    callback.onReplies(resp);
+                                } else {
+                                    callback.onError();
+                                }
+                            }
+
+                            @Override
+                            public void onFailure(Throwable th) {
+                                callback.onError();
+                            }
+                        });
+            }
+        };
+        com.xx.blbl.ui.dialog.CommentsSidebarDialog.show(ctx,
+                com.xx.blbl.ui.dialog.CommentsSidebarDialog.Sort.HOT,
+                durMs,
+                source,
+                this::jumpToAbsolutePositionMs);
+    }
+
+    public final void openChaptersAndAiSummary() {
+        Context ctx = getContext();
+        if (ctx == null || this.controller.playbackType == 2) {
+            return;
+        }
+        if (this.playerView != null) {
+            this.playerView.showHideSettingView(false);
+        }
+        VideoModel vm = this.controller.currentVideo;
+        String title = vm != null && vm.getTitle() != null ? vm.getTitle() : "";
+        final String bvid = vm != null ? vm.getBvid() : "";
+        final long cid = vm != null ? vm.getCid() : 0L;
+        final long upMid = parseLongSafe(vm != null && vm.getOwner() != null ? vm.getOwner().getMid() : null);
+        com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.AiSummarySource aiSource = callback -> {
+            if (!appSession.isSignedIn) {
+                callback.onNotLoggedIn();
+                return;
+            }
+            if (TextUtils.isEmpty(bvid) || cid <= 0L) {
+                callback.onUnavailable();
+                return;
+            }
+            controller.network().getAiConclusionWbi(bvid, cid, upMid,
+                    new com.xx.blbl.network.NetResultCallback<com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse>>() {
+                        @Override
+                        public void onResponse(com.xx.blbl.network.response.BaseResponse<com.xx.blbl.network.response.AiConclusionResponse> resp) {
+                            if (resp != null && resp.getCode() == 0 && resp.getData() != null) {
+                                callback.onConclusion(resp.getData());
+                            } else {
+                                callback.onUnavailable();
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(Throwable th) {
+                            callback.onUnavailable();
+                        }
+                    });
+        };
+        com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.show(
+                ctx, title, this.currentChapters, this::jumpToAbsolutePositionMs, aiSource);
+    }
+
+    private static long parseLongSafe(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException ignored) {
+            return 0L;
+        }
+    }
+
+    private void jumpToAbsolutePositionMs(long targetMs) {
+        ExoPlayer p = this.player;
+        if (p == null) {
+            return;
+        }
+        seekToTitlePosition(p, windowDurations(p.getCurrentTimeline()), targetMs);
+    }
+
+    public final void onPlayerExtraMetadataLoaded(
+            java.util.List<com.xx.blbl.network.response.ViewPointModel> viewPoints,
+            com.xx.blbl.network.response.DmMaskInfoModel maskInfo) {
+        if (!isAdded() || this.controller.playbackType == 2) {
+            return;
+        }
+        long durMs = this.player != null && this.player.getDuration() > 0L ? this.player.getDuration() : 0L;
+        java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> chapters =
+                com.xx.blbl.ui.dialog.ChaptersAndAiSummaryDialog.toChapters(viewPoints, durMs);
+        this.currentChapters = chapters;
+        if (this.playerView != null) {
+            this.playerView.setChapterMarkers(chapters);
+            String summary = chapters.isEmpty()
+                    ? getString(com.xx.blbl.R.string.chapters_ai_menu_summary_default)
+                    : getString(com.xx.blbl.R.string.chapters_ai_menu_summary_count, chapters.size());
+            this.playerView.setChaptersSummary(summary);
+        }
+        refreshDanmakuMaskState(maskInfo);
+    }
+
+    private void cancelPbpCall() {
+        okhttp3.Call call = this.pbpCall;
+        this.pbpCall = null;
+        if (call != null) {
+            call.cancel();
+        }
+    }
+
+    private void bindPbpForInstalledSource(PlayInfoModel info, com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken req) {
+        VideoModel current = this.controller.currentVideo;
+        com.xx.blbl.ui.view.seekpreview.SeekPreviewIdentity ident = req != null ? req.identity() : null;
+        long aid = ident != null ? ident.aid() : (current != null ? current.getAid() : 0L);
+        long cid = ident != null ? ident.cid() : (current != null ? current.getCid() : 0L);
+        String bvid = (ident != null && ident.bvid() != null && !ident.bvid().isEmpty())
+                ? ident.bvid() : (current != null ? current.getBvid() : "");
+        final String sourceKey = aid + ":" + cid + ":" + bvid;
+        if (sourceKey.equals(this.pbpSourceKey)) {
+            return;
+        }
+        this.pbpSourceKey = sourceKey;
+        this.currentChapters = java.util.Collections.emptyList();
+        cancelPbpCall();
+        stopDanmakuMask();
+        if (this.playerView != null) {
+            this.playerView.clearHighEnergyAndChapters();
+            this.playerView.setChaptersSummary(null);
+        }
+        if (this.controller.playbackType == 2 || cid <= 0L) {
+            return;
+        }
+        long durMs = (info != null && info.getDash() != null && info.getDash().getDuration() > 0L)
+                ? info.getDash().getDuration() * 1000L
+                : (this.player != null && this.player.getDuration() > 0L ? this.player.getDuration() : 0L);
+        this.pbpCall = com.xx.blbl.player.pbp.PbpClient.fetch(
+                aid, cid, bvid, durMs, com.xx.blbl.playback.pbp.PbpCurve.DEFAULT_MAX_BUCKETS,
+                curve -> this.mainHandler.post(() -> {
+                    if (!isAdded() || !sourceKey.equals(this.pbpSourceKey) || this.playerView == null) {
+                        return;
+                    }
+                    this.playerView.setHighEnergyCurve(curve);
+                }));
+    }
+
+    private void refreshDanmakuMaskState(com.xx.blbl.network.response.DmMaskInfoModel maskInfo) {
+        Context ctx = getContext();
+        if (ctx == null || this.controller.playbackType == 2
+                || !com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.isEnabled(ctx)
+                || maskInfo == null || !maskInfo.hasMaskUrl()) {
+            stopDanmakuMask();
+            return;
+        }
+        String url = maskInfo.getMaskUrl();
+        if (!url.equals(this.activeMaskUrl)) {
+            this.activeMaskUrl = url;
+            this.dmMaskController.load(url);
+        }
+        this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
+        this.mainHandler.post(this.dmMaskUpdateTask);
+    }
+
+    private void stopDanmakuMask() {
+        this.activeMaskUrl = null;
+        this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
+        this.dmMaskController.clear();
+        if (this.playerView != null) {
+            this.playerView.clearDanmakuMask();
+        }
+    }
+
+    private void updateDanmakuMaskFrame() {
+        Context ctx = getContext();
+        if (!isAdded() || ctx == null || this.player == null || this.playerView == null
+                || this.controller.playbackType == 2
+                || !com.xx.blbl.danmaku.mask.DanmakuMaskPreferences.isEnabled(ctx)
+                || this.activeMaskUrl == null) {
+            if (this.playerView != null) {
+                this.playerView.clearDanmakuMask();
+            }
+            return;
+        }
+        long posMs = Math.max(0L, this.player.getCurrentPosition());
+        com.xx.blbl.danmaku.mask.DanmakuMaskParser.MaskFrame frame = this.dmMaskController.frameAt(posMs);
+        this.playerView.setDanmakuMaskFrame(frame);
+        this.mainHandler.postDelayed(this.dmMaskUpdateTask, 80L);
     }
 
     public final boolean tryRecoverBehindLiveWindow() {
@@ -1554,8 +1793,10 @@ public final class VideoPlayerFragment extends Fragment {
                     // installed. The identity is the request-time snapshot: o5.e has
                     // already rewritten the mutable VideoModel by the time an answer
                     // arrives, and a failed or superseded answer must never bind it.
+                    installedView.setOnDanmakuOptionsChangedListener(() -> refreshDanmakuMaskState(this.controller.dmMaskInfo));
                     bindSeekPreview(installedView, seekPreviewRequest);
                     bindSkipSegmentsForInstalledSource(info, seekPreviewRequest);
+                    bindPbpForInstalledSource(info, seekPreviewRequest);
                 }
             }
             selectAudioTrackUi(eVar.defaultAudioQuality);
@@ -1618,9 +1859,14 @@ public final class VideoPlayerFragment extends Fragment {
         MyPlayerView myPlayerView9;
         MyPlayerView myPlayerView10;
         boolean z7 = false;
+        cancelPbpCall();
+        this.pbpSourceKey = null;
+        this.currentChapters = java.util.Collections.emptyList();
+        stopDanmakuMask();
         MyPlayerView livePreviewView = this.playerView;
         if (livePreviewView != null) {
             livePreviewView.clearSeekPreview();
+            livePreviewView.clearHighEnergyAndChapters();
         }
         if (isAdded()) {
             setRelatedButtonVisible(false);
@@ -2867,9 +3113,13 @@ public final class VideoPlayerFragment extends Fragment {
         if (constraintLayout != null) {
             constraintLayout.removeAllViews();
         }
+        cancelPbpCall();
+        stopDanmakuMask();
+        this.dmMaskController.release();
         MyPlayerView myPlayerView = this.playerView;
         if (myPlayerView != null) {
             myPlayerView.clearSeekPreview();
+            myPlayerView.clearHighEnergyAndChapters();
             myPlayerView.destroy();
         }
         ExoPlayer f8 = this.player;

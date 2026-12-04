@@ -62,6 +62,8 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
 
     /* JADX INFO: renamed from: S0, reason: collision with root package name */
     public AppCompatTextView orderTextView;
+    public LinearLayoutCompat filterButton;
+    public AppCompatTextView filterTextView;
     public com.xx.blbl.ui.adapter.search.SearchKeywordAdapter hotSearchAdapter;
 
     /* JADX INFO: renamed from: U0, reason: collision with root package name */
@@ -79,7 +81,9 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
     private TabLayoutMediator tabs;
     private final ViewPager2.OnPageChangeCallback showSortOnFirstPage = new ViewPager2.OnPageChangeCallback() {
         @Override public void onPageSelected(int position) {
-            if (orderButton != null) orderButton.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
+            int vis = (resultsPager != null && resultsPager.isVideoTab(position)) ? View.VISIBLE : View.GONE;
+            if (orderButton != null) orderButton.setVisibility(vis);
+            if (filterButton != null) filterButton.setVisibility(vis);
         }
     };
 
@@ -152,6 +156,11 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
             linearLayoutCompat.setOnClickListener(this);
         }
         this.orderTextView = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_order);
+        this.filterButton = (LinearLayoutCompat) view.findViewById(com.xx.blbl.R.id.button_filter);
+        if (this.filterButton != null) {
+            this.filterButton.setOnClickListener(this);
+        }
+        this.filterTextView = (AppCompatTextView) view.findViewById(com.xx.blbl.R.id.text_filter);
         this.searchEditText = (AppCompatEditText) view.findViewById(com.xx.blbl.R.id.edit_search);
         AppCompatEditText appCompatEditText = this.searchEditText;
         if (appCompatEditText != null) {
@@ -260,10 +269,20 @@ public final class LegacySearchFragment extends com.xx.blbl.ui.BaseFragment impl
             text.clear();
             return;
         }
-        if (!Intrinsics.areEqual(view, this.orderButton) || (contextJ = getContext()) == null) {
+        contextJ = getContext();
+        if (contextJ == null) {
             return;
         }
-        SearchSortDialog.show(contextJ, orderTextView, order -> { if (resultsPager != null) resultsPager.setVideoOrder(order); });
+        if (Intrinsics.areEqual(view, this.orderButton)) {
+            SearchSortDialog.show(contextJ, orderTextView, order -> { if (resultsPager != null) resultsPager.setVideoOrder(order); });
+        } else if (Intrinsics.areEqual(view, this.filterButton)) {
+            com.xx.blbl.model.search.SearchVideoFilter cur = resultsPager != null
+                    ? resultsPager.getVideoFilter() : com.xx.blbl.model.search.SearchVideoFilter.DEFAULT;
+            SearchFilterDialog.show(contextJ, cur, next -> {
+                if (filterTextView != null) filterTextView.setText(next.summaryLabel());
+                if (resultsPager != null) resultsPager.setVideoFilter(next);
+            });
+        }
     }
 
     @Override // com.xx.blbl.ui.j, androidx.fragment.app.Fragment

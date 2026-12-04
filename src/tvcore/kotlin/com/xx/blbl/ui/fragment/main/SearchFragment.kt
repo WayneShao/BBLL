@@ -13,6 +13,7 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.xx.blbl.R
 import com.xx.blbl.model.search.HotWordModel
+import com.xx.blbl.model.search.SearchVideoFilter
 import com.xx.blbl.network.NetResultCallback
 import com.xx.blbl.network.NetworkManager
 import com.xx.blbl.ui.adapter.search.SearchResultsPager
@@ -88,6 +89,13 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
     @JvmField
     var orderTextView: AppCompatTextView? = null
 
+    /** Filter button shown alongside [orderButton] on the video result tab. */
+    @JvmField
+    var filterButton: LinearLayoutCompat? = null
+
+    @JvmField
+    var filterTextView: AppCompatTextView? = null
+
     /** Result pager adapter. */
     @JvmField
     var resultsPager: SearchResultsPager? = null
@@ -120,7 +128,9 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
      */
     private val showSortOnFirstPage = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageSelected(position: Int) {
-            orderButton?.visibility = if (position == 0) View.VISIBLE else View.GONE
+            val vis = if (resultsPager?.isVideoTab(position) == true) View.VISIBLE else View.GONE
+            orderButton?.visibility = vis
+            filterButton?.visibility = vis
         }
     }
 
@@ -163,6 +173,10 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
             it.setOnClickListener(this)
         }
         orderTextView = view.findViewById(R.id.text_order)
+        filterButton = view.findViewById<LinearLayoutCompat>(R.id.button_filter)?.also {
+            it.setOnClickListener(this)
+        }
+        filterTextView = view.findViewById(R.id.text_filter)
 
         val results = SearchResultsPager()
         resultsPager = results
@@ -295,11 +309,18 @@ class SearchFragment : com.xx.blbl.ui.fragment.BaseTabFragment(), com.xx.blbl.ui
     }
 
     override fun onClick(view: View) {
-        if (view != orderButton) {
+        val context = context ?: return
+        if (view == orderButton) {
+            SearchSortDialog.show(context, orderTextView) { order -> resultsPager?.setVideoOrder(order) }
             return
         }
-        val context = context ?: return
-        SearchSortDialog.show(context, orderTextView) { order -> resultsPager?.setVideoOrder(order) }
+        if (view == filterButton) {
+            val current = resultsPager?.getVideoFilter() ?: SearchVideoFilter.DEFAULT
+            SearchFilterDialog.show(context, current) { nextFilter ->
+                filterTextView?.text = nextFilter.summaryLabel()
+                resultsPager?.setVideoFilter(nextFilter)
+            }
+        }
     }
 
     override fun onDestroyView() {

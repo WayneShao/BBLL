@@ -107,6 +107,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     private final PopupWindow settingsWindow;
     private final int settingsWindowMargin;
     private final SeekPreviewController seekPreviewController;
+    private final HighEnergyOverlayView highEnergyOverlay;
     private boolean showMultiWindowTimeBar;
     private int showTimeoutMs;
     private final View subtitleButton;
@@ -470,8 +471,12 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         Intrinsics.checkNotNullExpressionValue(viewFindViewById, "findViewById(...)");
         this.settingsButton = viewFindViewById;
         viewFindViewById.setOnClickListener(componentListener);
+        this.highEnergyOverlay = (HighEnergyOverlayView) findViewById(com.xx.blbl.R.id.view_high_energy);
         DefaultTimeBar defaultTimeBar = (DefaultTimeBar) findViewById(com.xx.blbl.R.id.exo_progress);
         this.timeBar = defaultTimeBar;
+        if (defaultTimeBar != null && this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.setTrackHorizontalInsets(defaultTimeBar.getPaddingLeft(), defaultTimeBar.getPaddingRight());
+        }
         if (defaultTimeBar != null) {
             defaultTimeBar.addListener(componentListener);
         }
@@ -1162,6 +1167,39 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     /** Disables seek-bar thumbnails and drops cached tiles. */
     public final void clearSeekPreview() {
         this.seekPreviewController.clearMedia();
+    }
+
+    public final void setHighEnergyCurve(com.xx.blbl.playback.pbp.PbpCurve curve) {
+        if (this.highEnergyOverlay == null) {
+            return;
+        }
+        if (this.timeBar != null) {
+            this.highEnergyOverlay.setTrackHorizontalInsets(this.timeBar.getPaddingLeft(), this.timeBar.getPaddingRight());
+        }
+        this.highEnergyOverlay.setPbpCurve(curve);
+        updateHighEnergyVisibility();
+    }
+
+    public final void setChapterMarkers(java.util.List<com.xx.blbl.playback.pbp.PbpCurve.Chapter> chapters) {
+        if (this.highEnergyOverlay == null) {
+            return;
+        }
+        this.highEnergyOverlay.setChapters(chapters);
+        updateHighEnergyVisibility();
+    }
+
+    public final void clearHighEnergyAndChapters() {
+        if (this.highEnergyOverlay != null) {
+            this.highEnergyOverlay.clear();
+            this.highEnergyOverlay.setVisibility(8);
+        }
+    }
+
+    private void updateHighEnergyVisibility() {
+        if (this.highEnergyOverlay == null) {
+            return;
+        }
+        this.highEnergyOverlay.setVisibility(this.highEnergyOverlay.hasCurve() ? 0 : 8);
     }
 
     /**

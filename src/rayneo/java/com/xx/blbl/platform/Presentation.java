@@ -2,6 +2,7 @@ package com.xx.blbl.platform;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.PopupWindow;
 import com.xx.blbl.rayneo.RayNeoRuntime;
@@ -21,6 +22,9 @@ public final class Presentation {
     public static void destroy(Activity activity) { RayNeoRuntime.destroyMain(activity); }
     public static void settings(View root) { RayNeoSettings.install(root); }
     public static void bound(View view) { ViewIdentity.bound(view); }
+    public static boolean deferPagerArrow(View pager, KeyEvent event) {
+        return RayNeoRuntime.deferPagerArrow(pager, event);
+    }
     public static void show(Dialog dialog) { RayNeoRuntime.show(dialog); }
     public static PopupWindow popup(View content, int width, int height, boolean focusable) {
         return new StereoPopupWindow(content, width, height, focusable);

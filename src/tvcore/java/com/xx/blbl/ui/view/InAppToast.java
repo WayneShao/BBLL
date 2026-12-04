@@ -2,6 +2,7 @@ package com.xx.blbl.ui.view;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,9 +17,28 @@ public class InAppToast {
     private static View currentToast;
     private static final Handler handler = new Handler(Looper.getMainLooper());
 
+    private static Activity findActivity(Context context) {
+        Context cur = context;
+        int depth = 0;
+        while (cur instanceof ContextWrapper && depth < 16) {
+            if (cur instanceof Activity) {
+                return (Activity) cur;
+            }
+            Context next = ((ContextWrapper) cur).getBaseContext();
+            if (next == cur) {
+                break;
+            }
+            cur = next;
+            depth++;
+        }
+        return cur instanceof Activity ? (Activity) cur : null;
+    }
+
     public static void show(final Context context, final CharSequence charSequence, final int i4) {
+        final Activity activity = findActivity(context);
         ViewGroup viewGroup;
-        if (!(context instanceof Activity) || (viewGroup = ((Activity) context).findViewById(android.R.id.content)) == null || viewGroup.getChildCount() == 0) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || (viewGroup = activity.findViewById(android.R.id.content)) == null || viewGroup.getChildCount() == 0) {
             return;
         }
         View childAt = viewGroup.getChildAt(0);
@@ -27,16 +47,19 @@ public class InAppToast {
             handler.post(new Runnable() { // from class: com.xx.blbl.ui.view.InAppToast.1
                 @Override // java.lang.Runnable
                 public void run() {
+                    if (activity.isFinishing() || activity.isDestroyed()) {
+                        return;
+                    }
                     if (InAppToast.currentToast != null && InAppToast.currentToast.getParent() != null) {
                         ((ViewGroup) InAppToast.currentToast.getParent()).removeView(InAppToast.currentToast);
                     }
-                    final FrameLayout frameLayout = new FrameLayout(context);
+                    final FrameLayout frameLayout = new FrameLayout(activity);
                     ViewGroup.LayoutParams layoutParams = new ViewGroup.LayoutParams(-1, -1);
-                    android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+                    android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
                     int hostWidth = viewGroup2.getWidth() > 0 ? viewGroup2.getWidth() : dm.widthPixels;
                     boolean compact = hostWidth > 0 && hostWidth < 900;
                     float density = dm.density > 0f ? dm.density : 1f;
-                    TextView textView = new TextView(context);
+                    TextView textView = new TextView(activity);
                     textView.setText(charSequence);
                     textView.setTextColor(-1);
                     textView.setTextSize(2, compact ? 11.5f : 13.0f);

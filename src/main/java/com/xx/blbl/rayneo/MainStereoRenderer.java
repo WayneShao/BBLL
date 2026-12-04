@@ -211,6 +211,7 @@ public final class MainStereoRenderer {
             if (frame != content) {
                 // The content frame itself changed; give the old frame its
                 // state back and start over on the new one.
+                generation++;
                 releaseSourceRoot();
                 removeOverlayViews();
                 restoreWindowState();
@@ -223,6 +224,7 @@ public final class MainStereoRenderer {
             }
             View root = findAppChild();
             if (root != sourceRoot) {
+                generation++;
                 releaseSourceRoot();
                 if (root != null) adoptSourceRoot(root);
             }
@@ -249,8 +251,12 @@ public final class MainStereoRenderer {
     public void setPaused(boolean value) {
         if (destroyed || paused == value) return;
         paused = value;
-        if (value) stop();
-        else start();
+        if (value) {
+            generation++;
+            stop();
+        } else {
+            start();
+        }
     }
 
     /** Restores the window to its pre-attach state and releases resources. */
@@ -303,6 +309,7 @@ public final class MainStereoRenderer {
     }
 
     private void adoptSourceRoot(View root) {
+        sourceRoot = root;
         ViewGroup.LayoutParams params = root.getLayoutParams();
         originalParams = params;
         if (params instanceof FrameLayout.LayoutParams) {
@@ -526,10 +533,11 @@ public final class MainStereoRenderer {
     private void onPixelCopyDone(int requestGeneration, Bitmap target, int result) {
         pixelCopyInFlight = false;
         if (requestGeneration != generation) {
-            // Stale request: the renderer was destroyed after it was issued,
-            // so only this callback may still touch (and recycle) the bitmap.
+            // Stale request: the renderer was paused, re-rooted, or destroyed
+            // after this PixelCopy started. Only recycle/null the bitmap when
+            // destroy() handed ownership to this callback.
             if (pendingBitmapRecycle && target != null && !target.isRecycled()) target.recycle();
-            if (target == bitmap) bitmap = null;
+            if (destroyed && target == bitmap) bitmap = null;
             return;
         }
         if (result != PixelCopy.SUCCESS) {

@@ -2375,24 +2375,6 @@ public class MyPlayerView extends FrameLayout {
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) {
             return false;
         }
-        boolean syntheticLongPress = (event.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0;
-        if (syntheticLongPress) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                if (canEngageTempSpeed()) {
-                    engageTempSpeed();
-                    return true;
-                }
-                return false;
-            }
-            if (event.getAction() == KeyEvent.ACTION_UP) {
-                if (this.tempSpeedController.isActive()) {
-                    releaseTempSpeed();
-                    return true;
-                }
-                return false;
-            }
-            return false;
-        }
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             if (this.tempSpeedController.isActive()) {
                 return true;

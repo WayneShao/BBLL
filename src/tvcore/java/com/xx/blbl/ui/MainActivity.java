@@ -448,42 +448,6 @@ public final class MainActivity extends FragmentActivity {
         super.onDestroy();
     }
 
-    private boolean syntheticLongPressConsumed;
-
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event != null
-                && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
-                && (event.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0) {
-            if (!isVideoPlayerVisible()) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                    View focused = getCurrentFocus();
-                    if (focused != null && triggerLongClickUpwards(focused)) {
-                        this.syntheticLongPressConsumed = true;
-                        return true;
-                    }
-                    this.syntheticLongPressConsumed = false;
-                } else if (event.getAction() == KeyEvent.ACTION_UP && this.syntheticLongPressConsumed) {
-                    this.syntheticLongPressConsumed = false;
-                    return true;
-                }
-            }
-        }
-        return super.dispatchKeyEvent(event);
-    }
-
-    private static boolean triggerLongClickUpwards(View view) {
-        View cur = view;
-        while (cur != null) {
-            if (cur.isLongClickable() && cur.performLongClick()) {
-                return true;
-            }
-            android.view.ViewParent parent = cur.getParent();
-            cur = parent instanceof View ? (View) parent : null;
-        }
-        return false;
-    }
-
     @Override // android.app.Activity, android.view.KeyEvent.Callback
     public final boolean onKeyDown(int i4, KeyEvent keyEvent) {
         if (keyEvent != null && keyEvent.getAction() == 0 && i4 == 82) {

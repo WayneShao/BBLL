@@ -23,7 +23,7 @@
         app:tabRippleColor="?attr/colorControlHighlight"
         app:tabSelectedTextColor="?android:attr/textColorPrimary"
         app:tabTextAppearance="@style/TopPageTabText"/>
-    <androidx.viewpager.widget.ViewPager
+    <com.xx.blbl.ui.view.BbllViewPager
         android:id="@+id/viewPager"
         android:descendantFocusability="afterDescendants"
         android:layout_width="match_parent"

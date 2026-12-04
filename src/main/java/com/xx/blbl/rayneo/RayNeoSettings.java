@@ -52,10 +52,14 @@ public final class RayNeoSettings {
     }
 
     public static void failure(final Context context) {
-        television(context, false);
         AlertDialog dialog = new AlertDialog.Builder(context).setTitle("按键未送达")
-                .setMessage("已切换为鼠标模式，可以继续操作。在设置 → 关于应用 → 右触控板中可以重新选择导航。")
-                .setPositiveButton("继续", null).create();
+                .setMessage("当前系统未接收光标导航按键，已保持当前操作模式。如需临时改用鼠标模式请手动选择，或稍后在设置 → 关于应用 → 右触控板中切换。")
+                .setNegativeButton("保持光标导航", null)
+                .setPositiveButton("切换为鼠标模式", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        television(context, false);
+                    }
+                }).create();
         dialog.show(); RayNeoRuntime.installDialog(dialog);
     }
 }

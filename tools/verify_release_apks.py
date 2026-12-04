@@ -223,6 +223,9 @@ def parse_badging_metadata(badging: str, expected_pkg: str) -> tuple[dict[str, o
     sdk_match = re.search(r"^(?:minSdkVersion|sdkVersion):'(\d+)'", badging, re.M)
     if not sdk_match:
         problems.append("missing sdkVersion in badging")
+    label_match = re.search(r"^application-label:'([^']*)'", badging, re.M)
+    if not label_match or label_match.group(1) != "BBLL":
+        problems.append(f"unexpected application-label in badging: {label_match.group(1) if label_match else None!r}")
     if problems:
         return None, problems
     return {
@@ -237,6 +240,7 @@ def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) ->
     problems: list[str] = []
     expected_authority = f"{expected_pkg}.updates"
     found_variant = None
+    found_mercury_app = None
     found_provider_authority = None
 
     cur_tag = None
@@ -253,9 +257,13 @@ def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) ->
             nm = re.search(r'android:name\(0x[0-9a-f]+\)="([^"]+)"', line)
             if nm:
                 cur_meta_name = nm.group(1)
-            vm = re.search(r'android:value\(0x[0-9a-f]+\)="([^"]+)"', line)
-            if vm and cur_meta_name == "com.xx.blbl.update.variant":
-                found_variant = vm.group(1)
+            vm_str = re.search(r'android:value\(0x[0-9a-f]+\)="([^"]+)"', line)
+            vm_raw = re.search(r'android:value\(0x[0-9a-f]+\)=([^\s]+)', line)
+            if vm_str and cur_meta_name == "com.xx.blbl.update.variant":
+                found_variant = vm_str.group(1)
+            if cur_meta_name == "com.rayneo.mercury.app" and (vm_str or vm_raw):
+                val = vm_str.group(1) if vm_str else vm_raw.group(1)
+                found_mercury_app = val.lower() in ("true", "(type", "0xffffffff") or "0xffffffff" in line.lower()
         elif cur_tag == "provider":
             nm = re.search(r'android:name\(0x[0-9a-f]+\)="([^"]+)"', line)
             if nm:
@@ -268,6 +276,16 @@ def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) ->
         problems.append(
             f"{flavor}: manifest meta-data com.xx.blbl.update.variant={found_variant!r}, expected {flavor!r}"
         )
+    if flavor == "rayneo":
+        if found_mercury_app is not True:
+            problems.append(
+                f"rayneo: missing manifest meta-data com.rayneo.mercury.app=true (got {found_mercury_app!r})"
+            )
+    else:
+        if found_mercury_app is not None:
+            problems.append(
+                f"tv: forbidden manifest meta-data com.rayneo.mercury.app present ({found_mercury_app!r})"
+            )
     if found_provider_authority != expected_authority:
         problems.append(
             f"{flavor}: FileProvider authorities={found_provider_authority!r}, expected {expected_authority!r}"

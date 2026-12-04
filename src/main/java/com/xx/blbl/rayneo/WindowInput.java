@@ -45,8 +45,7 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
     private Runnable unchangedConfirm;
     private boolean sending;
     private boolean streamDown;
-    private boolean longPressActive;
-    private long longPressDownTime;
+    private boolean failureDialogShown;
     private boolean paused;
     private int generation;
     private long syntheticDown;
@@ -69,7 +68,13 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         television = RayNeoSettings.television(host.getContext());
         keys = new DirectKeys(new DirectKeys.Owner() {
             public void cancelKey(KeyEvent event) { if (WindowInput.this.host.isAttachedToWindow()) WindowInput.this.target.key(event); }
-            public void failed() { if (active()) RayNeoSettings.failure(WindowInput.this.host.getContext()); }
+            public void failed() {
+                if (isTracing()) Log.w("BBLLRayNeoInput", "DirectKeys failed active=" + active() + " dialogShown=" + failureDialogShown);
+                if (active() && !failureDialogShown) {
+                    failureDialogShown = true;
+                    RayNeoSettings.failure(WindowInput.this.host.getContext());
+                }
+            }
             public void completed(int code) {
                 if (code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT) requestRecovery();
             }
@@ -82,38 +87,31 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
             public void scroll(float dy) { modeConfirm.move(0, dy); scrollBy(dy); }
             public void click() {
                 PendingKey original = tapTarget; tapTarget = null;
-                if (gestureOwner == null || !gestureOwner.matches(host)) return;
+                if (gestureOwner == null || !gestureOwner.matches(host)) {
+                    if (isTracing()) Log.d("BBLLRayNeoInput", "click dropped: gestureOwner mismatch");
+                    return;
+                }
                 if (television) {
-                    if (original == null || !original.sameContent(host)) return;
+                    if (original == null || !original.sameContent(host)) {
+                        if (isTracing()) Log.d("BBLLRayNeoInput", "click dropped: original=" + (original != null));
+                        return;
+                    }
                     int token = generation;
                     navigationFocus.prepare();
-                    if (token != generation || !active() || !original.matches(host)) return;
-                }
-                if (confirmUnchanged()) return;
-                if (television) { if (active()) sendNavigationKey(KeyEvent.KEYCODE_DPAD_CENTER); } else clickNow();
-            }
-            public void back() { if (active()) { if (television) keys.send(KeyEvent.KEYCODE_BACK); else target.back(); } }
-            public void move(float dx, float dy) { modeConfirm.move(dx, dy); if (!television) moveBy(dx, dy); }
-            public void longPressStart() {
-                if (!active()) return;
-                navigation.cancel();
-                longPressActive = true;
-                longPressDownTime = SystemClock.uptimeMillis();
-                boolean handled = dispatchSyntheticLongPressKey(KeyEvent.ACTION_DOWN, 1, KeyEvent.FLAG_LONG_PRESS);
-                if (!handled && !television) {
-                    View hit = pointerTarget(host);
-                    while (hit != null) {
-                        if (hit.isLongClickable() && hit.performLongClick()) break;
-                        android.view.ViewParent parent = hit.getParent();
-                        hit = parent instanceof View ? (View) parent : null;
+                    if (token != generation || !active() || !original.matches(host)) {
+                        if (isTracing()) Log.d("BBLLRayNeoInput", "click dropped after prepare");
+                        return;
                     }
                 }
+                if (confirmUnchanged()) return;
+                if (isTracing()) Log.d("BBLLRayNeoInput", "temple click tv=" + television + " focus=" + RayNeoRuntime.describeFocus(host.findFocus()));
+                if (television) { if (active()) sendNavigationKey(KeyEvent.KEYCODE_DPAD_CENTER); } else clickNow();
             }
-            public void longPressEnd() {
-                if (!longPressActive) return;
-                longPressActive = false;
-                dispatchSyntheticLongPressKey(KeyEvent.ACTION_UP, 0, KeyEvent.FLAG_LONG_PRESS);
+            public void back() {
+                if (isTracing()) Log.d("BBLLRayNeoInput", "temple back active=" + active() + " tv=" + television);
+                if (active()) { if (television) keys.send(KeyEvent.KEYCODE_BACK); else target.back(); }
             }
+            public void move(float dx, float dy) { modeConfirm.move(dx, dy); if (!television) moveBy(dx, dy); }
         });
         host.addOnAttachStateChangeListener(this);
         if (host.isAttachedToWindow()) onViewAttachedToWindow(host);
@@ -126,8 +124,14 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         boolean ready = navigationFocus.prepare();
         if (generation != token || !active()) return;
         View focus = navigationFocus.target();
-        if (focus == null) return;
-        if (pendingNavigation.size() >= 4) return;
+        if (focus == null) {
+            if (isTracing()) Log.d("BBLLRayNeoInput", "sendNavigationKey(" + code + ") dropped: focus=null");
+            return;
+        }
+        if (pendingNavigation.size() >= 4) {
+            if (isTracing()) Log.d("BBLLRayNeoInput", "sendNavigationKey(" + code + ") dropped: queue full");
+            return;
+        }
         pendingNavigation.addLast(new PendingKey(code, focus));
         handler.removeCallbacks(expireNavigation);
         if (ready) flushNavigation();
@@ -269,7 +273,10 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         int direction = television ? navigation.event(action, count, cx / count, cy / count) : 0;
         boolean menu = menuGesture.event(event);
         gesture.event(action, count, cx / count, cy / count, event.getEventTime());
-        if (menu && active()) keys.send(KeyEvent.KEYCODE_MENU);
+        if (menu && active()) {
+            if (isTracing()) Log.d("BBLLRayNeoInput", "temple two-finger MENU");
+            keys.send(KeyEvent.KEYCODE_MENU);
+        }
         if (direction != 0 && active()) {
             modeConfirm.markMoved();
             if (isTracing()) Log.d("BBLLRayNeoInput", "temple direction=" + direction + " endAction=" + action);
@@ -279,6 +286,12 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
     }
 
     public boolean key(KeyEvent event) {
+        if (isTracing() && event != null) {
+            InputDevice src = event.getDevice();
+            Log.d("BBLLRayNeoInput", "keyEntry window=" + System.identityHashCode(host) + " active=" + active()
+                    + " device=" + (src == null ? "unknown" : src.getName()) + " source=" + event.getSource()
+                    + " code=" + event.getKeyCode() + " action=" + event.getAction() + " flags=" + event.getFlags());
+        }
         if (!active() || event.getDevice() == null) return false;
         String name = event.getDevice().getName().toLowerCase(Locale.ROOT);
         int code = event.getKeyCode();
@@ -382,25 +395,6 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
             streamDown = false;
             if (host.isAttachedToWindow()) send(MotionEvent.ACTION_CANCEL, streamX, streamY);
         }
-        if (longPressActive) {
-            longPressActive = false;
-            if (host.isAttachedToWindow()) {
-                dispatchSyntheticLongPressKey(KeyEvent.ACTION_UP, 0, KeyEvent.FLAG_LONG_PRESS | KeyEvent.FLAG_CANCELED);
-            }
-        }
-    }
-
-    private boolean dispatchSyntheticLongPressKey(int action, int repeatCount, int flags) {
-        if (!host.isAttachedToWindow()) return false;
-        long now = SystemClock.uptimeMillis();
-        long down = longPressDownTime > 0 ? longPressDownTime : now;
-        KeyEvent event = new KeyEvent(down, now, action, KeyEvent.KEYCODE_DPAD_CENTER, repeatCount, 0, -1, 0, flags);
-        sending = true;
-        try {
-            return target.key(event);
-        } finally {
-            sending = false;
-        }
     }
 
     private void clampCursor() {
@@ -461,6 +455,7 @@ public final class WindowInput implements View.OnAttachStateChangeListener, View
         observer = null;
     }
     @Override public void onViewAttachedToWindow(View view) {
+        failureDialogShown = false;
         if (observer != null && observer.isAlive()) {
             observer.removeOnWindowFocusChangeListener(this);
             observer.removeOnGlobalFocusChangeListener(this);

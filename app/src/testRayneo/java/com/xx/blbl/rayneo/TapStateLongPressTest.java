@@ -5,6 +5,11 @@ import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
+/**
+ * Verifies the RayNeo X3 Pro temple long-press prohibition:
+ * stationary holds (and their release) must NEVER trigger click, back, or any app action,
+ * and a held second contact must cancel any pending first tap.
+ */
 public class TapStateLongPressTest {
 
     private static final class FakeScheduler implements TapState.Scheduler {
@@ -46,33 +51,46 @@ public class TapStateLongPressTest {
     }
 
     @Test
-    public void stationaryHoldTriggersLongPressStartAndEndWithoutClickOrBack() {
+    public void templeStationaryHoldAndReleaseProducesNoAppAction() {
         FakeScheduler scheduler = new FakeScheduler();
         List<String> events = new ArrayList<>();
         TapState tap = new TapState(scheduler, new TapState.Actions() {
             @Override public void click() { events.add("click"); }
             @Override public void back() { events.add("back"); }
             @Override public void move(float dx, float dy) { }
-            @Override public void longPressStart() { events.add("lp_start"); }
-            @Override public void longPressEnd() { events.add("lp_end"); }
         });
 
-        tap.down(0L, 100f, 100f);
-        scheduler.advanceTo(TapState.LONG_PRESS_MS - 1);
-        assertTrue(events.isEmpty());
+        for (long holdMs : new long[]{301L, 450L, 1000L}) {
+            events.clear();
+            long start = scheduler.now;
+            tap.down(start, 100f, 100f);
+            scheduler.advanceTo(start + holdMs);
+            assertTrue("holding for " + holdMs + "ms must not fire app actions", events.isEmpty());
+            tap.up(start + holdMs);
+            scheduler.advanceTo(start + holdMs + 1000L);
+            assertTrue("releasing after " + holdMs + "ms hold must not fire click/back", events.isEmpty());
+        }
+    }
 
-        scheduler.advanceTo(TapState.LONG_PRESS_MS);
-        assertEquals(List.of("lp_start"), events);
-        assertTrue(tap.isLongPressed());
+    @Test
+    public void secondTapLongHoldCancelsPendingFirstTapWithoutClickOrBack() {
+        FakeScheduler scheduler = new FakeScheduler();
+        List<String> events = new ArrayList<>();
+        TapState tap = new TapState(scheduler, new TapState.Actions() {
+            @Override public void click() { events.add("click"); }
+            @Override public void back() { events.add("back"); }
+            @Override public void move(float dx, float dy) { }
+        });
 
-        // Minor temple finger tremor while holding must NOT break long press.
-        tap.move(110f, 105f);
-        assertTrue(tap.isLongPressed());
-
-        tap.up(900L);
-        assertFalse(tap.isLongPressed());
-        scheduler.advanceTo(2000L);
-        assertEquals(List.of("lp_start", "lp_end"), events);
+        tap.down(0L, 50f, 50f);
+        tap.up(80L);
+        scheduler.advanceTo(150L);
+        tap.down(150L, 50f, 50f);
+        scheduler.advanceTo(600L);
+        assertTrue("pending first tap must be canceled while second contact is held", events.isEmpty());
+        tap.up(600L);
+        scheduler.advanceTo(1500L);
+        assertTrue("releasing held second contact must trigger neither click nor back", events.isEmpty());
     }
 
     @Test
@@ -83,8 +101,6 @@ public class TapStateLongPressTest {
             @Override public void click() { events.add("click"); }
             @Override public void back() { events.add("back"); }
             @Override public void move(float dx, float dy) { }
-            @Override public void longPressStart() { events.add("lp_start"); }
-            @Override public void longPressEnd() { events.add("lp_end"); }
         });
 
         tap.down(0L, 50f, 50f);
@@ -103,15 +119,13 @@ public class TapStateLongPressTest {
     }
 
     @Test
-    public void swipeBeforeThresholdCancelsLongPress() {
+    public void swipeProducesNeitherClickNorBack() {
         FakeScheduler scheduler = new FakeScheduler();
         List<String> events = new ArrayList<>();
         TapState tap = new TapState(scheduler, new TapState.Actions() {
             @Override public void click() { events.add("click"); }
             @Override public void back() { events.add("back"); }
             @Override public void move(float dx, float dy) { }
-            @Override public void longPressStart() { events.add("lp_start"); }
-            @Override public void longPressEnd() { events.add("lp_end"); }
         });
 
         tap.down(0L, 50f, 50f);

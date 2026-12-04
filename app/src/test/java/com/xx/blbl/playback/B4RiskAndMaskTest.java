@@ -233,6 +233,26 @@ public class B4RiskAndMaskTest {
     }
 
     @Test
+    public void wbiEndpointsWithPlainFallbackAreExemptFromCooldown() {
+        assertNull(RiskControlCooldown.classifyGroup(HttpUrl.get(
+                "https://api.bilibili.com/x/player/wbi/playurl?bvid=BV1xx&cid=1")));
+        assertNull(RiskControlCooldown.classifyGroup(HttpUrl.get(
+                "https://api.bilibili.com/x/player/wbi/v2?bvid=BV1xx&cid=1")));
+        assertEquals(RiskControlCooldown.GROUP_PLAYURL,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.bilibili.com/x/player/playurl?bvid=BV1xx&cid=1")));
+        assertEquals(RiskControlCooldown.GROUP_PLAYURL,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.bilibili.com/pgc/player/web/playurl?ep_id=1")));
+        assertEquals(RiskControlCooldown.GROUP_PLAYER_META,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.bilibili.com/x/player/v2?bvid=BV1xx&cid=1")));
+        assertEquals(RiskControlCooldown.GROUP_PLAYER_META,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.bilibili.com/x/web-interface/view/conclusion/get?bvid=BV1xx")));
+    }
+
+    @Test
     public void danmakuMaskParserParsesSyntheticWebSvgAndMobAndFailsClosed() throws Exception {
         // Synthetic web SVG segment
         String svg = "<svg viewBox=\"0 0 100 100\"><path d=\"M0 0 L100 0 L100 50 L0 50 Z\"/></svg>";

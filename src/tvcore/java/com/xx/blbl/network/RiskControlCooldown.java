@@ -129,9 +129,15 @@ public final class RiskControlCooldown {
         if (path.contains("/x/space/bangumi/follow/")) return GROUP_FOLLOW;
         if (path.contains("/x/space/")) return GROUP_SPACE;
         if (path.contains("/x/v2/reply/")) return GROUP_COMMENTS;
+        // WBI playurl and player/wbi/v2 have built-in immediate fallbacks to their
+        // non-WBI counterparts (/x/player/playurl and /x/player/v2). Intercepting
+        // -352/v_voucher here would abort Retrofit's onResponse fallback and lock
+        // the plain endpoint for 30s+.
+        if (path.contains("/x/player/wbi/playurl") || path.contains("/x/player/wbi/v2")) {
+            return null;
+        }
         if (path.contains("/playurl")) return GROUP_PLAYURL;
         if (path.contains("/x/player/v2")
-                || path.contains("/x/player/wbi/v2")
                 || path.contains("/view/conclusion/get")) {
             return GROUP_PLAYER_META;
         }

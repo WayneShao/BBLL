@@ -592,13 +592,7 @@ public final class NetworkManager {
             @Override
             public void onResponse(BaseResponse<UserDetailInfoModel> response) {
                 if (response != null && response.getData() != null && response.getData().getWbi_img() != null) {
-                    WbiImage wbi = response.getData().getWbi_img();
-                    if (!TextUtils.isEmpty(wbi.getImg_url())) {
-                        wbiImageKey = wbi.getImg_url();
-                    }
-                    if (!TextUtils.isEmpty(wbi.getSub_url())) {
-                        wbiSubKey = wbi.getSub_url();
-                    }
+                    setWbiInfo(response.getData().getWbi_img());
                 }
                 action.run();
             }
@@ -1857,17 +1851,21 @@ public final class NetworkManager {
     }
 
     public final void setWbiInfo(WbiImage wbiImage) {
-        if (!TextUtils.isEmpty(wbiImage.getImg_url())) {
-            int iA = wbiImage.getImg_url().indexOf("wbi/");
-            String strSubstring = wbiImage.getImg_url().substring(iA + 4, wbiImage.getImg_url().indexOf(".", iA));
-            this.wbiImageKey = strSubstring;
-        }
-        if (TextUtils.isEmpty(wbiImage.getSub_url())) {
+        if (wbiImage == null) {
             return;
         }
-        int iA2 = wbiImage.getSub_url().indexOf("wbi/");
-        String strSubstring2 = wbiImage.getSub_url().substring(iA2 + 4, wbiImage.getSub_url().indexOf(".", iA2));
-        this.wbiSubKey = strSubstring2;
+        if (!TextUtils.isEmpty(wbiImage.getImg_url())) {
+            String key = WbiCanonicalSigner.keyFromUrl(wbiImage.getImg_url());
+            if (!key.isEmpty()) {
+                this.wbiImageKey = key;
+            }
+        }
+        if (!TextUtils.isEmpty(wbiImage.getSub_url())) {
+            String key = WbiCanonicalSigner.keyFromUrl(wbiImage.getSub_url());
+            if (!key.isEmpty()) {
+                this.wbiSubKey = key;
+            }
+        }
     }
 
     public final void signOut(final NetResultCallback<BaseResponse<SignOutModel>> callback) {

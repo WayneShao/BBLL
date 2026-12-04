@@ -148,7 +148,7 @@ public final class WbiCanonicalSigner {
         return result;
     }
 
-    private static String keyFromUrl(String url) {
+    public static String keyFromUrl(String url) {
         if (url == null) {
             return "";
         }

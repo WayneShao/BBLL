@@ -26,6 +26,9 @@ public final class PlayInfoModel implements Serializable {
     @SerializedName("quality")
     private int quality;
 
+    @SerializedName("timelength")
+    private long timelength;
+
     @SerializedName("support_formats")
     private ArrayList<SupportFormatModel> support_formats;
 
@@ -75,6 +78,10 @@ public final class PlayInfoModel implements Serializable {
         return this.quality;
     }
 
+    public final long getTimelength() {
+        return this.timelength;
+    }
+
     public final ArrayList<SupportFormatModel> getSupport_formats() {
         return this.support_formats;
     }
@@ -102,6 +109,10 @@ public final class PlayInfoModel implements Serializable {
 
     public final void setQuality(int i4) {
         this.quality = i4;
+    }
+
+    public final void setTimelength(long timelength) {
+        this.timelength = timelength;
     }
 
     public final void setSupport_formats(ArrayList<SupportFormatModel> arrayList) {

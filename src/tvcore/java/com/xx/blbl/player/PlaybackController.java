@@ -594,6 +594,11 @@ public final class PlaybackController {
         return this.ordinaryStage != ORDINARY_STAGE_NONE;
     }
 
+    /** Returns true while any reload request (manual or automatic) is pending in {@link #reloadSlot}. */
+    public final boolean hasPendingReload() {
+        return this.reloadSlot.current() != null;
+    }
+
     /**
      * Called by the fragment while it pauses or stops, before the preview token
      * is dropped: remembers that the selected part still needs an answer.
@@ -883,6 +888,10 @@ public final class PlaybackController {
             // durl list with a null/url-less segment). Drop it before x0/v/w/p are
             // replaced: a failed reload must leave the playing stream, its menus
             // and its tracks exactly as they are.
+            failReloadSession(session, false);
+            return;
+        }
+        if (frag != null && !frag.canSafelyInstallReload(session, playInfoModel)) {
             failReloadSession(session, false);
             return;
         }

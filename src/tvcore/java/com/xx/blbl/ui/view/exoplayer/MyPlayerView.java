@@ -113,11 +113,11 @@ public class MyPlayerView extends FrameLayout {
     private boolean isDoubleTapEnabled;
     private boolean keepContentOnPlayerReset;
     private boolean seamlessRebuildActive;
+    private Runnable onSeamlessRebuildEndListener;
     private final Runnable seamlessRebuildTimeout = new Runnable() {
         @Override public void run() {
             if (seamlessRebuildActive) {
-                seamlessRebuildActive = false;
-                updateBuffering();
+                setSeamlessRebuildActive(false);
             }
         }
     };
@@ -138,6 +138,7 @@ public class MyPlayerView extends FrameLayout {
     private Runnable skipPromptDismiss;
     private boolean liveMode;
     private boolean centerHoldPending;
+    private boolean suppressCenterHoldUntilUp;
     private KeyEvent pendingCenterDownEvent;
     private final Runnable centerHoldTrigger = new Runnable() {
         @Override public void run() {
@@ -1261,8 +1262,13 @@ public class MyPlayerView extends FrameLayout {
         onContentAspectRatioChanged(this.contentFrame, ((Float) (this.surfaceViewIgnoresVideoAspectRatio ? 0 : Float.valueOf(f8))).floatValue());
     }
 
+    public final void setOnSeamlessRebuildEndListener(Runnable listener) {
+        this.onSeamlessRebuildEndListener = listener;
+    }
+
     public final void setSeamlessRebuildActive(boolean active) {
         this.holdKeyHandler.removeCallbacks(this.seamlessRebuildTimeout);
+        boolean wasActive = this.seamlessRebuildActive;
         this.seamlessRebuildActive = active;
         if (active) {
             // Keep the last video frame on screen and suppress the loading spinner
@@ -1274,6 +1280,9 @@ public class MyPlayerView extends FrameLayout {
             }
         } else {
             updateBuffering();
+            if (wasActive && this.onSeamlessRebuildEndListener != null) {
+                this.onSeamlessRebuildEndListener.run();
+            }
         }
     }
 
@@ -2315,7 +2324,16 @@ public class MyPlayerView extends FrameLayout {
         return this.tempSpeedController.isActive();
     }
 
+    public final float getTempSpeedBaseSpeed() {
+        return this.tempSpeedController.isActive() ? this.tempSpeedController.savedSpeed() : -1f;
+    }
+
     public final void releaseTempSpeed() {
+        releaseTempSpeed(true);
+    }
+
+    private void releaseTempSpeed(boolean suppressUntilKeyUp) {
+        boolean wasHolding = this.centerHoldPending || this.tempSpeedController.isActive();
         this.centerHoldPending = false;
         this.pendingCenterDownEvent = null;
         this.holdKeyHandler.removeCallbacks(this.centerHoldTrigger);
@@ -2325,6 +2343,11 @@ public class MyPlayerView extends FrameLayout {
         }
         if (this.tempSpeedPill != null) {
             this.tempSpeedPill.setVisibility(View.GONE);
+        }
+        if (suppressUntilKeyUp && wasHolding) {
+            this.suppressCenterHoldUntilUp = true;
+        } else if (!suppressUntilKeyUp) {
+            this.suppressCenterHoldUntilUp = false;
         }
     }
 
@@ -2457,6 +2480,12 @@ public class MyPlayerView extends FrameLayout {
             return false;
         }
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (this.suppressCenterHoldUntilUp) {
+                if (event.getRepeatCount() > 0) {
+                    return true;
+                }
+                this.suppressCenterHoldUntilUp = false;
+            }
             if (this.tempSpeedController.isActive()) {
                 return true;
             }
@@ -2478,8 +2507,12 @@ public class MyPlayerView extends FrameLayout {
             return false;
         }
         if (event.getAction() == KeyEvent.ACTION_UP) {
+            if (this.suppressCenterHoldUntilUp) {
+                this.suppressCenterHoldUntilUp = false;
+                return true;
+            }
             if (this.tempSpeedController.isActive()) {
-                releaseTempSpeed();
+                releaseTempSpeed(false);
                 return true;
             }
             if (this.centerHoldPending) {

@@ -192,6 +192,9 @@ public final class VideoPlayerFragment extends Fragment {
     private boolean liveViewActive = false;
     private android.app.Dialog activeCommentsDialog;
     private android.app.Dialog activeChaptersDialog;
+    private PlaybackReloadSession validatedReloadSession;
+    private PlaybackReloadSnapshot validatedReloadSnapshot;
+    private boolean reloadCapturedAtEnded;
 
     public void markPlaybackReload(boolean completed) {
         if (completed) DiagnosticsSession.markReloadEnd();
@@ -244,7 +247,7 @@ public final class VideoPlayerFragment extends Fragment {
         // from the timeline that is actually installed, never from the answer that
         // is about to arrive.
         long absolutePositionMs = PlaybackReloadPolicy.absolutePosition(
-                windowDurations(player.getCurrentTimeline()), windowIndex, positionMs);
+                effectiveWindowDurations(player.getCurrentTimeline()), windowIndex, positionMs);
         PlaybackReloadSnapshot snapshot = new PlaybackReloadSnapshot(kind,
                 videoModel.getAid(), videoModel.getCid(), videoModel.getEpid(), videoModel.getSid(),
                 windowIndex, positionMs, absolutePositionMs,
@@ -259,13 +262,11 @@ public final class VideoPlayerFragment extends Fragment {
         }
         PlaybackReloadSession session = controller.reloadSlot.begin(snapshot);
         if (session == null) {
-            if (this.seamlessDecoderRebuildPending) {
-                this.seamlessDecoderRebuildPending = false;
-                this.decoderHealthWatchdog.onRebuildAborted(android.os.SystemClock.elapsedRealtime());
-            }
             return false;
         }
         this.activeReloadSourceGeneration = this.installedSourceGeneration;
+        this.reloadCapturedAtEnded = !autoRecovery
+                && player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED;
         if (!autoRecovery) {
             cancelPendingErrorRecovery();
             this.autoReloadPending = false;
@@ -329,7 +330,7 @@ public final class VideoPlayerFragment extends Fragment {
         Timeline.Window window = new Timeline.Window();
         for (int i = 0; i < durations.length; i++) {
             long duration = timeline.getWindow(i, window).getDurationMs();
-            durations[i] = duration >= 0L ? duration : PlaybackReloadPolicy.UNKNOWN_DURATION;
+            durations[i] = duration > 0L ? duration : PlaybackReloadPolicy.UNKNOWN_DURATION;
         }
         return durations;
     }
@@ -337,20 +338,22 @@ public final class VideoPlayerFragment extends Fragment {
     /**
      * The window layout the source just installed has, for position mapping.
      *
-     * <p>The durl branch clips every segment to its declared length, so those
-     * lengths are the new window durations. A DASH source is one window whose
-     * duration may still be unresolved right after {@code prepare}; the mapper
-     * keeps the whole-title offset in that window instead of folding it back into
-     * a segment.
+     * <p>The durl branch clips every segment with a positive declared length, so
+     * positive lengths are the new window durations and missing/non-positive lengths
+     * remain {@link PlaybackReloadPolicy#UNKNOWN_DURATION}. A DASH source is one
+     * window whose duration may still be unresolved right after {@code prepare}; the
+     * mapper keeps the whole-title offset in that window instead of folding it back
+     * into a segment.
      */
     private static long[] installedLayout(DashPlaybackFlow.Source source, List<?> segments) {
         if (source == DashPlaybackFlow.Source.SEGMENTS && segments != null) {
             long[] durations = new long[segments.size()];
             for (int i = 0; i < durations.length; i++) {
                 Object item = segments.get(i);
-                durations[i] = item instanceof VideoSegmentModel
+                long length = item instanceof VideoSegmentModel
                         ? ((VideoSegmentModel) item).getLength()
-                        : PlaybackReloadPolicy.UNKNOWN_DURATION;
+                        : 0L;
+                durations[i] = length > 0L ? length : PlaybackReloadPolicy.UNKNOWN_DURATION;
             }
             return durations;
         }
@@ -373,6 +376,7 @@ public final class VideoPlayerFragment extends Fragment {
     private boolean autoReloadPending = false;
     private boolean seamlessDecoderRebuildPending = false;
     private boolean errorRecoveryReloadPending = false;
+    private boolean autoReloadUserSeeked = false;
     private String pendingRecoveryErrorMessage = null;
     private int pendingRecoverySourceGen = -1;
     private long pendingRecoveryAid = -1L;
@@ -386,7 +390,122 @@ public final class VideoPlayerFragment extends Fragment {
     private long installedSourceAid = -1L;
     private long installedSourceCid = -1L;
     private long installedSourceEpid = -1L;
+    private long[] installedWindowDurationsMs = new long[0];
     private int liveBehindWindowRecoveries = 0;
+
+    /**
+     * Merges ExoPlayer's live timeline window durations with the declared segment durations
+     * captured when the current source was installed, so unresolved preceding DURL windows
+     * still map onto exact whole-title positions during DURL -&gt; DASH reloads.
+     */
+    private long[] effectiveWindowDurations(Timeline timeline) {
+        long[] live = windowDurations(timeline);
+        long[] fallback = this.installedWindowDurationsMs;
+        if (live.length == 0) {
+            return fallback;
+        }
+        if (fallback == null || fallback.length == 0) {
+            return live;
+        }
+        for (int i = 0; i < live.length && i < fallback.length; i++) {
+            if (live[i] < 0L && fallback[i] > 0L) {
+                live[i] = fallback[i];
+            }
+        }
+        return live;
+    }
+
+    private float effectiveBasePlaySpeed(ExoPlayer p, float fallback) {
+        MyPlayerView view = this.playerView;
+        if (view != null && view.isTempSpeedActive()) {
+            float baseSpeed = view.getTempSpeedBaseSpeed();
+            if (!Float.isNaN(baseSpeed) && !Float.isInfinite(baseSpeed) && baseSpeed > 0.0f) {
+                return baseSpeed;
+            }
+        }
+        if (p != null) {
+            float speed = p.getPlaybackParameters().speed;
+            if (!Float.isNaN(speed) && !Float.isInfinite(speed) && speed > 0.0f) {
+                return speed;
+            }
+        }
+        return fallback;
+    }
+
+    /**
+     * Guards against a reload (automatic or manual) jumping to the wrong whole-title
+     * position or clamping to the end of a truncated/shorter playlist, and caches the
+     * exact validated target snapshot so {@link #applyPlayInfo} installs the same
+     * position/speed that passed validation without a second racy read. Checked before
+     * {@code PlaybackController.applyReload} mutates controller track lists or stops playback.
+     */
+    public final boolean canSafelyInstallReload(PlaybackReloadSession session, PlayInfoModel playInfoModel) {
+        this.validatedReloadSession = null;
+        this.validatedReloadSnapshot = null;
+        if (session == null || playInfoModel == null) {
+            return true;
+        }
+        PlaybackReloadSnapshot base = session.snapshot();
+        ExoPlayer p = this.player;
+        int targetWindow;
+        long targetPos;
+        long targetAbs;
+        float targetSpeed = base.speed();
+        if (this.autoReloadPending) {
+            boolean useLivePlayer = p != null
+                    && ((!this.errorRecoveryReloadPending
+                            && p.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE)
+                        || this.autoReloadUserSeeked);
+            if (useLivePlayer) {
+                targetWindow = p.getCurrentMediaItemIndex();
+                targetPos = Math.max(0L, p.getContentPosition());
+                targetAbs = PlaybackReloadPolicy.absolutePosition(
+                        effectiveWindowDurations(p.getCurrentTimeline()), targetWindow, targetPos);
+            } else {
+                targetWindow = PlaybackReloadPolicy.resumeWindow(base);
+                targetPos = PlaybackReloadPolicy.resumePosition(base);
+                targetAbs = base.absolutePositionMs();
+            }
+            if (p != null) {
+                targetSpeed = effectiveBasePlaySpeed(p, base.speed());
+            }
+        } else {
+            targetWindow = PlaybackReloadPolicy.resumeWindow(base);
+            targetPos = PlaybackReloadPolicy.resumePosition(base);
+            targetAbs = base.absolutePositionMs();
+        }
+        if (targetAbs < 0L && targetWindow == 0) {
+            targetAbs = targetPos;
+        }
+        // Reject when the current offset is on a later window whose preceding duration is unknown:
+        // without a known preceding boundary duration, neither DASH nor a refreshed DURL (even
+        // with the same window count, e.g. 60+60s reloaded as 20+100s) can prove the boundary at
+        // targetWindow stayed unchanged, so reusing raw (window, offset) risks silently rewinding
+        // across segments.
+        if (targetWindow > 0 && targetAbs < 0L) {
+            return false;
+        }
+        // Reject when the replacement's known total duration ends before the resume point
+        // (e.g., a truncated/preview DURL or DASH answer that would clamp playback straight to EOF).
+        long destKnownTotalMs = com.xx.blbl.playback.reload.PlaybackReloadSources.knownTotalDurationMs(playInfoModel);
+        if (destKnownTotalMs > 0L && targetAbs >= destKnownTotalMs) {
+            boolean manualEndedAtEof = !this.autoReloadPending
+                    && this.reloadCapturedAtEnded
+                    && targetAbs <= destKnownTotalMs + 1_000L;
+            if (!manualEndedAtEof) {
+                return false;
+            }
+        }
+        this.validatedReloadSession = session;
+        this.validatedReloadSnapshot = this.autoReloadPending
+                ? new PlaybackReloadSnapshot(
+                        base.kind(), base.aid(), base.cid(), base.epid(), base.sid(),
+                        targetWindow, targetPos, targetAbs,
+                        base.quality(), base.codec(), base.audio(),
+                        targetSpeed, base.playWhenReady(), base.dash())
+                : base;
+        return true;
+    }
 
     private void recordInstalledVodSource(VideoModel videoModel) {
         this.installedSourceGeneration++;
@@ -406,6 +525,7 @@ public final class VideoPlayerFragment extends Fragment {
         this.installedSourceAid = -1L;
         this.installedSourceCid = -1L;
         this.installedSourceEpid = -1L;
+        this.installedWindowDurationsMs = new long[0];
     }
 
     private boolean matchesInstalledVodSource(int expectedSourceGen, long expectedAid,
@@ -453,6 +573,7 @@ public final class VideoPlayerFragment extends Fragment {
         }
         this.deferredResumeRecoveryTask = null;
         this.errorRecoveryReloadPending = false;
+        this.autoReloadUserSeeked = false;
         this.pendingRecoveryErrorMessage = null;
         this.pendingRecoverySourceGen = -1;
         this.pendingRecoveryAid = -1L;
@@ -502,6 +623,9 @@ public final class VideoPlayerFragment extends Fragment {
         long nowMs = android.os.SystemClock.elapsedRealtime();
         boolean wasSeamless = this.seamlessDecoderRebuildPending;
         cancelPendingErrorRecovery();
+        this.validatedReloadSession = null;
+        this.validatedReloadSnapshot = null;
+        this.reloadCapturedAtEnded = false;
         this.activeReloadSourceGeneration = -1;
         this.autoReloadPending = false;
         this.seamlessDecoderRebuildPending = false;
@@ -509,6 +633,7 @@ public final class VideoPlayerFragment extends Fragment {
             this.playerView.setSeamlessRebuildActive(false);
         }
         this.stallWatchdog.onManualReloadFinished(nowMs);
+        this.decoderHealthWatchdog.onManualReloadFinished(nowMs);
         this.vodErrorRecovery.onManualReloadFinished();
         this.vodErrorRecovery.onRecoveryFailed();
         if (wasSeamless) {
@@ -569,6 +694,9 @@ public final class VideoPlayerFragment extends Fragment {
         this.stallWatchdog.onSeek(nowMs);
         this.decoderHealthWatchdog.onDiscontinuity(nowMs);
         this.vodErrorRecovery.onSeek();
+        if (this.autoReloadPending || this.errorRecoveryReloadPending || this.pendingErrorRecoveryTask != null) {
+            this.autoReloadUserSeeked = true;
+        }
         syncDanmakuMaskLoop();
     }
 
@@ -1373,6 +1501,7 @@ public final class VideoPlayerFragment extends Fragment {
                 com.xx.blbl.ui.view.InAppToast.show(ctx,
                         ctx.getString(com.xx.blbl.R.string.stall_refresh_url_toast), 0);
             }
+            this.autoReloadUserSeeked = false;
             this.autoReloadPending = true;
             if (!reloadCurrentPlaybackInternal(true)) {
                 this.autoReloadPending = false;
@@ -1403,6 +1532,7 @@ public final class VideoPlayerFragment extends Fragment {
                 || !hasMatchingInstalledVodSource()
                 || this.audioController.isAudioOnly()
                 || this.autoReloadPending
+                || this.controller.hasPendingReload()
                 || (this.playerView != null && this.playerView.isTempSpeedActive());
         com.xx.blbl.playback.DecoderHealthWatchdog.Decision decision =
                 this.decoderHealthWatchdog.observe(
@@ -1411,7 +1541,10 @@ public final class VideoPlayerFragment extends Fragment {
                         p.getPlaybackParameters().speed,
                         declaredFps,
                         counters.renderedOutputBufferCount,
-                        counters.droppedBufferCount);
+                        Math.max(0L, (long) counters.droppedBufferCount),
+                        counters.totalVideoFrameProcessingOffsetUs,
+                        Math.max(0L, (long) counters.videoFrameProcessingOffsetCount),
+                        BbllMediaSources.hasOverdueVideoSample(p));
         if (!decision.shouldRebuild()) {
             return;
         }
@@ -1419,12 +1552,43 @@ public final class VideoPlayerFragment extends Fragment {
                 String.format(java.util.Locale.US,
                         "DECODER_AUTO_REBUILD fps=%.1f baseline=%.1f drop=%.2f",
                         decision.renderedFps, decision.baselineFps, decision.dropRatio));
+        this.autoReloadUserSeeked = false;
         this.seamlessDecoderRebuildPending = true;
         this.autoReloadPending = true;
         if (!reloadCurrentPlaybackInternal(true)) {
             this.autoReloadPending = false;
             this.seamlessDecoderRebuildPending = false;
             this.decoderHealthWatchdog.onRebuildAborted(nowMs);
+        }
+    }
+
+    /**
+     * Stops an active player before installing a replacement {@link MediaSource}.
+     *
+     * <p>Media3's {@code setMediaSource()} alone resets with {@code resetRenderers=false},
+     * which keeps and flushes the existing {@code MediaCodec} instance rather than calling
+     * {@code MediaCodecRenderer.onReset() -> releaseCodec()}. Calling {@code stop()} first
+     * guarantees a degraded hardware decoder (e.g. MT9655 {@code c2.mtk.avc.decoder}) is
+     * genuinely destroyed and recreated fresh on decoder auto-rebuilds, manual reloads, and
+     * episode switches.</p>
+     */
+    private static void stopPlayerToReleaseDecoder(ExoPlayer player) {
+        if (player.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE) {
+            player.stop();
+        }
+    }
+
+    private void syncPlayingIndicatorUi() {
+        if (!isAdded()) {
+            return;
+        }
+        ExoPlayer p = this.player;
+        boolean playing = p != null && p.isPlaying();
+        if (this.playerView != null) {
+            this.playerView.setKeepScreenOn(playing);
+        }
+        if (this.clockView != null) {
+            this.clockView.setVisibility(playing ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -1491,17 +1655,23 @@ public final class VideoPlayerFragment extends Fragment {
             return;
         }
         Object obj = eVar.availableAudioQualities.get(i4);
-        // A manual track choice wins over a reload that is still in flight: the
-        // pending answer was captured with the previous track and would restore it.
-        eVar.reloadSlot.cancel();
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(obj, "get(...)");
         String videoUrl = eVar.selectDashVideoUrl();
         if (videoUrl.isEmpty()) {
-            // No playable DASH video track: keep the current source rather than installing an
-            // empty one that would stall playback.
+            // No playable DASH video track: keep the current source (and any in-flight reload)
+            // untouched rather than installing an empty source or stranding reload state.
             return;
         }
+        AudioQuality previousAudio = eVar.selectedAudioQuality;
         eVar.selectedAudioQuality = (AudioQuality) obj;
+        String strE = eVar.selectDashAudioUrl();
+        if (strE == null) {
+            eVar.selectedAudioQuality = previousAudio;
+            return;
+        }
+        // A manual track choice wins over a reload that is still in flight: the
+        // pending answer was captured with the previous track and would restore it.
+        eVar.reloadSlot.cancel();
         ExoPlayer f7 = uVar.player;
         long jH = f7 != null ? f7.getCurrentPosition() : 0L;
         java.util.List<String> vidCands = eVar.lastSelectedVideoMedia != null
@@ -1512,38 +1682,35 @@ public final class VideoPlayerFragment extends Fragment {
         }
         MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), vidCands);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
-        String strE = eVar.selectDashAudioUrl();
-        if (strE != null) {
-            java.util.List<String> audCands = eVar.audioCandidateUrls(strE);
-            if (audCands.isEmpty()) {
-                audCands = java.util.Collections.singletonList(strE);
-            }
-            uVar.currentVideoCandidates = vidCands;
-            uVar.currentAudioCandidates = audCands;
-            uVar.currentMirrorOffset = 0;
-            uVar.onManualReloadSettled();
-            long switchNow = android.os.SystemClock.elapsedRealtime();
-            uVar.installedSourceGeneration++;
-            uVar.stallWatchdog.onNewTitleInstalled(switchNow, false, vidCands.size());
-            uVar.vodErrorRecovery.onNewTitleInstalled(switchNow, false, vidCands.size());
-            MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
-            kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
-            ExoPlayer f8 = uVar.player;
-            if (f8 != null) {
-                f8.setMediaSource(BbllMediaSources.merge(abstractC0942aB, abstractC0942aB2));
-            }
-            ExoPlayer f9 = uVar.player;
-            if (f9 != null) {
-                f9.seekTo(jH);
-            }
-            ExoPlayer f10 = uVar.player;
-            if (f10 != null) {
-                f10.prepare();
-            }
-            ExoPlayer f11 = uVar.player;
-            if (f11 != null) {
-                f11.play();
-            }
+        java.util.List<String> audCands = eVar.audioCandidateUrls(strE);
+        if (audCands.isEmpty()) {
+            audCands = java.util.Collections.singletonList(strE);
+        }
+        uVar.currentVideoCandidates = vidCands;
+        uVar.currentAudioCandidates = audCands;
+        uVar.currentMirrorOffset = 0;
+        uVar.onManualReloadSettled();
+        long switchNow = android.os.SystemClock.elapsedRealtime();
+        uVar.installedSourceGeneration++;
+        uVar.stallWatchdog.onNewTitleInstalled(switchNow, false, vidCands.size());
+        uVar.vodErrorRecovery.onNewTitleInstalled(switchNow, false, vidCands.size());
+        MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
+        kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
+        ExoPlayer f8 = uVar.player;
+        if (f8 != null) {
+            f8.setMediaSource(BbllMediaSources.merge(abstractC0942aB, abstractC0942aB2));
+        }
+        ExoPlayer f9 = uVar.player;
+        if (f9 != null) {
+            f9.seekTo(jH);
+        }
+        ExoPlayer f10 = uVar.player;
+        if (f10 != null) {
+            f10.prepare();
+        }
+        ExoPlayer f11 = uVar.player;
+        if (f11 != null) {
+            f11.play();
         }
     }
 
@@ -1588,15 +1755,18 @@ public final class VideoPlayerFragment extends Fragment {
             }
             Object obj = eVar.availableVideoCodecs.get(i4);
             kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(obj, "get(...)");
-            // Same as the audio menu: a manual codec switch supersedes a pending reload.
-            eVar.reloadSlot.cancel();
-            eVar.preferredVideoCodec = (VideoCodecEnum) obj;
             if (eVar.dashVideos != null) {
+                VideoCodecEnum previousCodec = eVar.preferredVideoCodec;
+                eVar.preferredVideoCodec = (VideoCodecEnum) obj;
                 String videoUrl = eVar.selectDashVideoUrl();
                 if (videoUrl.isEmpty()) {
-                    // No playable DASH video track for this codec: keep the current source.
+                    // No playable DASH video track for this codec: keep the current source (and
+                    // any in-flight reload) untouched rather than stranding reload state.
+                    eVar.preferredVideoCodec = previousCodec;
                     return;
                 }
+                // Same as the audio menu: a manual codec switch supersedes a pending reload.
+                eVar.reloadSlot.cancel();
                 // The track about to be installed can fall back to another codec at this tier,
                 // so the row follows the actual one (or unknown), not the clicked preference.
                 PlaybackVideoState.State installedState = eVar.playbackVideo.current();
@@ -1807,16 +1977,22 @@ public final class VideoPlayerFragment extends Fragment {
             this.controller.invalidateLiveSession(false);
             cancelPbpCall();
             this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
-            ExoPlayer f7 = this.player;
-            if (f7 != null) {
-                this.controller.resumePositionMs = f7.getCurrentPosition();
-            }
             MyPlayerView myPlayerView = this.playerView;
             if (myPlayerView != null) {
+                // Release any active temporary speed hold before saving playbackSpeed so a
+                // hold-to-2x boost cannot become the persisted base speed after resume.
                 myPlayerView.onPause();
                 // The control view may stay attached while the player is gone:
                 // hide the bubble and invalidate any preview answer in flight.
                 myPlayerView.suspendSeekPreview();
+            }
+            ExoPlayer f7 = this.player;
+            if (f7 != null) {
+                this.controller.resumePositionMs = f7.getCurrentPosition();
+                float currentSpeed = effectiveBasePlaySpeed(f7, this.controller.playbackSpeed);
+                if (!Float.isNaN(currentSpeed) && !Float.isInfinite(currentSpeed) && currentSpeed > 0.0f) {
+                    this.controller.playbackSpeed = currentSpeed;
+                }
             }
             // No request is current while the page is paused: an answer that
             // lands now must not bind, while the already installed part stays
@@ -1902,16 +2078,22 @@ public final class VideoPlayerFragment extends Fragment {
             this.controller.invalidateLiveSession(false);
             cancelPbpCall();
             this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
-            ExoPlayer f7 = this.player;
-            if (f7 != null) {
-                this.controller.resumePositionMs = f7.getCurrentPosition();
-            }
             MyPlayerView myPlayerView = this.playerView;
             if (myPlayerView != null) {
+                // Release any active temporary speed hold before saving playbackSpeed so a
+                // hold-to-2x boost cannot become the persisted base speed after resume.
                 myPlayerView.onPause();
                 // A late preview answer must not repaint the bubble over a
                 // stopped parent; the bound part is kept for the next resume.
                 myPlayerView.suspendSeekPreview();
+            }
+            ExoPlayer f7 = this.player;
+            if (f7 != null) {
+                this.controller.resumePositionMs = f7.getCurrentPosition();
+                float currentSpeed = effectiveBasePlaySpeed(f7, this.controller.playbackSpeed);
+                if (!Float.isNaN(currentSpeed) && !Float.isInfinite(currentSpeed) && currentSpeed > 0.0f) {
+                    this.controller.playbackSpeed = currentSpeed;
+                }
             }
             // A stop ends this page's request generation: answers that land while
             // it is stopped must not install a part for it.
@@ -1988,6 +2170,7 @@ public final class VideoPlayerFragment extends Fragment {
             myPlayerView7.setOnPlayerSettingChange(new com.xx.blbl.ui.fragment.PlayerSettingHandler(this));
             myPlayerView7.setOnTimelineNodeJumpListener(targetMs -> jumpToAbsolutePositionMs(targetMs));
             myPlayerView7.setOnUserPlayListener(this::onUserExplicitPlay);
+            myPlayerView7.setOnSeamlessRebuildEndListener(this::syncPlayingIndicatorUi);
         }
         com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar2 = this.relatedAdapter;
         if (hVar2 != null) {
@@ -2135,10 +2318,20 @@ public final class VideoPlayerFragment extends Fragment {
         ExoPlayer f11;
         MyPlayerView myPlayerView10;
         kotlin.jvm.internal.Intrinsics.checkNotNullParameter(info, "info");
+        PlaybackReloadSnapshot prevalidatedReload = null;
+        if (reloadSession != null && this.validatedReloadSession == reloadSession) {
+            prevalidatedReload = this.validatedReloadSnapshot;
+        }
+        this.validatedReloadSession = null;
+        this.validatedReloadSnapshot = null;
+        if (reloadSession != null) {
+            this.reloadCapturedAtEnded = false;
+        }
         if (isAdded()) {
             if (isAdded() && (myPlayerView10 = this.playerView) != null) {
                 myPlayerView10.showHideLiveSettingButton(false);
             }
+            boolean playerJustCreated = this.player == null;
             if (this.player == null) {
                 long tPlayer = android.os.SystemClock.elapsedRealtime();
                 com.xx.blbl.player.BufferPresetPreferences.applyToRuntime(AppController.accessor.get());
@@ -2173,7 +2366,7 @@ public final class VideoPlayerFragment extends Fragment {
                         && eVar.reloadSlot.isCurrent(reloadSession) && reloadModel != null
                         && reloadSession.snapshot().matches(reloadModel.getAid(),
                                 reloadModel.getCid(), reloadModel.getEpid())) {
-                    reload = reloadSession.snapshot();
+                    reload = prevalidatedReload != null ? prevalidatedReload : reloadSession.snapshot();
                 } else {
                     eVar.failReloadSession(reloadSession, false);
                     return false;
@@ -2352,27 +2545,40 @@ public final class VideoPlayerFragment extends Fragment {
             boolean livePlayWhenReadyBeforeSwap = this.player != null && this.player.getPlayWhenReady();
             boolean seamlessRebuild = reload != null && this.seamlessDecoderRebuildPending;
             boolean errorRecoveryRebuild = reload != null && this.errorRecoveryReloadPending;
+            PlaybackReloadSnapshot effectiveReload = reload;
             boolean directResumeApplied = false;
             boolean directReloadApplied = false;
             long directStartPosMs = -1L;
-            if ((seamlessRebuild || errorRecoveryRebuild)
-                    && plan.source != DashPlaybackFlow.Source.SEGMENTS && this.player != null) {
-                // Seamless decoder rebuild captures live position right at swap;
-                // VOD error recovery jumps straight to the captured stopped position
-                // and holds the last video frame to stay imperceptible.
-                directStartPosMs = seamlessRebuild
-                        ? Math.max(0L, this.player.getContentPosition())
-                        : (reload.absolutePositionMs() >= 0L
-                                ? reload.absolutePositionMs()
-                                : Math.max(0L, reload.positionMs()));
-                if (this.playerView != null) {
+            if (isAutoRecoveryReload
+                    && plan.source != DashPlaybackFlow.Source.NONE
+                    && this.player != null) {
+                // Target position and speed were captured once and validated in
+                // canSafelyInstallReload() before PlaybackController.applyReload mutated
+                // controller tracks; install that exact validated snapshot without a second
+                // racy read of the live player.
+                if (plan.source == DashPlaybackFlow.Source.MERGED
+                        || plan.source == DashPlaybackFlow.Source.VIDEO_ONLY) {
+                    long candidateStartPosMs = effectiveReload.absolutePositionMs() >= 0L
+                            ? effectiveReload.absolutePositionMs()
+                            : (effectiveReload.windowIndex() == 0 ? Math.max(0L, effectiveReload.positionMs()) : -1L);
+                    if (candidateStartPosMs >= 0L) {
+                        directStartPosMs = candidateStartPosMs;
+                        directReloadApplied = true;
+                    }
+                }
+                if ((seamlessRebuild || errorRecoveryRebuild) && this.playerView != null) {
                     this.playerView.setSeamlessRebuildActive(true);
                 }
-                directReloadApplied = true;
             } else if (reload == null && plan.resume
                     && eVar.resumePositionMs > 0L
                     && com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useDirectStartPosition()) {
                 directStartPosMs = eVar.resumePositionMs;
+            }
+            if (plan.source != DashPlaybackFlow.Source.NONE && this.playerView != null) {
+                // Explicitly release any active temporary 2x/3x speed hold at the swap so the
+                // view's hold state and pill indicator never remain active after the swapped
+                // stream applies the underlying base speed.
+                this.playerView.releaseTempSpeed();
             }
             if (plan.source == DashPlaybackFlow.Source.MERGED) {
                 MediaSource abstractC0942aB2 = BbllMediaSources.source(
@@ -2383,7 +2589,8 @@ public final class VideoPlayerFragment extends Fragment {
                     MediaSource merged = BbllMediaSources.merge(abstractC0942aB, abstractC0942aB2);
                     com.xx.blbl.playback.diagnostics.AppFileLog.markPrepareStart(
                             "source=MERGED directStartMs=" + directStartPosMs + " resumeMs=" + eVar.resumePositionMs);
-                    if (directStartPosMs > 0L) {
+                    stopPlayerToReleaseDecoder(player);
+                    if (directStartPosMs >= 0L) {
                         player.setMediaSource(merged, directStartPosMs);
                         directResumeApplied = true;
                     } else {
@@ -2396,7 +2603,8 @@ public final class VideoPlayerFragment extends Fragment {
                 if (player != null) {
                     com.xx.blbl.playback.diagnostics.AppFileLog.markPrepareStart(
                             "source=VIDEO_ONLY directStartMs=" + directStartPosMs + " resumeMs=" + eVar.resumePositionMs);
-                    if (directStartPosMs > 0L) {
+                    stopPlayerToReleaseDecoder(player);
+                    if (directStartPosMs >= 0L) {
                         player.setMediaSource(abstractC0942aB, directStartPosMs);
                         directResumeApplied = true;
                     } else {
@@ -2422,6 +2630,7 @@ public final class VideoPlayerFragment extends Fragment {
                 if (player != null) {
                     com.xx.blbl.playback.diagnostics.AppFileLog.markPrepareStart(
                             "source=SEGMENTS count=" + arrayList6.size() + " resumeMs=" + eVar.resumePositionMs);
+                    stopPlayerToReleaseDecoder(player);
                     player.setMediaSource(c0958q);
                     player.prepare();
                 }
@@ -2450,6 +2659,7 @@ public final class VideoPlayerFragment extends Fragment {
                 syncAudioOnlyOverlay();
                 refreshAudioSummaryOnMenu();
                 long installNow = android.os.SystemClock.elapsedRealtime();
+                this.installedWindowDurationsMs = installedLayout(plan.source, eVar.durlSegments);
                 recordInstalledVodSource(eVar.currentVideo);
                 if (this.autoReloadPending && reload != null) {
                     boolean wasSeamless = this.seamlessDecoderRebuildPending;
@@ -2462,6 +2672,8 @@ public final class VideoPlayerFragment extends Fragment {
                     this.vodErrorRecovery.onSourceInstalled(installNow, remainingCandidates);
                     if (wasSeamless) {
                         this.decoderHealthWatchdog.onRebuildInstalled(installNow);
+                    } else {
+                        this.decoderHealthWatchdog.onDiscontinuity(installNow);
                     }
                 } else {
                     if (reload == null) {
@@ -2506,7 +2718,7 @@ public final class VideoPlayerFragment extends Fragment {
                         // The layout is the one this answer installs, so a different
                         // segmentation (or durl <-> DASH) still reaches the same title
                         // position.
-                        applyReloadedPlayback(reload, installedLayout(plan.source, eVar.durlSegments),
+                        applyReloadedPlayback(effectiveReload, installedLayout(plan.source, eVar.durlSegments),
                                 directReloadApplied && directResumeApplied,
                                 isAutoRecoveryReload, livePlayWhenReadyBeforeSwap);
                     } else if (!this.sleepPaused) {
@@ -2516,15 +2728,33 @@ public final class VideoPlayerFragment extends Fragment {
             }
             MyPlayerView myPlayerView4 = this.playerView;
             if (myPlayerView4 != null) {
-                myPlayerView4.setKeepScreenOn(true);
+                ExoPlayer keepPlayer = this.player;
+                boolean keepAwake = keepPlayer != null && keepPlayer.getPlayWhenReady();
+                myPlayerView4.setKeepScreenOn(keepAwake);
             }
             MyPlayerView myPlayerView5 = this.playerView;
             if (myPlayerView5 != null) {
                 myPlayerView5.requestFocus();
             }
+            float activeSpeed;
+            if (reload != null) {
+                activeSpeed = PlaybackReloadPolicy.speed(effectiveReload);
+            } else if (!playerJustCreated && this.player != null) {
+                activeSpeed = effectiveBasePlaySpeed(this.player, eVar.playbackSpeed);
+            } else {
+                activeSpeed = eVar.playbackSpeed;
+            }
+            if (reload == null && playerJustCreated && this.player != null
+                    && !Float.isNaN(activeSpeed) && !Float.isInfinite(activeSpeed) && activeSpeed > 0.0f) {
+                PlaybackParameters currentParams = this.player.getPlaybackParameters();
+                if (Math.abs(currentParams.speed - activeSpeed) > 0.001f) {
+                    this.player.setPlaybackParameters(new PlaybackParameters(activeSpeed, currentParams.pitch));
+                }
+            }
+            eVar.playbackSpeed = activeSpeed;
             MyPlayerView myPlayerView6 = this.playerView;
             if (myPlayerView6 != null) {
-                myPlayerView6.setPlaySpeed(eVar.playbackSpeed);
+                myPlayerView6.setPlaySpeed(activeSpeed);
             }
             // The rows describe the installed source even when it names no tier or codec: null
             // clears the previous episode's value (shown as unknown) instead of presenting the

@@ -19,7 +19,10 @@ public final class PlayerExoListener implements Player.Listener {
         Intrinsics.checkNotNullParameter(player, "player");
         if (!fragment.isAdded()) return;
         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
-            if (fragment.playerView != null) fragment.playerView.setKeepScreenOn(player.isPlaying());
+            boolean seamless = fragment.playerView != null && fragment.playerView.isSeamlessRebuildActive();
+            if (fragment.playerView != null) {
+                fragment.playerView.setKeepScreenOn(player.isPlaying() || seamless);
+            }
             fragment.reportPlayHeartbeat(player.isPlaying() ? 3 : 2);
 
             // 1.5.2 also compares against 11, although it is not a public Media3 playback state.
@@ -37,7 +40,7 @@ public final class PlayerExoListener implements Player.Listener {
                 if (fragment.clockView != null) fragment.clockView.setVisibility(View.GONE);
             } else {
                 if (fragment.isAdded() && fragment.playerView != null) fragment.playerView.pauseDm();
-                if (fragment.clockView != null) fragment.clockView.setVisibility(View.VISIBLE);
+                if (fragment.clockView != null && !seamless) fragment.clockView.setVisibility(View.VISIBLE);
             }
             fragment.onPlayerIsPlayingChanged(player.isPlaying());
         }

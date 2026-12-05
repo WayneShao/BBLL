@@ -42,6 +42,73 @@ public final class PlaybackReloadSources {
         return hasPlayableSegments(info.getDurl());
     }
 
+    /** Whether {@code info} will install a DASH single-window source rather than DURL segments. */
+    public static boolean isDashDestination(PlayInfoModel info) {
+        if (info == null) {
+            return false;
+        }
+        DashInfoModel dash = info.getDash();
+        return hasPlayableDashVideo(dash != null ? dash.getVideo() : null);
+    }
+
+    /** Number of ExoPlayer windows {@code info} will install, or {@code 0} if not installable. */
+    public static int windowCount(PlayInfoModel info) {
+        if (info == null) {
+            return 0;
+        }
+        if (isDashDestination(info)) {
+            return 1;
+        }
+        List<VideoSegmentModel> durl = info.getDurl();
+        return hasPlayableSegments(durl) ? durl.size() : 0;
+    }
+
+    /**
+     * Known total duration (ms) advertised by {@code info}, or
+     * {@link PlaybackReloadPolicy#UNKNOWN_DURATION} when the duration is missing/unbounded.
+     *
+     * <p>When both a rounded second-level DASH duration and a millisecond {@code timelength}
+     * are present, the conservative minimum is returned so a reload target past the exact
+     * millisecond end (e.g. {@code timelength=40200} with rounded {@code dash.duration=41})
+     * cannot slip past the EOF guard.
+     */
+    public static long knownTotalDurationMs(PlayInfoModel info) {
+        if (info == null) {
+            return PlaybackReloadPolicy.UNKNOWN_DURATION;
+        }
+        long timelength = info.getTimelength();
+        if (isDashDestination(info)) {
+            DashInfoModel dash = info.getDash();
+            long dashDurationSec = dash != null ? dash.getDuration() : 0L;
+            long dashDurationMs = dashDurationSec > 0L
+                    ? (dashDurationSec > Long.MAX_VALUE / 1000L ? Long.MAX_VALUE : dashDurationSec * 1000L)
+                    : PlaybackReloadPolicy.UNKNOWN_DURATION;
+            if (dashDurationMs > 0L && timelength > 0L) {
+                return Math.min(dashDurationMs, timelength);
+            }
+            if (dashDurationMs > 0L) {
+                return dashDurationMs;
+            }
+            return timelength > 0L ? timelength : PlaybackReloadPolicy.UNKNOWN_DURATION;
+        }
+        List<VideoSegmentModel> durl = info.getDurl();
+        if (!hasPlayableSegments(durl)) {
+            return PlaybackReloadPolicy.UNKNOWN_DURATION;
+        }
+        long sum = 0L;
+        for (VideoSegmentModel segment : durl) {
+            long length = segment.getLength();
+            if (length <= 0L) {
+                return timelength > 0L ? timelength : PlaybackReloadPolicy.UNKNOWN_DURATION;
+            }
+            sum += length;
+        }
+        if (sum > 0L && timelength > 0L) {
+            return Math.min(sum, timelength);
+        }
+        return sum > 0L ? sum : PlaybackReloadPolicy.UNKNOWN_DURATION;
+    }
+
     /** At least one DASH video track resolves to a URL the player can open. */
     static boolean hasPlayableDashVideo(List<DashMediaModel> videos) {
         if (videos == null) {
@@ -56,22 +123,20 @@ public final class PlaybackReloadSources {
     }
 
     /**
-     * Every segment is present, has a URL and can be clipped to a real duration.
+     * Every segment is present, has a URL, and has a valid duration.
      *
-     * <p>{@code u.Y} builds one media item per element from {@code getUrl()} and
-     * ignores the segment backup URLs, so an empty or null element is not a
-     * partial playlist: the whole answer is unusable. The element's {@code length}
-     * is not optional either: {@code Y} wraps it in
-     * {@code BbllMediaSources#clipSegment}, which multiplies by 1000 and uses it as
-     * the clip end. A missing (Gson leaves the field at 0) or negative length
-     * would therefore install a zero/impossible duration for that segment — the
-     * stream would replace the playing one and show nothing. Unlike a segment
-     * list, a DASH answer does not depend on these lengths.
+     * <p>{@code u.Y} builds one media item per element from {@code getUrl()}, so an empty or
+     * null element is not a partial playlist: the whole answer is unusable. For a multi-segment
+     * DURL list every segment still needs a positive {@code length} so segment boundaries are
+     * known; for a single-segment DURL, a missing length ({@code 0}) is allowed because
+     * {@code BbllMediaSources#clipSegment} leaves non-positive lengths unclipped and window 0
+     * requires no preceding segment duration. Negative lengths remain rejected.
      */
     static boolean hasPlayableSegments(List<VideoSegmentModel> segments) {
         if (segments == null || segments.isEmpty()) {
             return false;
         }
+        boolean singleSegment = segments.size() == 1;
         for (VideoSegmentModel segment : segments) {
             if (segment == null) {
                 return false;
@@ -79,7 +144,8 @@ public final class PlaybackReloadSources {
             if (!QualitySelection.hasText(segment.getUrl())) {
                 return false;
             }
-            if (segment.getLength() <= 0L) {
+            long length = segment.getLength();
+            if (length < 0L || (length == 0L && !singleSegment)) {
                 return false;
             }
         }

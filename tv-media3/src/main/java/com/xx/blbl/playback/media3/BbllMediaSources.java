@@ -1,6 +1,7 @@
 package com.xx.blbl.playback.media3;
 
 import android.content.Context;
+import android.os.Handler;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
@@ -8,21 +9,33 @@ import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
+import androidx.media3.decoder.DecoderInputBuffer;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.source.ClippingMediaSource;
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
+import androidx.media3.exoplayer.video.VideoRendererEventListener;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Media3 implementation used by the shared VOD and live playback fragment. */
 @UnstableApi
 public final class BbllMediaSources {
     private static final int BUFFER_MIN_MS = 50_000;
     private static final int BUFFER_MAX_MS = 50_000;
+    private static final Map<ExoPlayer, VideoFreezeProbe> FREEZE_PROBES =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private BbllMediaSources() {}
 
@@ -57,7 +70,75 @@ public final class BbllMediaSources {
     }
 
     public static ExoPlayer createPlayer(Context context, Map<String, String> headers) {
-        ExoPlayer.Builder builder = new ExoPlayer.Builder(context)
+        final VideoFreezeProbe freezeProbe = new VideoFreezeProbe();
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(context) {
+            @Override
+            protected void buildVideoRenderers(
+                    Context ctx,
+                    int extensionRendererMode,
+                    MediaCodecSelector mediaCodecSelector,
+                    boolean enableDecoderFallback,
+                    Handler eventHandler,
+                    VideoRendererEventListener eventListener,
+                    long allowedVideoJoiningTimeMs,
+                    ArrayList<Renderer> out) {
+                out.add(new MediaCodecVideoRenderer(
+                        ctx,
+                        getCodecAdapterFactory(),
+                        mediaCodecSelector,
+                        allowedVideoJoiningTimeMs,
+                        enableDecoderFallback,
+                        eventHandler,
+                        eventListener,
+                        MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY) {
+                    @Override
+                    protected void onPositionReset(long positionUs, boolean joining)
+                            throws ExoPlaybackException {
+                        super.onPositionReset(positionUs, joining);
+                        freezeProbe.onPositionReset(positionUs);
+                    }
+
+                    @Override
+                    protected void resetCodecStateForFlush() {
+                        super.resetCodecStateForFlush();
+                        freezeProbe.clear();
+                    }
+
+                    @Override
+                    protected void onDisabled() {
+                        super.onDisabled();
+                        freezeProbe.clear();
+                    }
+
+                    @Override
+                    protected void onReset() {
+                        super.onReset();
+                        freezeProbe.clear();
+                    }
+
+                    @Override
+                    protected void onQueueInputBuffer(DecoderInputBuffer buffer)
+                            throws ExoPlaybackException {
+                        super.onQueueInputBuffer(buffer);
+                        freezeProbe.onQueueInputBuffer(buffer.timeUs, buffer.isEndOfStream());
+                    }
+
+                    @Override
+                    protected void onProcessedOutputBuffer(long presentationTimeUs) {
+                        super.onProcessedOutputBuffer(presentationTimeUs);
+                        freezeProbe.onProcessedOutputBuffer(presentationTimeUs);
+                    }
+
+                    @Override
+                    public void render(long positionUs, long elapsedRealtimeUs)
+                            throws ExoPlaybackException {
+                        super.render(positionUs, elapsedRealtimeUs);
+                        freezeProbe.onRenderPosition(positionUs);
+                    }
+                });
+            }
+        };
+        ExoPlayer.Builder builder = new ExoPlayer.Builder(context, renderersFactory)
                 .setMediaSourceFactory(factory(headers));
         if (PlaybackRuntimeConfig.useFastLoadControl()) {
             // Fixed 50s window; only the user-preset start-up/resume thresholds vary.
@@ -70,7 +151,33 @@ public final class BbllMediaSources {
                     .build();
             builder.setLoadControl(loadControl);
         }
-        return builder.build();
+        ExoPlayer player = builder.build();
+        FREEZE_PROBES.put(player, freezeProbe);
+        return player;
+    }
+
+    /**
+     * Returns {@code true} when a compressed video sample queued into {@code MediaCodec} for
+     * {@code player} has a presentation time at least 1 second behind the renderer's live
+     * playback position without yet producing an output buffer.
+     */
+    public static boolean hasOverdueVideoSample(ExoPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        VideoFreezeProbe probe = FREEZE_PROBES.get(player);
+        return probe != null && probe.hasOverdueSample(VideoFreezeProbe.DEFAULT_OVERDUE_THRESHOLD_US);
+    }
+
+    public static void registerFreezeProbeForTesting(ExoPlayer player, VideoFreezeProbe probe) {
+        if (player == null) {
+            return;
+        }
+        if (probe == null) {
+            FREEZE_PROBES.remove(player);
+        } else {
+            FREEZE_PROBES.put(player, probe);
+        }
     }
 
     /** Single-URL media source retaining Media3's default retry policy (used by live streams). */
@@ -102,6 +209,9 @@ public final class BbllMediaSources {
     }
 
     public static MediaSource clipSegment(MediaSource input, long durationMs) {
+        if (durationMs <= 0L) {
+            return input;
+        }
         return new ClippingMediaSource(input, 0L, durationMs * 1000L, true, false, true);
     }
 

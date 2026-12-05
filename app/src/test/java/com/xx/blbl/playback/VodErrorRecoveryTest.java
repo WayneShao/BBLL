@@ -85,9 +85,21 @@ import static org.junit.Assert.assertTrue;
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, application = AppController.class,
-        shadows = {VodErrorRecoveryTest.ShadowNetworkManager.class})
+        shadows = {
+            VodErrorRecoveryTest.ShadowNetworkManager.class,
+            VodErrorRecoveryTest.ShadowPbpClient.class
+        })
 @LooperMode(LooperMode.Mode.PAUSED)
 public class VodErrorRecoveryTest {
+
+    @Implements(value = com.xx.blbl.player.pbp.PbpClient.class, isInAndroidSdk = false)
+    public static class ShadowPbpClient {
+        @Implementation
+        protected static okhttp3.Call fetch(long aid, long cid, String bvid, long durationMs,
+                int maxBuckets, com.xx.blbl.player.pbp.PbpClient.Listener listener) {
+            return null;
+        }
+    }
 
     private static final long SECOND = 1_000L;
     private static final long MINUTE = 60 * SECOND;
@@ -153,6 +165,40 @@ public class VodErrorRecoveryTest {
         protected void getVideoCommentWbi(long cid, long aid, int segIdx, NetResultCallback callback) {
             // Offline unit test no-op.
         }
+
+        @Implementation
+        protected void getVideoDetail(Long aid, String bvid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getPlayerInfoWbi(Long aid, String bvid, long cid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getWatchingNumber(Long aid, String bvid, long cid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getPlayerInfo(Long aid, String bvid, long cid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getPlayerExtraMetadata(long aid, long cid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getAiConclusionWbi(String bvid, long cid, long upMid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getDm(long cid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getSubtitle(String url, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getVideoPv(Long aid, String bvid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void getVideoEpisodes(Long sid, Long epid, NetResultCallback callback) {}
+
+        @Implementation
+        protected void playHeartbeat(VideoModel model, long mid, long playedTime, int playType,
+                long startTs, int subType, NetResultCallback callback) {}
     }
 
     @Before
@@ -479,6 +525,10 @@ public class VodErrorRecoveryTest {
         Harness h = createInstalledHarness(42L, 99L, 7_306_000L);
         h.playerErrorRef.set(null);
 
+        Field toastField = InAppToast.class.getDeclaredField("currentToast");
+        toastField.setAccessible(true);
+        toastField.set(null, null);
+
         PlayerExoListener listener = new PlayerExoListener(h.fragment);
         Player.Events clearedErrorEvents = new Player.Events(
                 new FlagSet.Builder().add(Player.EVENT_PLAYER_ERROR).build());
@@ -486,8 +536,6 @@ public class VodErrorRecoveryTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertEquals("Null cleared error must not trigger recovery", 0, ShadowNetworkManager.wbiCalls);
-        Field toastField = InAppToast.class.getDeclaredField("currentToast");
-        toastField.setAccessible(true);
         assertNull("Null cleared error must not display a 'null' toast", toastField.get(null));
     }
 

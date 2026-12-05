@@ -343,8 +343,8 @@ public final class PlaybackReloadCheck {
         PlayInfoModel zeroLengthOnly = new PlayInfoModel();
         zeroLengthOnly.setDurl(new ArrayList<>(Collections.singletonList(
                 segment("https://cdn.example/1.m4s", 0L))));
-        check(!PlaybackReloadSources.installable(zeroLengthOnly),
-                "a durl segment with no length would be clipped to 0ms and must be rejected");
+        check(PlaybackReloadSources.installable(zeroLengthOnly),
+                "a single-segment durl with missing length (0) is opened unclipped and needs no preceding boundary");
 
         PlayInfoModel negativeLengthOnly = new PlayInfoModel();
         negativeLengthOnly.setDurl(new ArrayList<>(Collections.singletonList(

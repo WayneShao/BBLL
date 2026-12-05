@@ -169,11 +169,8 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
             case 3:
                 break;
             case 8:
-                this.controller.reloadSlot.fail(this.reloadSession);
-                VideoPlayerFragment reloadFrag = (VideoPlayerFragment) this.controller.fragmentRef.get();
-                if (reloadFrag != null) {
-                    reloadFrag.onManualReloadSettled();
-                }
+                this.controller.failReloadSession(this.reloadSession,
+                        PlaybackController.isRetryableReloadFailure(th));
                 break;
             case 9:
                 if (this.controller.isLiveSessionCurrent(this.liveRequestGen, this.liveRoomId)) {
@@ -358,7 +355,7 @@ public final class StreamAndSubtitleCallback implements NetResultCallback {
                 if (reloadOrdinary != null && reloadOrdinary.getCode() == 0 && reloadOrdinaryInfo != null) {
                     this.controller.applyReloadResponse(this.reloadSession, reloadOrdinaryInfo);
                 } else {
-                    this.controller.reloadSlot.fail(this.reloadSession);
+                    this.controller.failReloadSession(this.reloadSession, false);
                 }
                 break;
             default:

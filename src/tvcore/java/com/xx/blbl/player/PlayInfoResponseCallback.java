@@ -109,6 +109,10 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 if (!isSeekPreviewRequestCurrent()) {
                     break;
                 }
+                if (th instanceof retrofit2.HttpException) {
+                    PlaybackController.fetchOrdinaryPlayInfo(this.controller, this.seekPreviewRequest);
+                    break;
+                }
                 PlaybackController eVar2 = this.controller;
                 VideoPlayerFragment uVar2 = (VideoPlayerFragment) eVar2.fragmentRef.get();
                 if (uVar2 != null) {
@@ -129,8 +133,18 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 }
                 break;
             case 6:
+                if (th instanceof retrofit2.HttpException) {
+                    if (this.controller.reloadSlot.isCurrent(this.reloadSession)) {
+                        this.controller.reloadOrdinary(this.reloadSession);
+                    }
+                    break;
+                }
+                this.controller.failReloadSession(this.reloadSession,
+                        PlaybackController.isRetryableReloadFailure(th));
+                break;
             case 7:
-                this.controller.reloadSlot.fail(this.reloadSession);
+                this.controller.failReloadSession(this.reloadSession,
+                        PlaybackController.isRetryableReloadFailure(th));
                 break;
         }
     }
@@ -312,7 +326,7 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
                 if (reloadResponse != null && reloadResponse.getCode() == 0 && reloadInfo != null) {
                     this.controller.applyReloadResponse(this.reloadSession, reloadInfo);
                 } else {
-                    this.controller.reloadSlot.fail(this.reloadSession);
+                    this.controller.failReloadSession(this.reloadSession, false);
                 }
                 break;
             default:
@@ -368,6 +382,9 @@ public final class PlayInfoResponseCallback implements NetResultCallback {
      * this request's result: the reload has to keep playing the old stream.
      */
     private void onReloadWbi(BaseResponse<PlayInfoModel> response) {
+        if (!this.controller.reloadSlot.isCurrent(this.reloadSession)) {
+            return;
+        }
         PlayInfoModel info = response == null ? null : response.getData();
         boolean succeeded = response != null && response.getCode() == 0;
         boolean hasDashVideo = false;

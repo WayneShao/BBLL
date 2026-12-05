@@ -52,6 +52,10 @@ public final class StallWatchdog {
     public static final long PROGRESS_EPSILON_MS = 250L;
     public static final int MAX_MIRROR_SWITCHES = 1;
     public static final int MAX_URL_REFRESHES = 1;
+    /** Continuous healthy playhead-advancing playback duration before budgets replenish. */
+    public static final long HEALTHY_BUDGET_RESET_MS = 10 * 60_000L;
+    /** Max gap between playhead advances before healthy streak resets (prevents frozen replenishment). */
+    public static final long HEALTHY_PLAYHEAD_GAP_MS = 5_000L;
 
     private static final int REBUFFER_HISTORY = 8;
 
@@ -81,6 +85,11 @@ public final class StallWatchdog {
     private boolean hasPositionBaseline;
     private long lastPositionMs;
     private long lastBufferedPositionMs;
+    private boolean hasHealthySince;
+    private long healthySinceMs;
+    private boolean hasHealthyPlayheadBaseline;
+    private long lastHealthyPlayheadPosMs;
+    private long lastHealthyPlayheadAdvanceAtMs;
 
     private final long[] rebufferTimesMs = new long[REBUFFER_HISTORY];
     private int rebufferCursor;
@@ -109,6 +118,7 @@ public final class StallWatchdog {
         this.hasPositionBaseline = false;
         this.lastPositionMs = 0L;
         this.lastBufferedPositionMs = 0L;
+        clearHealthyStreak();
         clearRebufferWindow();
     }
 
@@ -127,6 +137,7 @@ public final class StallWatchdog {
         this.hasPositionBaseline = false;
         this.lastPositionMs = 0L;
         this.lastBufferedPositionMs = 0L;
+        clearHealthyStreak();
         clearRebufferWindow();
     }
 
@@ -144,6 +155,7 @@ public final class StallWatchdog {
         this.hasPositionBaseline = false;
         this.lastPositionMs = 0L;
         this.lastBufferedPositionMs = 0L;
+        clearHealthyStreak();
         clearRebufferWindow();
     }
 
@@ -157,6 +169,7 @@ public final class StallWatchdog {
         this.hasPositionBaseline = false;
         this.lastPositionMs = 0L;
         this.lastBufferedPositionMs = 0L;
+        clearHealthyStreak();
         clearRebufferWindow();
     }
 
@@ -167,6 +180,7 @@ public final class StallWatchdog {
         this.hasPositionBaseline = false;
         this.lastPositionMs = 0L;
         this.lastBufferedPositionMs = 0L;
+        clearHealthyStreak();
         clearRebufferWindow();
     }
 
@@ -192,11 +206,13 @@ public final class StallWatchdog {
             this.hasPositionBaseline = false;
             this.lastPositionMs = 0L;
             this.lastBufferedPositionMs = 0L;
+            clearHealthyStreak();
             return;
         }
         if (!playWhenReady) {
             // Paused: the clock restarts on resume instead of counting the pause.
             this.lastProgressMs = nowMs;
+            clearHealthyStreak();
             updateBaselines(positionMs, bufferedPositionMs);
             return;
         }
@@ -205,11 +221,18 @@ public final class StallWatchdog {
             if (advanced && positionMs >= 0) {
                 this.hasConfirmedPlayback = true;
             }
+            if (this.hasConfirmedPlayback
+                    && (this.mirrorSwitchesUsed > 0 || this.urlRefreshesUsed > 0)) {
+                observeHealthyPlayheadProgress(positionMs, nowMs);
+            } else {
+                clearHealthyStreak();
+            }
             this.lastProgressMs = nowMs;
             return;
         }
 
         // Buffering while playing, VOD, not suppressed.
+        clearHealthyStreak();
         boolean advanced = updateBaselines(positionMs, bufferedPositionMs);
         if (!wasBuffering) {
             if (this.hasConfirmedPlayback) {
@@ -349,6 +372,51 @@ public final class StallWatchdog {
             }
         }
         return count;
+    }
+
+    private void observeHealthyPlayheadProgress(long positionMs, long nowMs) {
+        if (positionMs < 0L) {
+            clearHealthyStreak();
+            return;
+        }
+        if (!this.hasHealthyPlayheadBaseline) {
+            this.hasHealthyPlayheadBaseline = true;
+            this.lastHealthyPlayheadPosMs = positionMs;
+            this.lastHealthyPlayheadAdvanceAtMs = nowMs;
+            this.hasHealthySince = false;
+            return;
+        }
+        if (positionMs < this.lastHealthyPlayheadPosMs) {
+            this.lastHealthyPlayheadPosMs = positionMs;
+            this.lastHealthyPlayheadAdvanceAtMs = nowMs;
+            this.hasHealthySince = false;
+            return;
+        }
+        if (positionMs - this.lastHealthyPlayheadPosMs > PROGRESS_EPSILON_MS) {
+            long gap = nowMs - this.lastHealthyPlayheadAdvanceAtMs;
+            this.lastHealthyPlayheadPosMs = positionMs;
+            if (!this.hasHealthySince || gap > HEALTHY_PLAYHEAD_GAP_MS) {
+                this.hasHealthySince = true;
+                this.healthySinceMs = nowMs;
+            } else if (nowMs - this.healthySinceMs >= HEALTHY_BUDGET_RESET_MS) {
+                this.mirrorSwitchesUsed = 0;
+                this.urlRefreshesUsed = 0;
+                clearHealthyStreak();
+                return;
+            }
+            this.lastHealthyPlayheadAdvanceAtMs = nowMs;
+        } else if (this.hasHealthySince
+                && nowMs - this.lastHealthyPlayheadAdvanceAtMs > HEALTHY_PLAYHEAD_GAP_MS) {
+            this.hasHealthySince = false;
+        }
+    }
+
+    private void clearHealthyStreak() {
+        this.hasHealthySince = false;
+        this.healthySinceMs = 0L;
+        this.hasHealthyPlayheadBaseline = false;
+        this.lastHealthyPlayheadPosMs = 0L;
+        this.lastHealthyPlayheadAdvanceAtMs = 0L;
     }
 
     private void clearRebufferWindow() {

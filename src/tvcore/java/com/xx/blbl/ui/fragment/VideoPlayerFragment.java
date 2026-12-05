@@ -212,15 +212,15 @@ public final class VideoPlayerFragment extends Fragment {
         reloadCurrentPlaybackInternal(false);
     }
 
-    private void reloadCurrentPlaybackInternal(boolean autoRecovery) {
+    private boolean reloadCurrentPlaybackInternal(boolean autoRecovery) {
         com.xx.blbl.player.PlaybackController controller = this.controller;
         VideoModel videoModel = controller.currentVideo;
         ExoPlayer player = this.player;
         if (videoModel == null || player == null || videoModel.getCid() <= 0L) {
-            return;
+            return false;
         }
         if (controller.playbackType == 2) {
-            return; // live playback has no play-url to reload
+            return false; // live playback has no play-url to reload
         }
         if (this.playerView != null) {
             this.playerView.releaseTempSpeed();
@@ -254,15 +254,20 @@ public final class VideoPlayerFragment extends Fragment {
                 player.getPlaybackParameters().speed,
                 player.getPlayWhenReady(),
                 video != null && video.dash());
+        if (autoRecovery && !hasMatchingInstalledVodSource()) {
+            return false;
+        }
         PlaybackReloadSession session = controller.reloadSlot.begin(snapshot);
         if (session == null) {
             if (this.seamlessDecoderRebuildPending) {
                 this.seamlessDecoderRebuildPending = false;
                 this.decoderHealthWatchdog.onRebuildAborted(android.os.SystemClock.elapsedRealtime());
             }
-            return;
+            return false;
         }
+        this.activeReloadSourceGeneration = this.installedSourceGeneration;
         if (!autoRecovery) {
+            cancelPendingErrorRecovery();
             this.autoReloadPending = false;
             this.seamlessDecoderRebuildPending = false;
             if (this.playerView != null) {
@@ -270,13 +275,15 @@ public final class VideoPlayerFragment extends Fragment {
             }
             this.stallWatchdog.onManualReloadStarted();
             this.decoderHealthWatchdog.onManualReloadStarted(android.os.SystemClock.elapsedRealtime());
+            this.vodErrorRecovery.onManualReloadStarted();
         }
         markPlaybackReload(false);
         controller.reloadCurrent(session);
+        return true;
     }
 
     private void applyReloadedPlayback(PlaybackReloadSnapshot snapshot, long[] installedDurationsMs,
-            boolean skipSeek) {
+            boolean skipSeek, boolean autoRecovery, boolean livePlayWhenReadyBeforeSwap) {
         ExoPlayer player = this.player;
         if (player == null) {
             return;
@@ -297,7 +304,10 @@ public final class VideoPlayerFragment extends Fragment {
         float pitch = player.getPlaybackParameters().pitch;
         player.setPlaybackParameters(new PlaybackParameters(
                 PlaybackReloadPolicy.speed(snapshot), pitch));
-        if (PlaybackReloadPolicy.playWhenReady(snapshot)) {
+        boolean shouldPlay = autoRecovery
+                ? (!this.sleepPaused && livePlayWhenReadyBeforeSwap)
+                : PlaybackReloadPolicy.playWhenReady(snapshot);
+        if (shouldPlay) {
             player.play();
         } else {
             player.setPlayWhenReady(false);
@@ -354,15 +364,106 @@ public final class VideoPlayerFragment extends Fragment {
             new com.xx.blbl.playback.StallWatchdog();
     private final com.xx.blbl.playback.DecoderHealthWatchdog decoderHealthWatchdog =
             new com.xx.blbl.playback.DecoderHealthWatchdog();
+    private final com.xx.blbl.playback.VodErrorRecoveryPolicy vodErrorRecovery =
+            new com.xx.blbl.playback.VodErrorRecoveryPolicy();
     private java.util.List<String> currentVideoCandidates = java.util.Collections.emptyList();
     private java.util.List<String> currentAudioCandidates = java.util.Collections.emptyList();
     private int currentMirrorOffset = 0;
     private boolean currentSourceHasAudioTrack = false;
     private boolean autoReloadPending = false;
     private boolean seamlessDecoderRebuildPending = false;
+    private boolean errorRecoveryReloadPending = false;
+    private String pendingRecoveryErrorMessage = null;
+    private int pendingRecoverySourceGen = -1;
+    private long pendingRecoveryAid = -1L;
+    private long pendingRecoveryCid = -1L;
+    private long pendingRecoveryEpid = -1L;
+    private Runnable pendingErrorRecoveryTask = null;
+    private Runnable deferredResumeRecoveryTask = null;
+    private int vodRecoveryGeneration = 0;
+    private int installedSourceGeneration = 0;
+    private int activeReloadSourceGeneration = -1;
+    private long installedSourceAid = -1L;
+    private long installedSourceCid = -1L;
+    private long installedSourceEpid = -1L;
     private int liveBehindWindowRecoveries = 0;
 
+    private void recordInstalledVodSource(VideoModel videoModel) {
+        this.installedSourceGeneration++;
+        if (videoModel != null && videoModel.getCid() > 0L) {
+            this.installedSourceAid = videoModel.getAid();
+            this.installedSourceCid = videoModel.getCid();
+            this.installedSourceEpid = videoModel.getEpid();
+        } else {
+            this.installedSourceAid = -1L;
+            this.installedSourceCid = -1L;
+            this.installedSourceEpid = -1L;
+        }
+    }
+
+    private void clearInstalledVodSource() {
+        this.installedSourceGeneration++;
+        this.installedSourceAid = -1L;
+        this.installedSourceCid = -1L;
+        this.installedSourceEpid = -1L;
+    }
+
+    private boolean matchesInstalledVodSource(int expectedSourceGen, long expectedAid,
+            long expectedCid, long expectedEpid) {
+        VideoModel current = this.controller.currentVideo;
+        return !this.controller.hasPendingNormalSelection()
+                && this.installedSourceGeneration == expectedSourceGen
+                && this.installedSourceCid > 0L
+                && this.installedSourceAid == expectedAid
+                && this.installedSourceCid == expectedCid
+                && this.installedSourceEpid == expectedEpid
+                && current != null
+                && current.getAid() == expectedAid
+                && current.getCid() == expectedCid
+                && current.getEpid() == expectedEpid;
+    }
+
+    private boolean hasMatchingInstalledVodSource() {
+        VideoModel current = this.controller.currentVideo;
+        return current != null
+                && matchesInstalledVodSource(this.installedSourceGeneration,
+                        current.getAid(), current.getCid(), current.getEpid());
+    }
+
+    public final boolean matchesActiveReloadSourceGeneration() {
+        return this.activeReloadSourceGeneration == -1
+                || this.activeReloadSourceGeneration == this.installedSourceGeneration;
+    }
+
+    /**
+     * Called at every normal playback selection boundary (part, episode, quality,
+     * uploader video, interactive branch) so any queued, deferred or in-flight
+     * recovery belonging to the prior selection is invalidated immediately.
+     */
+    public final void onNewPlaybackSelectionRequested() {
+        this.installedSourceGeneration++;
+        onManualReloadSettled();
+    }
+
+    private void cancelPendingErrorRecovery() {
+        this.vodRecoveryGeneration++;
+        if (this.pendingErrorRecoveryTask != null) {
+            this.mainHandler.removeCallbacks(this.pendingErrorRecoveryTask);
+            this.pendingErrorRecoveryTask = null;
+        }
+        this.deferredResumeRecoveryTask = null;
+        this.errorRecoveryReloadPending = false;
+        this.pendingRecoveryErrorMessage = null;
+        this.pendingRecoverySourceGen = -1;
+        this.pendingRecoveryAid = -1L;
+        this.pendingRecoveryCid = -1L;
+        this.pendingRecoveryEpid = -1L;
+    }
+
     private void detachPlaybackDiagnostics(ExoPlayer player) {
+        clearInstalledVodSource();
+        cancelPendingErrorRecovery();
+        this.vodErrorRecovery.onRecoveryFailed();
         this.seamlessDecoderRebuildPending = false;
         if (this.playerView != null) {
             this.playerView.setSeamlessRebuildActive(false);
@@ -400,14 +501,66 @@ public final class VideoPlayerFragment extends Fragment {
     public final void onManualReloadSettled() {
         long nowMs = android.os.SystemClock.elapsedRealtime();
         boolean wasSeamless = this.seamlessDecoderRebuildPending;
+        cancelPendingErrorRecovery();
+        this.activeReloadSourceGeneration = -1;
         this.autoReloadPending = false;
         this.seamlessDecoderRebuildPending = false;
         if (this.playerView != null) {
             this.playerView.setSeamlessRebuildActive(false);
         }
         this.stallWatchdog.onManualReloadFinished(nowMs);
+        this.vodErrorRecovery.onManualReloadFinished();
+        this.vodErrorRecovery.onRecoveryFailed();
         if (wasSeamless) {
             this.decoderHealthWatchdog.onRebuildAborted(nowMs);
+        }
+    }
+
+    /**
+     * Called when an active {@link PlaybackReloadSession} fails (network error,
+     * non-zero API code, or non-installable play info). Clears all pending
+     * auto-recovery flags; if the reload was for VOD error recovery, retries
+     * against the same bounded policy budget and surfaces the original error
+     * toast only once the budget is exhausted.
+     */
+    public final void onReloadSessionFailed() {
+        onReloadSessionFailed(false);
+    }
+
+    public final void onReloadSessionFailed(boolean retryable) {
+        boolean wasErrorRecovery = this.errorRecoveryReloadPending;
+        String errMsg = this.pendingRecoveryErrorMessage;
+        int expectedSourceGen = this.pendingRecoverySourceGen;
+        long expectedAid = this.pendingRecoveryAid;
+        long expectedCid = this.pendingRecoveryCid;
+        long expectedEpid = this.pendingRecoveryEpid;
+        onManualReloadSettled();
+        if (!wasErrorRecovery) {
+            return;
+        }
+        if (retryable
+                && isAdded()
+                && !this.sleepPaused
+                && this.player != null
+                && this.controller.playbackType != 2
+                && matchesInstalledVodSource(expectedSourceGen, expectedAid, expectedCid, expectedEpid)) {
+            long nowMs = android.os.SystemClock.elapsedRealtime();
+            com.xx.blbl.playback.VodErrorRecoveryPolicy.Decision retry =
+                    this.vodErrorRecovery.onError(nowMs,
+                            com.xx.blbl.playback.VodErrorRecoveryPolicy.ErrorKind.HTTP_EXPIRED);
+            if (retry.isActionable()) {
+                com.xx.blbl.playback.diagnostics.AppFileLog.warn("PLAY",
+                        "VOD_ERR_RELOAD_RETRY delayMs=" + retry.delayMs
+                                + " attempt=" + retry.attemptInWindow);
+                scheduleVodErrorRecovery(expectedSourceGen, expectedAid, expectedCid, expectedEpid,
+                        retry.action, retry.delayMs, errMsg);
+                return;
+            }
+        }
+        Context ctx = getContext();
+        if (ctx != null && isAdded()) {
+            com.xx.blbl.ui.view.InAppToast.show(ctx,
+                    errMsg != null ? errMsg : "Source error", 1);
         }
     }
 
@@ -415,6 +568,7 @@ public final class VideoPlayerFragment extends Fragment {
         long nowMs = android.os.SystemClock.elapsedRealtime();
         this.stallWatchdog.onSeek(nowMs);
         this.decoderHealthWatchdog.onDiscontinuity(nowMs);
+        this.vodErrorRecovery.onSeek();
         syncDanmakuMaskLoop();
     }
 
@@ -434,6 +588,9 @@ public final class VideoPlayerFragment extends Fragment {
         }
         if (playbackState == androidx.media3.common.Player.STATE_READY) {
             this.liveBehindWindowRecoveries = 0;
+            if (this.audioController.isAudioOnly() && this.playerView != null) {
+                this.playerView.setSeamlessRebuildActive(false);
+            }
         } else {
             this.decoderHealthWatchdog.onDiscontinuity(android.os.SystemClock.elapsedRealtime());
         }
@@ -1055,8 +1212,137 @@ public final class VideoPlayerFragment extends Fragment {
         return true;
     }
 
+    /**
+     * Attempts automatic VOD recovery when ExoPlayer reports a fatal playback error
+     * (most commonly HTTP 403/410 after Bilibili's ~2h signed URL {@code deadline}
+     * expires, or a transient CDN disconnect). Returns {@code true} when recovery
+     * has been accepted and the caller should suppress the immediate error toast.
+     */
+    public final boolean tryRecoverVodPlaybackError(androidx.media3.common.PlaybackException error) {
+        ExoPlayer p = this.player;
+        VideoModel current = this.controller.currentVideo;
+        if (error == null
+                || p == null
+                || this.controller.playbackType == 2
+                || current == null
+                || this.sleepPaused
+                || !isAdded()) {
+            return false;
+        }
+        int sourceGen = this.installedSourceGeneration;
+        long aid = current.getAid();
+        long cid = current.getCid();
+        long epid = current.getEpid();
+        if (!matchesInstalledVodSource(sourceGen, aid, cid, epid)) {
+            return false;
+        }
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        int httpStatus = com.xx.blbl.playback.media3.BbllLoadErrorHandlingPolicy.extractHttpResponseCode(error);
+        boolean deadlineExpired = isCurrentSourceDeadlineExpired();
+        com.xx.blbl.playback.VodErrorRecoveryPolicy.ErrorKind kind =
+                com.xx.blbl.playback.VodErrorRecoveryPolicy.classifyError(
+                        error.errorCode, httpStatus, deadlineExpired);
+        com.xx.blbl.playback.VodErrorRecoveryPolicy.Decision decision =
+                this.vodErrorRecovery.onError(nowMs, kind);
+        if (!decision.isActionable()) {
+            return false;
+        }
+        com.xx.blbl.playback.diagnostics.AppFileLog.warn("PLAY",
+                "VOD_ERR_RECOVER action=" + decision.action
+                        + " kind=" + kind
+                        + " code=" + error.getErrorCodeName()
+                        + " http=" + httpStatus
+                        + " expired=" + deadlineExpired
+                        + " delayMs=" + decision.delayMs
+                        + " attempt=" + decision.attemptInWindow);
+        String fallbackMsg = error.getMessage() != null ? error.getMessage() : error.getErrorCodeName();
+        scheduleVodErrorRecovery(sourceGen, aid, cid, epid, decision.action, decision.delayMs, fallbackMsg);
+        return true;
+    }
+
+    private void scheduleVodErrorRecovery(int sourceGen, long aid, long cid, long epid,
+            com.xx.blbl.playback.VodErrorRecoveryPolicy.Action action, long delayMs, String fallbackMsg) {
+        this.pendingRecoveryErrorMessage = fallbackMsg;
+        this.pendingRecoverySourceGen = sourceGen;
+        this.pendingRecoveryAid = aid;
+        this.pendingRecoveryCid = cid;
+        this.pendingRecoveryEpid = epid;
+        this.deferredResumeRecoveryTask = null;
+        int gen = ++this.vodRecoveryGeneration;
+        if (delayMs <= 0L) {
+            executeVodErrorRecovery(gen, sourceGen, aid, cid, epid, action);
+        } else {
+            Runnable task = () -> {
+                this.pendingErrorRecoveryTask = null;
+                executeVodErrorRecovery(gen, sourceGen, aid, cid, epid, action);
+            };
+            this.pendingErrorRecoveryTask = task;
+            this.mainHandler.postDelayed(task, delayMs);
+        }
+    }
+
+    private void executeVodErrorRecovery(int expectedGen, int expectedSourceGen,
+            long expectedAid, long expectedCid, long expectedEpid,
+            com.xx.blbl.playback.VodErrorRecoveryPolicy.Action action) {
+        if (expectedGen != this.vodRecoveryGeneration) {
+            return;
+        }
+        ExoPlayer p = this.player;
+        if (!isAdded()
+                || this.sleepPaused
+                || p == null
+                || this.controller.playbackType == 2
+                || !matchesInstalledVodSource(expectedSourceGen, expectedAid, expectedCid, expectedEpid)) {
+            cancelPendingErrorRecovery();
+            this.vodErrorRecovery.onRecoveryFailed();
+            return;
+        }
+        if (!isResumed()) {
+            // Brief API 24+ pause (e.g. translucent activity/dialog): defer until onResume()
+            // instead of silently stranding an accepted recovery. onStop()/onDestroyView()
+            // will cancel this deferred task if the page actually leaves the foreground.
+            this.deferredResumeRecoveryTask = () -> executeVodErrorRecovery(
+                    expectedGen, expectedSourceGen, expectedAid, expectedCid, expectedEpid, action);
+            return;
+        }
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        if (action == com.xx.blbl.playback.VodErrorRecoveryPolicy.Action.SWITCH_MIRROR) {
+            if (switchToNextVodMirror(p, nowMs, false, true)) {
+                cancelPendingErrorRecovery();
+                return;
+            }
+            // No remaining mirror (e.g. DURL or single candidate): fall through to fresh play URL.
+        }
+        this.errorRecoveryReloadPending = true;
+        this.autoReloadPending = true;
+        if (!reloadCurrentPlaybackInternal(true)) {
+            onReloadSessionFailed(false);
+        }
+    }
+
+    private boolean isCurrentSourceDeadlineExpired() {
+        long nowEpochSec = System.currentTimeMillis() / 1000L;
+        if (this.currentVideoCandidates != null) {
+            for (String url : this.currentVideoCandidates) {
+                if (com.xx.blbl.playback.VodErrorRecoveryPolicy.isUrlDeadlineExpired(
+                        url, nowEpochSec, com.xx.blbl.playback.VodErrorRecoveryPolicy.DEFAULT_DEADLINE_LEEWAY_SEC)) {
+                    return true;
+                }
+            }
+        }
+        if (this.currentAudioCandidates != null) {
+            for (String url : this.currentAudioCandidates) {
+                if (com.xx.blbl.playback.VodErrorRecoveryPolicy.isUrlDeadlineExpired(
+                        url, nowEpochSec, com.xx.blbl.playback.VodErrorRecoveryPolicy.DEFAULT_DEADLINE_LEEWAY_SEC)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void handleStallWatchdogTick(ExoPlayer p) {
-        if (this.controller.playbackType == 2) {
+        if (this.controller.playbackType == 2 || !hasMatchingInstalledVodSource()) {
             return;
         }
         long nowMs = android.os.SystemClock.elapsedRealtime();
@@ -1078,7 +1364,7 @@ public final class VideoPlayerFragment extends Fragment {
             return;
         }
         if (decision.action == com.xx.blbl.playback.StallWatchdog.Action.SWITCH_MIRROR) {
-            if (!switchToNextVodMirror(p, nowMs)) {
+            if (!switchToNextVodMirror(p, nowMs, true, false)) {
                 this.stallWatchdog.markAttemptFailed();
             }
         } else if (decision.action == com.xx.blbl.playback.StallWatchdog.Action.REFRESH_PLAY_URL) {
@@ -1088,7 +1374,10 @@ public final class VideoPlayerFragment extends Fragment {
                         ctx.getString(com.xx.blbl.R.string.stall_refresh_url_toast), 0);
             }
             this.autoReloadPending = true;
-            reloadCurrentPlaybackInternal(true);
+            if (!reloadCurrentPlaybackInternal(true)) {
+                this.autoReloadPending = false;
+                this.stallWatchdog.markAttemptFailed();
+            }
         }
     }
 
@@ -1111,6 +1400,7 @@ public final class VideoPlayerFragment extends Fragment {
                 && p.getPlayWhenReady()
                 && p.isPlaying();
         boolean suppressed = this.sleepPaused || !isResumed()
+                || !hasMatchingInstalledVodSource()
                 || this.audioController.isAudioOnly()
                 || this.autoReloadPending
                 || (this.playerView != null && this.playerView.isTempSpeedActive());
@@ -1131,11 +1421,16 @@ public final class VideoPlayerFragment extends Fragment {
                         decision.renderedFps, decision.baselineFps, decision.dropRatio));
         this.seamlessDecoderRebuildPending = true;
         this.autoReloadPending = true;
-        reloadCurrentPlaybackInternal(true);
+        if (!reloadCurrentPlaybackInternal(true)) {
+            this.autoReloadPending = false;
+            this.seamlessDecoderRebuildPending = false;
+            this.decoderHealthWatchdog.onRebuildAborted(nowMs);
+        }
     }
 
-    private boolean switchToNextVodMirror(ExoPlayer p, long nowMs) {
-        if (this.currentVideoCandidates == null || this.currentVideoCandidates.size() <= 1) {
+    private boolean switchToNextVodMirror(ExoPlayer p, long nowMs, boolean showToast, boolean seamless) {
+        if (!hasMatchingInstalledVodSource()
+                || this.currentVideoCandidates == null || this.currentVideoCandidates.size() <= 1) {
             return false;
         }
         int nextOffset = this.currentMirrorOffset + 1;
@@ -1161,18 +1456,28 @@ public final class VideoPlayerFragment extends Fragment {
         long posMs = Math.max(0L, p.getContentPosition());
         float speed = p.getPlaybackParameters().speed;
         float pitch = p.getPlaybackParameters().pitch;
+        boolean shouldPlay = p.getPlayWhenReady() && !this.sleepPaused;
+        if (seamless && this.playerView != null) {
+            this.playerView.setSeamlessRebuildActive(true);
+        }
         p.setMediaSource(nextSource, posMs);
         p.prepare();
         p.setPlaybackParameters(new PlaybackParameters(speed, pitch));
-        if (!this.sleepPaused) {
+        if (shouldPlay) {
             p.play();
+        } else {
+            p.setPlayWhenReady(false);
         }
         int remaining = Math.max(0, this.currentVideoCandidates.size() - nextOffset - 1);
+        this.installedSourceGeneration++;
         this.stallWatchdog.onAutoRebuildInstalled(nowMs, remaining);
-        Context ctx = getContext();
-        if (ctx != null) {
-            com.xx.blbl.ui.view.InAppToast.show(ctx,
-                    ctx.getString(com.xx.blbl.R.string.stall_switch_mirror_toast), 0);
+        this.vodErrorRecovery.onSourceInstalled(nowMs, remaining);
+        if (showToast) {
+            Context ctx = getContext();
+            if (ctx != null) {
+                com.xx.blbl.ui.view.InAppToast.show(ctx,
+                        ctx.getString(com.xx.blbl.R.string.stall_switch_mirror_toast), 0);
+            }
         }
         return true;
     }
@@ -1180,6 +1485,9 @@ public final class VideoPlayerFragment extends Fragment {
     public static final void switchAudioTrack(VideoPlayerFragment uVar, int i4) {
         com.xx.blbl.player.PlaybackController eVar = uVar.controller;
         if (eVar.dashAudios == null || eVar.availableAudioQualities.isEmpty() || i4 < 0 || i4 >= eVar.availableAudioQualities.size()) {
+            return;
+        }
+        if (eVar.playbackType != 2 && !uVar.hasMatchingInstalledVodSource()) {
             return;
         }
         Object obj = eVar.availableAudioQualities.get(i4);
@@ -1214,7 +1522,10 @@ public final class VideoPlayerFragment extends Fragment {
             uVar.currentAudioCandidates = audCands;
             uVar.currentMirrorOffset = 0;
             uVar.onManualReloadSettled();
-            uVar.stallWatchdog.onNewTitleInstalled(android.os.SystemClock.elapsedRealtime(), false, vidCands.size());
+            long switchNow = android.os.SystemClock.elapsedRealtime();
+            uVar.installedSourceGeneration++;
+            uVar.stallWatchdog.onNewTitleInstalled(switchNow, false, vidCands.size());
+            uVar.vodErrorRecovery.onNewTitleInstalled(switchNow, false, vidCands.size());
             MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
             kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
             ExoPlayer f8 = uVar.player;
@@ -1272,6 +1583,9 @@ public final class VideoPlayerFragment extends Fragment {
             if (i4 >= eVar.availableVideoCodecs.size()) {
                 return;
             }
+            if (eVar.playbackType != 2 && !uVar.hasMatchingInstalledVodSource()) {
+                return;
+            }
             Object obj = eVar.availableVideoCodecs.get(i4);
             kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(obj, "get(...)");
             // Same as the audio menu: a manual codec switch supersedes a pending reload.
@@ -1314,7 +1628,10 @@ public final class VideoPlayerFragment extends Fragment {
                 uVar.currentAudioCandidates = audCands;
                 uVar.currentMirrorOffset = 0;
                 uVar.onManualReloadSettled();
-                uVar.stallWatchdog.onNewTitleInstalled(android.os.SystemClock.elapsedRealtime(), false, vidCands.size());
+                long switchNow = android.os.SystemClock.elapsedRealtime();
+                uVar.installedSourceGeneration++;
+                uVar.stallWatchdog.onNewTitleInstalled(switchNow, false, vidCands.size());
+                uVar.vodErrorRecovery.onNewTitleInstalled(switchNow, false, vidCands.size());
                 if (strE == null) {
                     ExoPlayer f8 = uVar.player;
                     if (f8 != null) {
@@ -1541,6 +1858,11 @@ public final class VideoPlayerFragment extends Fragment {
                 myPlayerView.onResume();
             }
         }
+        Runnable deferred = this.deferredResumeRecoveryTask;
+        if (deferred != null) {
+            this.deferredResumeRecoveryTask = null;
+            deferred.run();
+        }
     }
 
     @Override // androidx.fragment.app.Fragment
@@ -1665,6 +1987,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (myPlayerView7 != null) {
             myPlayerView7.setOnPlayerSettingChange(new com.xx.blbl.ui.fragment.PlayerSettingHandler(this));
             myPlayerView7.setOnTimelineNodeJumpListener(targetMs -> jumpToAbsolutePositionMs(targetMs));
+            myPlayerView7.setOnUserPlayListener(this::onUserExplicitPlay);
         }
         com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar2 = this.relatedAdapter;
         if (hVar2 != null) {
@@ -1846,13 +2169,14 @@ public final class VideoPlayerFragment extends Fragment {
             PlaybackReloadSnapshot reload = null;
             if (reloadSession != null) {
                 VideoModel reloadModel = eVar.currentVideo;
-                if (eVar.reloadSlot.isCurrent(reloadSession) && reloadModel != null
+                if (matchesActiveReloadSourceGeneration()
+                        && eVar.reloadSlot.isCurrent(reloadSession) && reloadModel != null
                         && reloadSession.snapshot().matches(reloadModel.getAid(),
                                 reloadModel.getCid(), reloadModel.getEpid())) {
                     reload = reloadSession.snapshot();
                 } else {
-                    eVar.reloadSlot.fail(reloadSession);
-                    reloadSession = null;
+                    eVar.failReloadSession(reloadSession, false);
+                    return false;
                 }
             }
             VideoModel videoModel2 = eVar.currentVideo;
@@ -2024,14 +2348,23 @@ public final class VideoPlayerFragment extends Fragment {
                     this.player != null,
                     eVar.resumePositionMs != 0,
                     eVar.isInteractiveVideo);
+            boolean isAutoRecoveryReload = reload != null && this.autoReloadPending;
+            boolean livePlayWhenReadyBeforeSwap = this.player != null && this.player.getPlayWhenReady();
             boolean seamlessRebuild = reload != null && this.seamlessDecoderRebuildPending;
+            boolean errorRecoveryRebuild = reload != null && this.errorRecoveryReloadPending;
             boolean directResumeApplied = false;
             boolean directReloadApplied = false;
             long directStartPosMs = -1L;
-            if (seamlessRebuild && plan.source != DashPlaybackFlow.Source.SEGMENTS && this.player != null) {
-                // Capture live position right at source swap so the rebuild does not rewind
-                // by the HTTP fetch latency, and hold the last video frame to stay imperceptible.
-                directStartPosMs = Math.max(0L, this.player.getContentPosition());
+            if ((seamlessRebuild || errorRecoveryRebuild)
+                    && plan.source != DashPlaybackFlow.Source.SEGMENTS && this.player != null) {
+                // Seamless decoder rebuild captures live position right at swap;
+                // VOD error recovery jumps straight to the captured stopped position
+                // and holds the last video frame to stay imperceptible.
+                directStartPosMs = seamlessRebuild
+                        ? Math.max(0L, this.player.getContentPosition())
+                        : (reload.absolutePositionMs() >= 0L
+                                ? reload.absolutePositionMs()
+                                : Math.max(0L, reload.positionMs()));
                 if (this.playerView != null) {
                     this.playerView.setSeamlessRebuildActive(true);
                 }
@@ -2078,7 +2411,7 @@ public final class VideoPlayerFragment extends Fragment {
                     VideoSegmentModel videoSegmentModel = (VideoSegmentModel) it8.next();
                     java.util.List<String> segUrls = com.xx.blbl.playback.PlaybackCdn.candidateUrls(videoSegmentModel);
                     MediaSource abstractC0942aB3 = segUrls.isEmpty()
-                            ? BbllMediaSources.source(videoRequestHeaders(), videoSegmentModel.getUrl())
+                            ? BbllMediaSources.vodSource(videoRequestHeaders(), videoSegmentModel.getUrl())
                             : BbllMediaSources.source(videoRequestHeaders(), segUrls);
                     kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB3, "createMediaSource(...)");
                     arrayList6.add(BbllMediaSources.clipSegment(abstractC0942aB3, videoSegmentModel.getLength()));
@@ -2117,21 +2450,33 @@ public final class VideoPlayerFragment extends Fragment {
                 syncAudioOnlyOverlay();
                 refreshAudioSummaryOnMenu();
                 long installNow = android.os.SystemClock.elapsedRealtime();
+                recordInstalledVodSource(eVar.currentVideo);
                 if (this.autoReloadPending && reload != null) {
                     boolean wasSeamless = this.seamlessDecoderRebuildPending;
+                    this.activeReloadSourceGeneration = -1;
+                    cancelPendingErrorRecovery();
                     this.autoReloadPending = false;
                     this.seamlessDecoderRebuildPending = false;
-                    this.stallWatchdog.onAutoRebuildInstalled(installNow,
-                            Math.max(0, this.currentVideoCandidates.size() - 1));
+                    int remainingCandidates = Math.max(0, this.currentVideoCandidates.size() - 1);
+                    this.stallWatchdog.onAutoRebuildInstalled(installNow, remainingCandidates);
+                    this.vodErrorRecovery.onSourceInstalled(installNow, remainingCandidates);
                     if (wasSeamless) {
                         this.decoderHealthWatchdog.onRebuildInstalled(installNow);
                     }
                 } else {
+                    if (reload == null) {
+                        eVar.settleOrdinaryRequest();
+                        eVar.reloadSlot.cancel();
+                    }
+                    this.activeReloadSourceGeneration = -1;
+                    cancelPendingErrorRecovery();
                     this.autoReloadPending = false;
                     this.seamlessDecoderRebuildPending = false;
                     this.stallWatchdog.onNewTitleInstalled(installNow, false,
                             this.currentVideoCandidates.size());
                     this.decoderHealthWatchdog.onNewTitleInstalled(installNow, false);
+                    this.vodErrorRecovery.onNewTitleInstalled(installNow, false,
+                            this.currentVideoCandidates.size());
                 }
             }
             // A manual reload must not seek the old saved position first: its own
@@ -2148,8 +2493,7 @@ public final class VideoPlayerFragment extends Fragment {
             }
             if (plan.earlyReturn) {
                 if (reload != null) {
-                    eVar.reloadSlot.fail(reloadSession);
-                    onManualReloadSettled();
+                    eVar.failReloadSession(reloadSession);
                 }
                 return false;
             }
@@ -2163,7 +2507,8 @@ public final class VideoPlayerFragment extends Fragment {
                         // segmentation (or durl <-> DASH) still reaches the same title
                         // position.
                         applyReloadedPlayback(reload, installedLayout(plan.source, eVar.durlSegments),
-                                directReloadApplied && directResumeApplied);
+                                directReloadApplied && directResumeApplied,
+                                isAutoRecoveryReload, livePlayWhenReadyBeforeSwap);
                     } else if (!this.sleepPaused) {
                         startedPlayer.play();
                     }
@@ -2206,8 +2551,7 @@ public final class VideoPlayerFragment extends Fragment {
                         markPlaybackReload(true);
                     }
                 } else {
-                    eVar.reloadSlot.fail(reloadSession);
-                    onManualReloadSettled();
+                    eVar.failReloadSession(reloadSession);
                 }
             } else {
                 // A fresh play starts the danmaku cursor and progress timer again; a
@@ -2337,7 +2681,11 @@ public final class VideoPlayerFragment extends Fragment {
             this.audioController.setAudioOnly(false);
             syncAudioOnlyOverlay();
             this.liveBehindWindowRecoveries = 0;
-            this.stallWatchdog.onNewTitleInstalled(android.os.SystemClock.elapsedRealtime(), true, 0);
+            clearInstalledVodSource();
+            cancelPendingErrorRecovery();
+            long liveNow = android.os.SystemClock.elapsedRealtime();
+            this.stallWatchdog.onNewTitleInstalled(liveNow, true, 0);
+            this.vodErrorRecovery.onNewTitleInstalled(liveNow, true, 0);
             String liveUrl = null;
             if (eVar.liveStreamPlan != null && eVar.liveStreamPlan.getSelectedLine() != null) {
                 liveUrl = eVar.liveStreamPlan.getSelectedLine().getUrl();
@@ -2601,6 +2949,10 @@ public final class VideoPlayerFragment extends Fragment {
         if (this.sleepTimer.isTimed()) {
             this.mainHandler.postDelayed(this.sleepTimerTickTask, 1000L);
         }
+    }
+
+    public final void onUserExplicitPlay() {
+        this.sleepPaused = false;
     }
 
     public final boolean consumeSleepAfterEpisode() {
@@ -3204,6 +3556,9 @@ public final class VideoPlayerFragment extends Fragment {
             return;
         }
         com.xx.blbl.player.PlaybackController eVar = this.controller;
+        if (eVar.playbackType != 2) {
+            this.vodErrorRecovery.onPlaybackProgressObserved(Math.max(0L, player.getContentPosition()));
+        }
         if (eVar.showBottomProgressBar) {
             ProgressBar progressBar = this.bottomProgressBar;
             if (progressBar != null) {

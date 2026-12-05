@@ -701,6 +701,9 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     }
 
     private final void dispatchPlay(Player player) {
+        if (this.onUserPlayListener != null) {
+            this.onUserPlayListener.run();
+        }
         int playbackState = player.getPlaybackState();
         if (playbackState == Player.STATE_IDLE) {
             player.prepare();
@@ -1286,6 +1289,12 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     /** Disables seek-bar thumbnails and drops cached tiles. */
     public final void clearSeekPreview() {
         this.seekPreviewController.clearMedia();
+    }
+
+    private Runnable onUserPlayListener;
+
+    public final void setOnUserPlayListener(Runnable listener) {
+        this.onUserPlayListener = listener;
     }
 
     public interface OnTimelineNodeJumpListener {

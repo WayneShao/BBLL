@@ -40,7 +40,7 @@ public final class BbllMediaSources {
                     .setDefaultRequestProperties(headers)
                     .setAllowCrossProtocolRedirects(true);
             if (PlaybackRuntimeConfig.useFastLoadControl()) {
-                def.setConnectTimeoutMs(6_000).setReadTimeoutMs(6_000);
+                def.setConnectTimeoutMs(6_000).setReadTimeoutMs(15_000);
             }
             http = def;
         }
@@ -49,6 +49,11 @@ public final class BbllMediaSources {
 
     private static DefaultMediaSourceFactory factory(Map<String, String> headers) {
         return new DefaultMediaSourceFactory(httpDataSourceFactory(headers));
+    }
+
+    private static DefaultMediaSourceFactory vodFactory(Map<String, String> headers) {
+        return new DefaultMediaSourceFactory(httpDataSourceFactory(headers))
+                .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy());
     }
 
     public static ExoPlayer createPlayer(Context context, Map<String, String> headers) {
@@ -68,8 +73,14 @@ public final class BbllMediaSources {
         return builder.build();
     }
 
+    /** Single-URL media source retaining Media3's default retry policy (used by live streams). */
     public static MediaSource source(Map<String, String> headers, String url) {
         return factory(headers).createMediaSource(MediaItem.fromUri(url));
+    }
+
+    /** Single-URL VOD media source with fail-fast handling for expired 401/403/410 responses. */
+    public static MediaSource vodSource(Map<String, String> headers, String url) {
+        return vodFactory(headers).createMediaSource(MediaItem.fromUri(url));
     }
 
     public static MediaSource source(Map<String, String> headers, List<String> candidateUrls) {
@@ -77,11 +88,12 @@ public final class BbllMediaSources {
             throw new IllegalArgumentException("candidateUrls must not be empty");
         }
         if (candidateUrls.size() == 1 || !PlaybackRuntimeConfig.useUrlFailover()) {
-            return source(headers, candidateUrls.get(0));
+            return vodSource(headers, candidateUrls.get(0));
         }
         DataSource.Factory fallback = new FallbackDataSourceFactory(
                 httpDataSourceFactory(headers), candidateUrls);
         return new DefaultMediaSourceFactory(fallback)
+                .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(candidateUrls.get(0)));
     }
 

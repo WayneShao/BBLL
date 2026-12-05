@@ -1435,6 +1435,10 @@ public final class NetworkManager {
 
             @Override // retrofit2.Callback
             public void onResponse(Call<BaseResponse<PlayInfoModel>> call, Response<BaseResponse<PlayInfoModel>> response) {
+                if (!response.isSuccessful()) {
+                    callback.onFailure(new retrofit2.HttpException(response));
+                    return;
+                }
                 Object obj = response.body();
                 if (obj instanceof BaseResponse) {
                     BaseResponse baseResponse = (BaseResponse) obj;
@@ -1480,6 +1484,10 @@ public final class NetworkManager {
 
             @Override // retrofit2.Callback
             public void onResponse(Call<BaseResponse<PlayInfoModel>> call, Response<BaseResponse<PlayInfoModel>> response) {
+                if (!response.isSuccessful()) {
+                    callback.onFailure(new retrofit2.HttpException(response));
+                    return;
+                }
                 Object obj = response.body();
                 if (obj instanceof BaseResponse) {
                     BaseResponse baseResponse = (BaseResponse) obj;
@@ -1513,6 +1521,10 @@ public final class NetworkManager {
 
             @Override // retrofit2.Callback
             public void onResponse(Call<Base2Response<PlayInfoModel>> call, Response<Base2Response<PlayInfoModel>> response) {
+                if (!response.isSuccessful()) {
+                    callback.onFailure(new retrofit2.HttpException(response));
+                    return;
+                }
                 Object obj = response.body();
                 if (obj instanceof Base2Response) {
                     Base2Response base2Response = (Base2Response) obj;

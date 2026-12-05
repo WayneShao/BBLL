@@ -2157,6 +2157,12 @@ public class MyPlayerView extends FrameLayout {
         }
     }
 
+    public final void setOnUserPlayListener(Runnable listener) {
+        if (this.controller != null) {
+            this.controller.setOnUserPlayListener(listener);
+        }
+    }
+
     public final boolean exitChapterNodeRailIfFocused() {
         return this.controller != null && this.controller.exitChapterNodeRailIfFocused();
     }

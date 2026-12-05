@@ -6,10 +6,16 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.BaseDataSource;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.source.LoadEventInfo;
+import androidx.media3.exoplayer.source.MediaLoadData;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import com.xx.blbl.playback.diagnostics.AppFileLog;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -91,5 +97,74 @@ public class FallbackAndConfigTest {
         assertEquals(3, openedUris.size());
         assertEquals("https://good-mirror.example/v.m4s", openedUris.get(2));
         ds2.close();
+    }
+
+    @Test
+    public void loadErrorPolicyFailsFastOnExpiredHttpCodesAndRetriesTransientIo() {
+        BbllLoadErrorHandlingPolicy policy = new BbllLoadErrorHandlingPolicy();
+        DataSpec spec = new DataSpec(Uri.parse("https://upos.bilivideo.com/v.m4s?deadline=100"));
+        LoadEventInfo loadInfo = new LoadEventInfo(1L, spec, 0L);
+        MediaLoadData mediaData = new MediaLoadData(C.DATA_TYPE_MEDIA);
+
+        HttpDataSource.InvalidResponseCodeException http403 =
+                new HttpDataSource.InvalidResponseCodeException(
+                        403, "Forbidden", null, Collections.emptyMap(), spec, new byte[0]);
+        HttpDataSource.InvalidResponseCodeException http410 =
+                new HttpDataSource.InvalidResponseCodeException(
+                        410, "Gone", null, Collections.emptyMap(), spec, new byte[0]);
+        HttpDataSource.InvalidResponseCodeException http401 =
+                new HttpDataSource.InvalidResponseCodeException(
+                        401, "Unauthorized", null, Collections.emptyMap(), spec, new byte[0]);
+        HttpDataSource.InvalidResponseCodeException http502 =
+                new HttpDataSource.InvalidResponseCodeException(
+                        502, "Bad Gateway", null, Collections.emptyMap(), spec, new byte[0]);
+
+        assertEquals(C.TIME_UNSET, policy.getRetryDelayMsFor(
+                new LoadErrorHandlingPolicy.LoadErrorInfo(loadInfo, mediaData, http403, 1)));
+        assertEquals(C.TIME_UNSET, policy.getRetryDelayMsFor(
+                new LoadErrorHandlingPolicy.LoadErrorInfo(loadInfo, mediaData, http410, 1)));
+        assertEquals(C.TIME_UNSET, policy.getRetryDelayMsFor(
+                new LoadErrorHandlingPolicy.LoadErrorInfo(loadInfo, mediaData, http401, 1)));
+        assertEquals(C.TIME_UNSET, policy.getRetryDelayMsFor(
+                new LoadErrorHandlingPolicy.LoadErrorInfo(loadInfo, mediaData, new IOException("wrapped", http403), 1)));
+
+        long retry502 = policy.getRetryDelayMsFor(
+                new LoadErrorHandlingPolicy.LoadErrorInfo(loadInfo, mediaData, http502, 1));
+        assertTrue("502 should keep normal Media3 retry delay", retry502 >= 0L);
+
+        long retryTimeout = policy.getRetryDelayMsFor(
+                new LoadErrorHandlingPolicy.LoadErrorInfo(loadInfo, mediaData, new SocketTimeoutException("read"), 1));
+        assertTrue("SocketTimeoutException should keep normal Media3 retry delay", retryTimeout >= 0L);
+
+        assertEquals(403, BbllLoadErrorHandlingPolicy.extractHttpResponseCode(new RuntimeException(http403)));
+        assertEquals(-1, BbllLoadErrorHandlingPolicy.extractHttpResponseCode(new IOException("no http")));
+    }
+
+    @Test
+    public void sharedOkHttpClientUsesRelaxedReadTimeoutForLongPlayback() {
+        assertEquals(6_000, OkHttpHttpDataSource.sharedClient().connectTimeoutMillis());
+        assertEquals(15_000, OkHttpHttpDataSource.sharedClient().readTimeoutMillis());
+    }
+
+    @Test
+    public void vodSourcesUseFailFastPolicyWhileLiveSingleUrlSourceKeepsDefaultPolicy() throws Exception {
+        java.util.Map<String, String> headers = Collections.singletonMap("User-Agent", "BBLL-Test");
+        androidx.media3.exoplayer.source.MediaSource liveSource =
+                BbllMediaSources.source(headers, "https://live.bilivideo.com/live.flv");
+        androidx.media3.exoplayer.source.MediaSource vodSingle =
+                BbllMediaSources.vodSource(headers, "https://upos.bilivideo.com/v.m4s");
+        androidx.media3.exoplayer.source.MediaSource vodList =
+                BbllMediaSources.source(headers, Arrays.asList("https://upos1.bilivideo.com/v.m4s", "https://upos2.bilivideo.com/v.m4s"));
+
+        java.lang.reflect.Field policyField =
+                androidx.media3.exoplayer.source.ProgressiveMediaSource.class.getDeclaredField("loadableLoadErrorHandlingPolicy");
+        policyField.setAccessible(true);
+
+        assertFalse("Live source must keep Media3 default LoadErrorHandlingPolicy",
+                policyField.get(liveSource) instanceof BbllLoadErrorHandlingPolicy);
+        assertTrue("VOD single-URL source must use BbllLoadErrorHandlingPolicy",
+                policyField.get(vodSingle) instanceof BbllLoadErrorHandlingPolicy);
+        assertTrue("VOD candidate-list source must use BbllLoadErrorHandlingPolicy",
+                policyField.get(vodList) instanceof BbllLoadErrorHandlingPolicy);
     }
 }

@@ -58,7 +58,7 @@ public final class OkHttpHttpDataSource extends BaseDataSource implements HttpDa
                     local = new OkHttpClient.Builder()
                             .connectionPool(new ConnectionPool(8, 5, TimeUnit.MINUTES))
                             .connectTimeout(6, TimeUnit.SECONDS)
-                            .readTimeout(6, TimeUnit.SECONDS)
+                            .readTimeout(15, TimeUnit.SECONDS)
                             .followRedirects(true)
                             .followSslRedirects(true)
                             .build();

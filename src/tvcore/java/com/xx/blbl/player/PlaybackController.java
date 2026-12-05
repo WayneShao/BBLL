@@ -393,6 +393,7 @@ public final class PlaybackController {
             this.durlSegments = previousDurl;
             return;
         }
+        this.reloadSlot.cancel();
         // Only the answer a page really installed is recoverable, and only for
         // the part the mutable model names at install time.
         this.installedPlayInfo = playInfoModel;
@@ -543,9 +544,11 @@ public final class PlaybackController {
     private SeekPreviewRequestToken beginSeekPreviewRequest(boolean normalUgc) {
         VideoModel model = this.currentVideo;
         VideoPlayerFragment owner = (VideoPlayerFragment) this.fragmentRef.get();
+        this.reloadSlot.cancel();
         if (owner == null) {
             return null;
         }
+        owner.onNewPlaybackSelectionRequested();
         boolean eligible = normalUgc && model != null
                 && model.getEpid() == 0 && model.getSid() == 0;
         return owner.beginSeekPreviewRequest(
@@ -584,6 +587,11 @@ public final class PlaybackController {
      */
     public final void settleOrdinaryRequest() {
         this.ordinaryStage = ORDINARY_STAGE_NONE;
+    }
+
+    /** Returns true while a normal play-info selection (episode, part, quality) is in flight. */
+    public final boolean hasPendingNormalSelection() {
+        return this.ordinaryStage != ORDINARY_STAGE_NONE;
     }
 
     /**
@@ -750,11 +758,46 @@ public final class PlaybackController {
      * response is tagged with {@code session} so a superseded answer cannot
      * replace the source.
      */
+    /**
+     * Marks an active reload session as failed and notifies the player fragment so
+     * pending auto-recovery / watchdog / seamless-rebuild flags never stay stuck.
+     * Superseded sessions are ignored because {@link PlaybackReloadSlot#fail} returns false.
+     */
+    /**
+     * Classifies reload transport/HTTP failures: IO errors and transient HTTP
+     * gateway/timeout/rate-limit statuses (408, 429, 5xx) are retryable; HTTP
+     * client/entitlement errors (e.g. 400, 401, 403, 404, 410) are terminal.
+     */
+    static boolean isRetryableReloadFailure(Throwable th) {
+        Throwable cur = th;
+        for (int depth = 0; cur != null && depth < 8; depth++) {
+            if (cur instanceof retrofit2.HttpException) {
+                int code = ((retrofit2.HttpException) cur).code();
+                return code == 408 || code == 429 || (code >= 500 && code <= 599);
+            }
+            cur = cur.getCause();
+        }
+        return true;
+    }
+
+    public final void failReloadSession(PlaybackReloadSession session) {
+        failReloadSession(session, false);
+    }
+
+    public final void failReloadSession(PlaybackReloadSession session, boolean retryable) {
+        if (this.reloadSlot.fail(session)) {
+            VideoPlayerFragment frag = (VideoPlayerFragment) this.fragmentRef.get();
+            if (frag != null) {
+                frag.onReloadSessionFailed(retryable);
+            }
+        }
+    }
+
     public final void reloadCurrent(PlaybackReloadSession session) {
         VideoModel videoModel = this.currentVideo;
         if (session == null || videoModel == null
                 || !session.snapshot().matches(videoModel.getAid(), videoModel.getCid(), videoModel.getEpid())) {
-            this.reloadSlot.fail(session);
+            failReloadSession(session);
             return;
         }
         if (videoModel.getEpid() == 0 && videoModel.getSid() == 0) {
@@ -767,7 +810,7 @@ public final class PlaybackController {
     private void reloadPgc(PlaybackReloadSession session) {
         VideoModel videoModel = this.currentVideo;
         if (videoModel == null) {
-            this.reloadSlot.fail(session);
+            failReloadSession(session);
             return;
         }
         VideoQuality requested = PlaybackReloadPolicy.requestQuality(session.snapshot(), this.requestedVideoQuality);
@@ -783,7 +826,7 @@ public final class PlaybackController {
     private void reloadWbi(PlaybackReloadSession session) {
         VideoModel videoModel = this.currentVideo;
         if (videoModel == null) {
-            this.reloadSlot.fail(session);
+            failReloadSession(session);
             return;
         }
         VideoQuality requested = PlaybackReloadPolicy.requestQuality(session.snapshot(), this.requestedVideoQuality);
@@ -797,9 +840,13 @@ public final class PlaybackController {
 
     /** Non-WBI fallback when the reload's WBI answer carries no DASH video. */
     final void reloadOrdinary(PlaybackReloadSession session) {
+        if (!this.reloadSlot.isCurrent(session)) {
+            return;
+        }
         VideoModel videoModel = this.currentVideo;
-        if (videoModel == null) {
-            this.reloadSlot.fail(session);
+        if (videoModel == null
+                || !session.snapshot().matches(videoModel.getAid(), videoModel.getCid(), videoModel.getEpid())) {
+            failReloadSession(session, false);
             return;
         }
         VideoQuality requested = PlaybackReloadPolicy.requestQuality(session.snapshot(), this.requestedVideoQuality);
@@ -823,7 +870,12 @@ public final class PlaybackController {
         VideoModel videoModel = this.currentVideo;
         if (playInfoModel == null || videoModel == null
                 || !session.snapshot().matches(videoModel.getAid(), videoModel.getCid(), videoModel.getEpid())) {
-            this.reloadSlot.fail(session);
+            failReloadSession(session);
+            return;
+        }
+        VideoPlayerFragment frag = (VideoPlayerFragment) this.fragmentRef.get();
+        if (frag != null && !frag.matchesActiveReloadSourceGeneration()) {
+            failReloadSession(session, false);
             return;
         }
         if (!PlaybackReloadSources.installable(playInfoModel)) {
@@ -831,12 +883,12 @@ public final class PlaybackController {
             // durl list with a null/url-less segment). Drop it before x0/v/w/p are
             // replaced: a failed reload must leave the playing stream, its menus
             // and its tracks exactly as they are.
-            this.reloadSlot.fail(session);
+            failReloadSession(session, false);
             return;
         }
         applyReload(session, playInfoModel);
         if (this.reloadSlot.isCurrent(session)) {
-            this.reloadSlot.fail(session);
+            failReloadSession(session, false);
         }
     }
 

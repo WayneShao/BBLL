@@ -502,16 +502,18 @@ public final class PlaybackReloadCheck {
                 "PlayInfoResponseCallback must dispatch the WBI/PGC reload responses");
         check(b.contains("onReloadWbi") && b.contains("reloadOrdinary"),
                 "a WBI answer without DASH video falls back to the plain endpoint");
-        check(b.contains("reloadSlot.fail(this.reloadSession)"),
+        check(b.contains("failReloadSession(this.reloadSession"),
                 "PlayInfoResponseCallback must fail the reload session instead of playing a broken answer");
 
         String c = readSource("src/tvcore/java/com/xx/blbl/player/StreamAndSubtitleCallback.java");
         check(c.contains("case 8:") && c.contains("applyReloadResponse"),
                 "StreamAndSubtitleCallback must apply the plain-endpoint reload answer through the session");
-        check(c.contains("reloadSlot.fail(this.reloadSession)"),
-                "StreamAndSubtitleCallback must fail the reload session silently");
+        check(c.contains("failReloadSession(this.reloadSession"),
+                "StreamAndSubtitleCallback must fail the reload session cleanly");
 
         String e = readSource("src/tvcore/java/com/xx/blbl/player/PlaybackController.java");
+        check(e.contains("this.reloadSlot.fail(session)"),
+                "PlaybackController.failReloadSession must fail the slot before notifying the fragment");
         check(countOf(e, "PlaybackReloadPolicy.requestQuality") >= 3,
                 "all three reload protocols request the snapshot's served tier");
         check(e.contains("this.durlSegments = playInfoModel.getDurl()"),

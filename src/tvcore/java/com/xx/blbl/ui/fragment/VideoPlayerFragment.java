@@ -171,12 +171,48 @@ public final class VideoPlayerFragment extends Fragment {
     public final Runnable progressUpdateTask = this::updatePlaybackProgress;
     private final com.xx.blbl.playback.SleepTimerController sleepTimer = new com.xx.blbl.playback.SleepTimerController();
     private final Runnable sleepTimerTickTask = this::onSleepTimerTick;
+    private final com.xx.blbl.playback.PlaybackHeartbeatPolicy heartbeatPolicy =
+            new com.xx.blbl.playback.PlaybackHeartbeatPolicy();
+    private VideoModel installedHeartbeatVideo = null;
+    private int installedHeartbeatSeasonType = 0;
+    private long lastHeartbeatUserMid = -1L;
     private long resumeRestartDeadlineMs = 0L;
     private boolean sleepPaused = false;
     private boolean privateSessionTouched = false;
     private final com.xx.blbl.playback.skip.SkipSegmentTracker skipTracker = new com.xx.blbl.playback.skip.SkipSegmentTracker();
     private com.xx.blbl.player.skip.SponsorBlockClient.RequestHandle sponsorBlockHandle = null;
     private int sponsorBlockRequestGeneration = 0;
+    private static final long SKIP_PRE_TRIGGER_LEAD_MS = 80L;
+    private static final long SKIP_PREFETCH_BASE_LEAD_MS = 15_000L;
+    private static final long SKIP_PREFETCH_MAX_LEAD_MS = 35_000L;
+    private static final long SKIP_AUDIO_FADE_SETTLE_MS = 160L;
+    private static final long SKIP_AUDIO_FADE_SAFETY_MS = 1_100L;
+    private final com.xx.blbl.playback.media3.SkipPrefetchCache skipPrefetchCache =
+            new com.xx.blbl.playback.media3.SkipPrefetchCache();
+    private final com.xx.blbl.playback.media3.SkipSegmentPrefetcher skipSegmentPrefetcher =
+            new com.xx.blbl.playback.media3.SkipSegmentPrefetcher(this.skipPrefetchCache);
+    private int skipPrefetchTrackGeneration = 0;
+    private String currentVideoPrefetchKey;
+    private String currentAudioPrefetchKey;
+    private String currentVideoSidxRange;
+    private String currentAudioSidxRange;
+    private androidx.media3.exoplayer.PlayerMessage armedSkipMessage;
+    private String armedSkipSegmentId;
+    private long armedSkipTriggerMs = -1L;
+    private int skipMessageGeneration = 0;
+    private boolean performingSeamlessAutoSkip = false;
+    private boolean seamlessSkipPending = false;
+    private boolean seamlessSkipSawBuffering = false;
+    private final Runnable skipAudioFadeStep2 = () -> this.audioController.setTransientGainScale(0.65f);
+    private final Runnable skipAudioFadeStep3 = () -> this.audioController.setTransientGainScale(1.0f);
+    private final Runnable skipAudioFadeSettleTask = () -> {
+        ExoPlayer cur = this.player;
+        if (this.seamlessSkipPending && !this.seamlessSkipSawBuffering
+                && cur != null && cur.getPlaybackState() == androidx.media3.common.Player.STATE_READY) {
+            finishSeamlessSkipTransition();
+        }
+    };
+    private final Runnable skipAudioFadeSafetyTask = this::cancelSkipAudioFade;
     /** Process-wide CDN route observations; cleared only by tests or network changes. */
     private static final com.xx.blbl.playback.VodRouteHealth VOD_ROUTE_HEALTH =
             new com.xx.blbl.playback.VodRouteHealth();
@@ -528,19 +564,31 @@ public final class VideoPlayerFragment extends Fragment {
             this.installedSourceAid = videoModel.getAid();
             this.installedSourceCid = videoModel.getCid();
             this.installedSourceEpid = videoModel.getEpid();
+            this.installedHeartbeatVideo = copyHeartbeatVideoIdentity(videoModel);
+            this.installedHeartbeatSeasonType = this.controller.seasonType;
+            this.heartbeatPolicy.onVisitStarted(
+                    heartbeatVisitKey(this.installedHeartbeatVideo),
+                    System.currentTimeMillis() / 1000L);
         } else {
             this.installedSourceAid = -1L;
             this.installedSourceCid = -1L;
             this.installedSourceEpid = -1L;
+            this.installedHeartbeatVideo = null;
+            this.installedHeartbeatSeasonType = 0;
+            this.heartbeatPolicy.clear();
         }
     }
 
     private void clearInstalledVodSource() {
+        flushPlayHeartbeatBeforeExitOrSwitch();
         this.installedSourceGeneration++;
         this.installedSourceAid = -1L;
         this.installedSourceCid = -1L;
         this.installedSourceEpid = -1L;
         this.installedWindowDurationsMs = new long[0];
+        this.installedHeartbeatVideo = null;
+        this.installedHeartbeatSeasonType = 0;
+        this.heartbeatPolicy.clear();
     }
 
     private boolean matchesInstalledVodSource(int expectedSourceGen, long expectedAid,
@@ -712,15 +760,59 @@ public final class VideoPlayerFragment extends Fragment {
         if (this.autoReloadPending || this.errorRecoveryReloadPending || this.pendingErrorRecoveryTask != null) {
             this.autoReloadUserSeeked = true;
         }
+        if (!this.performingSeamlessAutoSkip) {
+            cancelArmedSkipMessage();
+            cancelSkipAudioFade();
+            if (this.playerView != null) {
+                this.playerView.setSeamlessSkipActive(false);
+            }
+            syncAutoSkipSchedulingForCurrentPlayer();
+        }
+        if (this.player != null
+                && this.controller.playbackType != 2
+                && !this.autoReloadPending
+                && !this.seamlessDecoderRebuildPending
+                && this.installedHeartbeatVideo != null
+                && hasMatchingInstalledVodSource()) {
+            ExoPlayer p = this.player;
+            dispatchPlayHeartbeat(
+                    this.installedHeartbeatVideo,
+                    this.installedHeartbeatSeasonType,
+                    this.heartbeatPolicy.onUserSeek(
+                            currentHeartbeatPositionMs(p),
+                            currentTitleDurationMs(this.controller.installedPlayInfo),
+                            nowMs));
+        }
         syncDanmakuMaskLoop();
     }
 
     public final void onPlayerIsPlayingChanged(boolean playing) {
+        ExoPlayer p = this.player;
         if (playing) {
             syncDanmakuMaskLoop();
+            if (p != null) {
+                maybeReportPeriodicPlayHeartbeat(p);
+            }
         } else {
-            this.decoderHealthWatchdog.onDiscontinuity(android.os.SystemClock.elapsedRealtime());
+            long nowMs = android.os.SystemClock.elapsedRealtime();
+            this.decoderHealthWatchdog.onDiscontinuity(nowMs);
             this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
+            if (p != null
+                    && this.controller.playbackType != 2
+                    && !p.getPlayWhenReady()
+                    && p.getPlaybackState() != androidx.media3.common.Player.STATE_ENDED
+                    && p.getPlaybackState() != androidx.media3.common.Player.STATE_IDLE
+                    && !this.seamlessDecoderRebuildPending
+                    && !this.autoReloadPending
+                    && this.installedHeartbeatVideo != null) {
+                dispatchPlayHeartbeat(
+                        this.installedHeartbeatVideo,
+                        this.installedHeartbeatSeasonType,
+                        this.heartbeatPolicy.onGenuinePause(
+                                currentHeartbeatPositionMs(p),
+                                currentTitleDurationMs(this.controller.installedPlayInfo),
+                                nowMs));
+            }
         }
     }
 
@@ -734,8 +826,30 @@ public final class VideoPlayerFragment extends Fragment {
             if (this.audioController.isAudioOnly() && this.playerView != null) {
                 this.playerView.setSeamlessRebuildActive(false);
             }
+            if (this.seamlessSkipPending) {
+                finishSeamlessSkipTransition();
+            }
         } else {
-            this.decoderHealthWatchdog.onDiscontinuity(android.os.SystemClock.elapsedRealtime());
+            long nowMs = android.os.SystemClock.elapsedRealtime();
+            this.decoderHealthWatchdog.onDiscontinuity(nowMs);
+            if (playbackState == androidx.media3.common.Player.STATE_BUFFERING && this.seamlessSkipPending) {
+                this.seamlessSkipSawBuffering = true;
+                this.mainHandler.removeCallbacks(this.skipAudioFadeSettleTask);
+            } else if (playbackState == androidx.media3.common.Player.STATE_IDLE
+                    || playbackState == androidx.media3.common.Player.STATE_ENDED) {
+                cancelSkipAudioFade();
+                if (this.playerView != null) {
+                    this.playerView.setSeamlessSkipActive(false);
+                }
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED
+                        && this.controller.playbackType != 2
+                        && this.installedHeartbeatVideo != null) {
+                    dispatchPlayHeartbeat(
+                            this.installedHeartbeatVideo,
+                            this.installedHeartbeatSeasonType,
+                            this.heartbeatPolicy.onCompleted(nowMs));
+                }
+            }
         }
         if (this.controller.playbackType == 2) {
             return;
@@ -1748,25 +1862,37 @@ public final class VideoPlayerFragment extends Fragment {
         this.vodRouteObservedAudioUrl = null;
         int expectedGeneration = nextVodOpenGeneration();
         this.currentMirrorOffset = nextOffset;
-        MediaSource videoSource = null;
+        java.util.ArrayList<String> rotatedVideo = null;
         if (videoCount > 0) {
-            java.util.ArrayList<String> rotatedVideo = new java.util.ArrayList<>(videoCount);
+            rotatedVideo = new java.util.ArrayList<>(videoCount);
             int vOff = videoCount > 1 ? nextOffset % videoCount : 0;
             for (int i = 0; i < videoCount; i++) {
                 rotatedVideo.add(this.currentVideoCandidates.get((vOff + i) % videoCount));
             }
-            videoSource = BbllMediaSources.vodSource(videoRequestHeaders(), rotatedVideo,
-                    vodOpenedListener(false, expectedGeneration));
         }
-        MediaSource nextSource = videoSource;
+        java.util.ArrayList<String> rotatedAudio = null;
         if (audioCount > 0) {
-            java.util.ArrayList<String> rotatedAudio = new java.util.ArrayList<>(audioCount);
+            rotatedAudio = new java.util.ArrayList<>(audioCount);
             int aOff = audioCount > 1 ? nextOffset % audioCount : 0;
             for (int i = 0; i < audioCount; i++) {
                 rotatedAudio.add(this.currentAudioCandidates.get((aOff + i) % audioCount));
             }
+        }
+        cancelArmedSkipMessage();
+        resetSkipPrefetchForTracks(
+                rotatedVideo != null && !rotatedVideo.isEmpty() ? this.currentVideoSidxRange : null,
+                rotatedAudio != null && !rotatedAudio.isEmpty() ? this.currentAudioSidxRange : null);
+        MediaSource videoSource = null;
+        if (rotatedVideo != null) {
+            videoSource = BbllMediaSources.vodSource(videoRequestHeaders(), rotatedVideo,
+                    vodOpenedListener(false, expectedGeneration),
+                    this.skipPrefetchCache, this.currentVideoPrefetchKey);
+        }
+        MediaSource nextSource = videoSource;
+        if (rotatedAudio != null) {
             MediaSource audioSource = BbllMediaSources.vodSource(videoRequestHeaders(), rotatedAudio,
-                    vodOpenedListener(true, expectedGeneration));
+                    vodOpenedListener(true, expectedGeneration),
+                    this.skipPrefetchCache, this.currentAudioPrefetchKey);
             nextSource = videoSource != null
                     ? BbllMediaSources.merge(videoSource, audioSource)
                     : audioSource;
@@ -1842,15 +1968,20 @@ public final class VideoPlayerFragment extends Fragment {
         uVar.vodRouteObservedAudioUrl = null;
         int expectedGeneration = uVar.nextVodOpenGeneration();
         java.util.List<String> orderedVid = uVar.orderVodCandidates(vidCands, strE);
-        MediaSource abstractC0942aB = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
-                orderedVid, uVar.vodOpenedListener(false, expectedGeneration));
-        kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
         java.util.List<String> audCands = eVar.audioCandidateUrls(strE);
         if (audCands.isEmpty()) {
             audCands = java.util.Collections.singletonList(strE);
         }
         java.util.List<String> orderedAud = uVar.orderVodCandidates(audCands,
                 orderedVid.isEmpty() ? videoUrl : orderedVid.get(0));
+        uVar.cancelArmedSkipMessage();
+        uVar.resetSkipPrefetchForTracks(
+                sidxRangeOf(eVar.lastSelectedVideoMedia),
+                sidxRangeOf(eVar.findDashAudioModel(strE)));
+        MediaSource abstractC0942aB = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
+                orderedVid, uVar.vodOpenedListener(false, expectedGeneration),
+                uVar.skipPrefetchCache, uVar.currentVideoPrefetchKey);
+        kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
         uVar.currentVideoCandidates = orderedVid;
         uVar.currentAudioCandidates = orderedAud;
         uVar.currentMirrorOffset = 0;
@@ -1860,7 +1991,8 @@ public final class VideoPlayerFragment extends Fragment {
         uVar.stallWatchdog.onNewTitleInstalled(switchNow, false, vidCands.size());
         uVar.vodErrorRecovery.onNewTitleInstalled(switchNow, false, vidCands.size());
         MediaSource abstractC0942aB2 = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
-                orderedAud, uVar.vodOpenedListener(true, expectedGeneration));
+                orderedAud, uVar.vodOpenedListener(true, expectedGeneration),
+                uVar.skipPrefetchCache, uVar.currentAudioPrefetchKey);
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
         ExoPlayer f8 = uVar.player;
         if (f8 != null) {
@@ -1963,11 +2095,16 @@ public final class VideoPlayerFragment extends Fragment {
                     }
                 }
                 java.util.List<String> orderedVid = uVar.orderVodCandidates(vidCands, strE);
-                MediaSource abstractC0942aB = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
-                        orderedVid, uVar.vodOpenedListener(false, expectedGeneration));
-                kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 java.util.List<String> orderedAud = uVar.orderVodCandidates(audCands,
                         orderedVid.isEmpty() ? videoUrl : orderedVid.get(0));
+                uVar.cancelArmedSkipMessage();
+                uVar.resetSkipPrefetchForTracks(
+                        sidxRangeOf(eVar.lastSelectedVideoMedia),
+                        strE != null ? sidxRangeOf(eVar.findDashAudioModel(strE)) : null);
+                MediaSource abstractC0942aB = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
+                        orderedVid, uVar.vodOpenedListener(false, expectedGeneration),
+                        uVar.skipPrefetchCache, uVar.currentVideoPrefetchKey);
+                kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 uVar.currentVideoCandidates = orderedVid;
                 uVar.currentAudioCandidates = orderedAud;
                 uVar.currentMirrorOffset = 0;
@@ -1997,7 +2134,8 @@ public final class VideoPlayerFragment extends Fragment {
                     return;
                 }
                 MediaSource abstractC0942aB2 = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
-                        orderedAud, uVar.vodOpenedListener(true, expectedGeneration));
+                        orderedAud, uVar.vodOpenedListener(true, expectedGeneration),
+                        uVar.skipPrefetchCache, uVar.currentAudioPrefetchKey);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
                 ExoPlayer f12 = uVar.player;
                 if (f12 != null) {
@@ -2151,6 +2289,9 @@ public final class VideoPlayerFragment extends Fragment {
             onManualReloadSettled();
             this.controller.invalidateLiveSession(false);
             cancelPbpCall();
+            cancelArmedSkipMessage();
+            cancelSkipAudioFade();
+            resetSkipPrefetchForTracks(null, null);
             this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
             MyPlayerView myPlayerView = this.playerView;
             if (myPlayerView != null) {
@@ -2179,6 +2320,7 @@ public final class VideoPlayerFragment extends Fragment {
             this.seekPreviewRequested = null;
             ExoPlayer f8 = this.player;
             if (f8 != null) {
+                flushPlayHeartbeatBeforeExitOrSwitch();
                 detachPlaybackDiagnostics(f8);
                 f8.release();
             }
@@ -2252,6 +2394,9 @@ public final class VideoPlayerFragment extends Fragment {
             this.liveViewActive = false;
             this.controller.invalidateLiveSession(false);
             cancelPbpCall();
+            cancelArmedSkipMessage();
+            cancelSkipAudioFade();
+            resetSkipPrefetchForTracks(null, null);
             this.mainHandler.removeCallbacks(this.dmMaskUpdateTask);
             MyPlayerView myPlayerView = this.playerView;
             if (myPlayerView != null) {
@@ -2278,6 +2423,7 @@ public final class VideoPlayerFragment extends Fragment {
             this.seekPreviewRequested = null;
             ExoPlayer f8 = this.player;
             if (f8 != null) {
+                flushPlayHeartbeatBeforeExitOrSwitch();
                 detachPlaybackDiagnostics(f8);
                 f8.release();
             }
@@ -2679,6 +2825,11 @@ public final class VideoPlayerFragment extends Fragment {
             this.currentVideoCandidates = java.util.Collections.emptyList();
             this.currentAudioCandidates = java.util.Collections.emptyList();
             this.currentMirrorOffset = 0;
+            cancelArmedSkipMessage();
+            cancelSkipAudioFade();
+            if (this.playerView != null) {
+                this.playerView.setSeamlessSkipActive(false);
+            }
             if (dashMediaModel != null) {
                 str = selectedVideoUrl != null
                         ? selectedVideoUrl
@@ -2699,12 +2850,16 @@ public final class VideoPlayerFragment extends Fragment {
                         orderedVideo.isEmpty() ? str : orderedVideo.get(0));
                 this.currentVideoCandidates = orderedVideo;
                 this.currentAudioCandidates = orderedAudio;
+                resetSkipPrefetchForTracks(
+                        sidxRangeOf(dashMediaModel),
+                        strE != null ? sidxRangeOf(eVar.findDashAudioModel(strE)) : null);
                 resetVodRouteTracking();
                 this.vodRouteObservedVideoUrl = null;
                 this.vodRouteObservedAudioUrl = null;
                 int expectedGeneration = nextVodOpenGeneration();
                 abstractC0942aB = BbllMediaSources.vodSource(videoRequestHeaders(), orderedVideo,
-                        vodOpenedListener(false, expectedGeneration));
+                        vodOpenedListener(false, expectedGeneration),
+                        this.skipPrefetchCache, this.currentVideoPrefetchKey);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
                         "T4_TRACK_SELECT targetQn=" + targetQn
@@ -2715,6 +2870,8 @@ public final class VideoPlayerFragment extends Fragment {
                                 + " vHost=" + com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(str)
                                 + " vCands=" + videoCandidates.size()
                                 + " aHost=" + com.xx.blbl.playback.diagnostics.AppFileLog.hostOf(strE));
+            } else {
+                resetSkipPrefetchForTracks(null, null);
             }
             boolean hasSegments = eVar.durlSegments != null;
             DashPlaybackFlow.Plan plan = DashPlaybackFlow.plan(
@@ -2758,6 +2915,11 @@ public final class VideoPlayerFragment extends Fragment {
                     && com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useDirectStartPosition()) {
                 directStartPosMs = eVar.resumePositionMs;
             }
+            if (plan.source != DashPlaybackFlow.Source.NONE
+                    && this.installedHeartbeatVideo != null
+                    && !sameHeartbeatVisit(this.installedHeartbeatVideo, eVar.currentVideo)) {
+                flushPlayHeartbeatBeforeExitOrSwitch();
+            }
             if (plan.source != DashPlaybackFlow.Source.NONE && this.playerView != null) {
                 // Explicitly release any active temporary 2x/3x speed hold at the swap so the
                 // view's hold state and pill indicator never remain active after the swapped
@@ -2767,7 +2929,8 @@ public final class VideoPlayerFragment extends Fragment {
             if (plan.source == DashPlaybackFlow.Source.MERGED) {
                 MediaSource abstractC0942aB2 = BbllMediaSources.vodSource(
                         videoRequestHeaders(), this.currentAudioCandidates,
-                        vodOpenedListener(true, nextVodOpenGeneration()));
+                        vodOpenedListener(true, nextVodOpenGeneration()),
+                        this.skipPrefetchCache, this.currentAudioPrefetchKey);
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
                 ExoPlayer player = this.player;
                 if (player != null) {
@@ -3165,7 +3328,9 @@ public final class VideoPlayerFragment extends Fragment {
             } else {
                 maybeFetchSponsorBlockForCurrentSource();
             }
+            cancelArmedSkipMessage();
             publishVisibleSkipSegments();
+            syncAutoSkipSchedulingForCurrentPlayer();
         });
     }
 
@@ -3232,14 +3397,17 @@ public final class VideoPlayerFragment extends Fragment {
         this.skipTracker.bindSource(sourceKey, clips);
         if (!sameSource) {
             cancelSponsorBlockCall();
+            cancelArmedSkipMessage();
             if (this.playerView != null) {
                 this.playerView.hideSkipPrompt();
+                this.playerView.hideAutoSkipBadge();
             }
         }
         if (this.controller.playbackType == 0 && bvid != null && !bvid.isEmpty()) {
             maybeFetchSponsorBlock(sourceKey, bvid, cid);
         }
         publishVisibleSkipSegments();
+        syncAutoSkipSchedulingForCurrentPlayer();
     }
 
     private void maybeFetchSponsorBlockForCurrentSource() {
@@ -3273,10 +3441,302 @@ public final class VideoPlayerFragment extends Fragment {
                         }
                         this.sponsorBlockHandle = null;
                         if (this.skipTracker.replaceSponsorSegments(expectedSourceKey, segments)) {
+                            cancelArmedSkipMessage();
                             publishVisibleSkipSegments();
+                            syncAutoSkipSchedulingForCurrentPlayer();
                         }
                     });
                 });
+    }
+
+    private static String sidxRangeOf(com.xx.blbl.model.player.DashMediaModel media) {
+        if (media == null || media.getSegment_base() == null) {
+            return null;
+        }
+        String range = media.getSegment_base().getIndex_range();
+        return (range == null || range.trim().isEmpty()) ? null : range.trim();
+    }
+
+    private void resetSkipPrefetchForTracks(String videoSidxRange, String audioSidxRange) {
+        this.skipPrefetchTrackGeneration = this.skipSegmentPrefetcher.resetForNewSource();
+        this.currentVideoSidxRange = (videoSidxRange != null && !videoSidxRange.isEmpty())
+                ? videoSidxRange : null;
+        this.currentAudioSidxRange = (audioSidxRange != null && !audioSidxRange.isEmpty())
+                ? audioSidxRange : null;
+        this.currentVideoPrefetchKey = this.currentVideoSidxRange != null
+                ? ("v:" + this.skipPrefetchTrackGeneration) : null;
+        this.currentAudioPrefetchKey = this.currentAudioSidxRange != null
+                ? ("a:" + this.skipPrefetchTrackGeneration) : null;
+    }
+
+    private void cancelArmedSkipMessage() {
+        this.skipMessageGeneration++;
+        androidx.media3.exoplayer.PlayerMessage msg = this.armedSkipMessage;
+        this.armedSkipMessage = null;
+        this.armedSkipSegmentId = null;
+        this.armedSkipTriggerMs = -1L;
+        if (msg != null) {
+            try {
+                msg.cancel();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void cancelSkipAudioFade() {
+        this.seamlessSkipPending = false;
+        this.seamlessSkipSawBuffering = false;
+        this.mainHandler.removeCallbacks(this.skipAudioFadeSettleTask);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeStep2);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeStep3);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeSafetyTask);
+        this.audioController.setTransientGainScale(1.0f);
+    }
+
+    private void finishSeamlessSkipTransition() {
+        if (!this.seamlessSkipPending) {
+            return;
+        }
+        this.seamlessSkipPending = false;
+        this.seamlessSkipSawBuffering = false;
+        this.mainHandler.removeCallbacks(this.skipAudioFadeSettleTask);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeSafetyTask);
+        if (this.playerView != null) {
+            this.playerView.setSeamlessSkipActive(false);
+        }
+        this.mainHandler.removeCallbacks(this.skipAudioFadeStep2);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeStep3);
+        this.audioController.setTransientGainScale(0.25f);
+        this.mainHandler.postDelayed(this.skipAudioFadeStep2, 25L);
+        this.mainHandler.postDelayed(this.skipAudioFadeStep3, 55L);
+    }
+
+    private void performSeamlessAutoSkip(
+            ExoPlayer player,
+            long[] durations,
+            com.xx.blbl.playback.skip.SkipSegment seg,
+            Context ctx) {
+        cancelArmedSkipMessage();
+        this.mainHandler.removeCallbacks(this.skipAudioFadeSettleTask);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeStep2);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeStep3);
+        this.mainHandler.removeCallbacks(this.skipAudioFadeSafetyTask);
+        this.seamlessSkipPending = true;
+        this.seamlessSkipSawBuffering = false;
+        if (this.playerView != null) {
+            this.playerView.hideSkipPrompt();
+            this.playerView.setSeamlessSkipActive(true);
+        }
+        this.audioController.setTransientGainScale(0.0f);
+        this.mainHandler.postDelayed(this.skipAudioFadeSettleTask, SKIP_AUDIO_FADE_SETTLE_MS);
+        this.mainHandler.postDelayed(this.skipAudioFadeSafetyTask, SKIP_AUDIO_FADE_SAFETY_MS);
+        this.performingSeamlessAutoSkip = true;
+        try {
+            seekToTitlePosition(player, durations, seg.endMs);
+        } finally {
+            this.performingSeamlessAutoSkip = false;
+        }
+        if (this.playerView != null) {
+            this.playerView.showAutoSkipBadge(
+                    getString(com.xx.blbl.R.string.skip_auto_toast, skipKindLabel(ctx, seg.kind)));
+        }
+        syncAutoSkipSchedulingForCurrentPlayer();
+    }
+
+    private void syncAutoSkipSchedulingForCurrentPlayer() {
+        ExoPlayer player = this.player;
+        Context ctx = getContext();
+        if (player == null || ctx == null
+                || this.controller.playbackType == 2
+                || this.controller.isInteractiveVideo) {
+            cancelArmedSkipMessage();
+            return;
+        }
+        int opEdMode = com.xx.blbl.player.skip.SkipPreferences.getOpEdMode(ctx);
+        int sbMode = com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx);
+        if (opEdMode != com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_AUTO
+                && sbMode != com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_AUTO) {
+            cancelArmedSkipMessage();
+            return;
+        }
+        long[] durations = windowDurations(player.getCurrentTimeline());
+        long titlePosMs = PlaybackReloadPolicy.absolutePosition(
+                durations, player.getCurrentMediaItemIndex(), Math.max(0L, player.getContentPosition()));
+        long totalDurationMs = totalDurationFromWindows(durations, player);
+        syncArmedAutoSkipMessage(player, durations, titlePosMs, totalDurationMs, opEdMode, sbMode);
+        maybePrefetchUpcomingAutoSkip(player, titlePosMs, totalDurationMs, opEdMode, sbMode);
+    }
+
+    private static long totalDurationFromWindows(long[] durations, ExoPlayer player) {
+        long totalDurationMs = 0L;
+        if (durations != null) {
+            for (long d : durations) {
+                if (d > 0L) {
+                    totalDurationMs += d;
+                }
+            }
+        }
+        if (totalDurationMs <= 0L && player != null) {
+            totalDurationMs = Math.max(0L, player.getDuration());
+        }
+        return totalDurationMs;
+    }
+
+    private void syncArmedAutoSkipMessage(
+            ExoPlayer player,
+            long[] durations,
+            long titlePosMs,
+            long totalDurationMs,
+            int opEdMode,
+            int sbMode) {
+        com.xx.blbl.playback.skip.SkipSegment next =
+                this.skipTracker.findNextAutoSkip(titlePosMs, totalDurationMs, opEdMode, sbMode);
+        if (next == null) {
+            cancelArmedSkipMessage();
+            return;
+        }
+        long triggerTitleMs = Math.max(titlePosMs + 1L, next.startMs - SKIP_PRE_TRIGGER_LEAD_MS);
+        if (next.id.equals(this.armedSkipSegmentId)
+                && this.armedSkipMessage != null
+                && this.armedSkipTriggerMs >= next.startMs - SKIP_PRE_TRIGGER_LEAD_MS
+                && titlePosMs <= this.armedSkipTriggerMs + 500L) {
+            return;
+        }
+        int mediaItemCount = player.getMediaItemCount();
+        int targetWindow = 0;
+        long targetWindowPosMs = triggerTitleMs;
+        if (mediaItemCount > 1) {
+            if (durations == null || durations.length != mediaItemCount) {
+                cancelArmedSkipMessage();
+                return;
+            }
+            long remaining = triggerTitleMs;
+            int idx = 0;
+            while (idx < durations.length - 1) {
+                if (durations[idx] <= 0L) {
+                    cancelArmedSkipMessage();
+                    return;
+                }
+                if (remaining < durations[idx]) {
+                    break;
+                }
+                remaining -= durations[idx];
+                idx++;
+            }
+            targetWindow = idx;
+            targetWindowPosMs = Math.max(0L, remaining);
+        }
+        cancelArmedSkipMessage();
+        final int expectedGeneration = this.skipMessageGeneration;
+        final String expectedSourceKey = this.skipTracker.getSourceKey();
+        final com.xx.blbl.playback.skip.SkipSegment targetSeg = next;
+        try {
+            androidx.media3.exoplayer.PlayerMessage msg = player.createMessage((messageType, payload) -> {
+                Context ctx = getContext();
+                ExoPlayer cur = this.player;
+                if (!isAdded() || ctx == null || cur == null
+                        || this.controller.playbackType == 2
+                        || this.controller.isInteractiveVideo
+                        || expectedGeneration != this.skipMessageGeneration
+                        || !expectedSourceKey.equals(this.skipTracker.getSourceKey())
+                        || this.skipTracker.isHandled(targetSeg.id)) {
+                    return;
+                }
+                int curMode = targetSeg.kind.isOfficialOpEd()
+                        ? com.xx.blbl.player.skip.SkipPreferences.getOpEdMode(ctx)
+                        : com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx);
+                if (curMode != com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_AUTO) {
+                    return;
+                }
+                long[] curDurations = windowDurations(cur.getCurrentTimeline());
+                long curTitlePosMs = PlaybackReloadPolicy.absolutePosition(
+                        curDurations, cur.getCurrentMediaItemIndex(), Math.max(0L, cur.getContentPosition()));
+                long curTotalMs = totalDurationFromWindows(curDurations, cur);
+                long effectiveEnd = curTotalMs > 0L ? Math.min(targetSeg.endMs, curTotalMs) : targetSeg.endMs;
+                if (curTitlePosMs < targetSeg.startMs - 500L || curTitlePosMs >= effectiveEnd - 300L) {
+                    syncAutoSkipSchedulingForCurrentPlayer();
+                    return;
+                }
+                this.armedSkipMessage = null;
+                this.armedSkipSegmentId = null;
+                this.armedSkipTriggerMs = -1L;
+                this.skipTracker.markHandled(targetSeg.id);
+                performSeamlessAutoSkip(cur, curDurations, targetSeg, ctx);
+            });
+            if (msg == null) {
+                return;
+            }
+            msg.setLooper(Looper.getMainLooper());
+            msg.setPosition(targetWindow, targetWindowPosMs);
+            msg.setDeleteAfterDelivery(true);
+            msg.send();
+            this.armedSkipMessage = msg;
+            this.armedSkipSegmentId = next.id;
+            this.armedSkipTriggerMs = triggerTitleMs;
+        } catch (Throwable ignored) {
+            this.armedSkipMessage = null;
+            this.armedSkipSegmentId = null;
+            this.armedSkipTriggerMs = -1L;
+        }
+    }
+
+    private void maybePrefetchUpcomingAutoSkip(
+            ExoPlayer player,
+            long titlePosMs,
+            long totalDurationMs,
+            int opEdMode,
+            int sbMode) {
+        if (this.currentVideoPrefetchKey == null && this.currentAudioPrefetchKey == null) {
+            return;
+        }
+        float speed = 1.0f;
+        try {
+            if (player.getPlaybackParameters() != null && player.getPlaybackParameters().speed > 0.0f) {
+                speed = Math.max(1.0f, player.getPlaybackParameters().speed);
+            }
+        } catch (Throwable ignored) {
+        }
+        long leadMs = Math.min(SKIP_PREFETCH_MAX_LEAD_MS, (long) (SKIP_PREFETCH_BASE_LEAD_MS * speed));
+        com.xx.blbl.playback.skip.SkipSegment upcoming =
+                this.skipTracker.findUpcomingAutoSkipWithin(titlePosMs, totalDurationMs, opEdMode, sbMode, leadMs);
+        if (upcoming == null) {
+            return;
+        }
+        java.util.Map<String, String> headers = videoRequestHeaders();
+        com.xx.blbl.playback.media3.SkipSegmentPrefetcher.TrackSpec videoSpec =
+                (this.currentVideoPrefetchKey != null
+                        && this.currentVideoSidxRange != null
+                        && this.currentVideoCandidates != null
+                        && !this.currentVideoCandidates.isEmpty())
+                        ? new com.xx.blbl.playback.media3.SkipSegmentPrefetcher.TrackSpec(
+                                this.currentVideoPrefetchKey,
+                                this.currentVideoCandidates,
+                                this.currentVideoSidxRange,
+                                headers,
+                                com.xx.blbl.playback.media3.SkipSegmentPrefetcher.DEFAULT_VIDEO_MAX_BYTES)
+                        : null;
+        com.xx.blbl.playback.media3.SkipSegmentPrefetcher.TrackSpec audioSpec =
+                (this.currentAudioPrefetchKey != null
+                        && this.currentAudioSidxRange != null
+                        && this.currentAudioCandidates != null
+                        && !this.currentAudioCandidates.isEmpty())
+                        ? new com.xx.blbl.playback.media3.SkipSegmentPrefetcher.TrackSpec(
+                                this.currentAudioPrefetchKey,
+                                this.currentAudioCandidates,
+                                this.currentAudioSidxRange,
+                                headers,
+                                com.xx.blbl.playback.media3.SkipSegmentPrefetcher.DEFAULT_AUDIO_MAX_BYTES)
+                        : null;
+        if (videoSpec == null && audioSpec == null) {
+            return;
+        }
+        this.skipSegmentPrefetcher.prefetchSegment(
+                this.skipPrefetchTrackGeneration,
+                upcoming.id,
+                upcoming.endMs,
+                com.xx.blbl.playback.media3.SkipSegmentPrefetcher.DEFAULT_PREFETCH_WINDOW_MS,
+                videoSpec,
+                audioSpec);
     }
 
     private void evaluateSkipSegments(ExoPlayer player) {
@@ -3284,6 +3744,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (ctx == null || this.controller.playbackType == 2 || this.controller.isInteractiveVideo) {
             // Live/interactive content has no timed skip ranges: hide any bands a
             // previous VOD title left behind.
+            cancelArmedSkipMessage();
             if (this.playerView != null) {
                 this.playerView.clearSkipSegments();
             }
@@ -3293,6 +3754,7 @@ public final class VideoPlayerFragment extends Fragment {
         int sbMode = com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx);
         if (opEdMode == com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF
                 && sbMode == com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF) {
+            cancelArmedSkipMessage();
             if (this.playerView != null && this.playerView.isSkipPromptVisible()) {
                 this.playerView.hideSkipPrompt();
             }
@@ -3301,24 +3763,11 @@ public final class VideoPlayerFragment extends Fragment {
         long[] durations = windowDurations(player.getCurrentTimeline());
         long titlePosMs = PlaybackReloadPolicy.absolutePosition(
                 durations, player.getCurrentMediaItemIndex(), Math.max(0L, player.getContentPosition()));
-        long totalDurationMs = 0L;
-        if (durations != null) {
-            for (long d : durations) {
-                if (d > 0L) totalDurationMs += d;
-            }
-        }
-        if (totalDurationMs <= 0L) {
-            totalDurationMs = Math.max(0L, player.getDuration());
-        }
+        long totalDurationMs = totalDurationFromWindows(durations, player);
         com.xx.blbl.playback.skip.SkipSegmentTracker.Decision decision =
                 this.skipTracker.evaluate(titlePosMs, totalDurationMs, opEdMode, sbMode);
         if (decision.type == com.xx.blbl.playback.skip.SkipSegmentTracker.DecisionType.AUTO_SKIP && decision.segment != null) {
-            seekToTitlePosition(player, durations, decision.segment.endMs);
-            if (this.playerView != null) {
-                this.playerView.hideSkipPrompt();
-            }
-            com.xx.blbl.ui.view.InAppToast.show(ctx,
-                    getString(com.xx.blbl.R.string.skip_auto_toast, skipKindLabel(ctx, decision.segment.kind)), 0);
+            performSeamlessAutoSkip(player, durations, decision.segment, ctx);
         } else if (decision.type == com.xx.blbl.playback.skip.SkipSegmentTracker.DecisionType.SHOW_PROMPT && decision.segment != null) {
             final com.xx.blbl.playback.skip.SkipSegment seg = decision.segment;
             final String label = skipKindLabel(ctx, seg.kind);
@@ -3344,6 +3793,8 @@ public final class VideoPlayerFragment extends Fragment {
                 this.playerView.hideSkipPrompt();
             }
         }
+        syncArmedAutoSkipMessage(player, durations, titlePosMs, totalDurationMs, opEdMode, sbMode);
+        maybePrefetchUpcomingAutoSkip(player, titlePosMs, totalDurationMs, opEdMode, sbMode);
     }
 
     private void seekToTitlePosition(ExoPlayer player, long[] durations, long targetMs) {
@@ -3530,7 +3981,7 @@ public final class VideoPlayerFragment extends Fragment {
             sb2.append(f8.getCurrentPosition() + 1);
             EventBus.getDefault().post(sb2.toString());
         }
-        reportPlayHeartbeat(2);
+        flushPlayHeartbeatBeforeExitOrSwitch();
     }
 
     public final boolean handleBackPress() {
@@ -3582,28 +4033,156 @@ public final class VideoPlayerFragment extends Fragment {
         return true;
     }
 
-    public final void reportPlayHeartbeat(int i4) {
-        if (isIncognitoActive()) {
+    private boolean canReportPlayHeartbeat() {
+        return !isIncognitoActive()
+                && this.controller.playbackType != 2
+                && this.appSession.isSignedIn;
+    }
+
+    private long currentHeartbeatPositionMs(ExoPlayer p) {
+        long posMs = Math.max(0L, p.getContentPosition());
+        long[] durs = effectiveWindowDurations(p.getCurrentTimeline());
+        if (durs.length <= 1) {
+            return posMs;
+        }
+        long abs = PlaybackReloadPolicy.absolutePosition(durs, p.getCurrentMediaItemIndex(), posMs);
+        return abs >= 0L ? abs : posMs;
+    }
+
+    private static VideoModel copyHeartbeatVideoIdentity(VideoModel source) {
+        VideoModel copy = new VideoModel();
+        copy.setAid(source.getAid());
+        copy.setBvid(source.getBvid() != null ? source.getBvid() : "");
+        copy.setCid(source.getCid());
+        copy.setEpid(source.getEpid());
+        copy.setSid(source.getSid());
+        return copy;
+    }
+
+    private static String heartbeatVisitKey(VideoModel video) {
+        if (video == null || video.getCid() <= 0L) {
+            return "";
+        }
+        return video.getAid() + ":" + video.getCid() + ":" + video.getEpid() + ":" + video.getSid();
+    }
+
+    private static boolean sameHeartbeatVisit(VideoModel a, VideoModel b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        String keyA = heartbeatVisitKey(a);
+        return !keyA.isEmpty() && keyA.equals(heartbeatVisitKey(b));
+    }
+
+    private void syncHeartbeatAccountState() {
+        long currentMid = this.appSession.isSignedIn ? this.appSession.userMid : -1L;
+        if (this.lastHeartbeatUserMid != -1L && this.lastHeartbeatUserMid != currentMid) {
+            this.heartbeatPolicy.clear();
+            if (this.installedHeartbeatVideo != null && currentMid > 0L) {
+                this.heartbeatPolicy.onVisitStarted(
+                        heartbeatVisitKey(this.installedHeartbeatVideo),
+                        System.currentTimeMillis() / 1000L);
+            }
+        }
+        this.lastHeartbeatUserMid = currentMid;
+    }
+
+    private void dispatchPlayHeartbeat(
+            VideoModel targetVideo,
+            int seasonType,
+            com.xx.blbl.playback.PlaybackHeartbeatPolicy.Emission emission) {
+        if (targetVideo == null || emission == null || targetVideo.getCid() <= 0L || !canReportPlayHeartbeat()) {
             return;
         }
-        VideoModel videoModel;
-        ExoPlayer f7 = this.player;
-        if (f7 != null) {
-            long jH = f7.getCurrentPosition() / ((long) 1000);
-            com.xx.blbl.player.PlaybackController eVar = this.controller;
-            if (eVar.playbackType == 2 || (videoModel = eVar.currentVideo) == null) {
-                return;
-            }
-            eVar.network().playHeartbeat(videoModel, eVar.appSession.userMid, jH, i4, eVar.playbackStartMs, eVar.seasonType, new NetResultCallback<BaseResponse<String>>() {
-                @Override // com.xx.blbl.network.NetResultCallback
-                public void onFailure(Throwable th) {
-                }
+        this.controller.network().playHeartbeat(
+                targetVideo,
+                this.appSession.userMid,
+                emission.playedTimeSec,
+                emission.playType,
+                emission.startTsSec,
+                seasonType,
+                new NetResultCallback<BaseResponse<String>>() {
+                    @Override // com.xx.blbl.network.NetResultCallback
+                    public void onFailure(Throwable th) {
+                    }
 
-                @Override // com.xx.blbl.network.NetResultCallback
-                public void onResponse(BaseResponse<String> baseResponse) {
-                }
-            });
+                    @Override // com.xx.blbl.network.NetResultCallback
+                    public void onResponse(BaseResponse<String> baseResponse) {
+                    }
+                });
+    }
+
+    private void maybeReportPeriodicPlayHeartbeat(ExoPlayer player) {
+        if (player == null || !player.isPlaying() || !canReportPlayHeartbeat()) {
+            return;
         }
+        syncHeartbeatAccountState();
+        if (this.installedHeartbeatVideo == null || !hasMatchingInstalledVodSource()) {
+            return;
+        }
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        long posMs = currentHeartbeatPositionMs(player);
+        long durMs = currentTitleDurationMs(this.controller.installedPlayInfo);
+        dispatchPlayHeartbeat(
+                this.installedHeartbeatVideo,
+                this.installedHeartbeatSeasonType,
+                this.heartbeatPolicy.onPlayingTick(posMs, durMs, nowMs));
+    }
+
+    private void flushPlayHeartbeatBeforeExitOrSwitch() {
+        ExoPlayer p = this.player;
+        VideoModel target = this.installedHeartbeatVideo;
+        if (p == null || target == null || !canReportPlayHeartbeat()) {
+            return;
+        }
+        syncHeartbeatAccountState();
+        long nowMs = android.os.SystemClock.elapsedRealtime();
+        long posMs = currentHeartbeatPositionMs(p);
+        long durMs = currentTitleDurationMs(this.controller.installedPlayInfo);
+        dispatchPlayHeartbeat(
+                target,
+                this.installedHeartbeatSeasonType,
+                this.heartbeatPolicy.onFlushBeforeExitOrSwitch(posMs, durMs, nowMs));
+    }
+
+    public final void reportPlayHeartbeat(int i4) {
+        if (!canReportPlayHeartbeat()) {
+            return;
+        }
+        ExoPlayer f7 = this.player;
+        VideoModel videoModel = this.installedHeartbeatVideo != null
+                ? this.installedHeartbeatVideo
+                : this.controller.currentVideo;
+        if (f7 == null || videoModel == null || videoModel.getCid() <= 0L) {
+            return;
+        }
+        long durMs = currentTitleDurationMs(this.controller.installedPlayInfo);
+        long playedSec = com.xx.blbl.playback.PlaybackHeartbeatPolicy.toWholeSeconds(
+                currentHeartbeatPositionMs(f7), durMs);
+        long startTsSec = this.heartbeatPolicy.isActive()
+                ? this.heartbeatPolicy.getStartTsSec()
+                : (this.controller.playbackStartMs > 10_000_000_000L
+                        ? this.controller.playbackStartMs / 1000L
+                        : this.controller.playbackStartMs);
+        int seasonType = this.installedHeartbeatVideo != null
+                ? this.installedHeartbeatSeasonType
+                : this.controller.seasonType;
+        this.controller.network().playHeartbeat(
+                videoModel,
+                this.appSession.userMid,
+                playedSec,
+                i4,
+                startTsSec,
+                seasonType,
+                new NetResultCallback<BaseResponse<String>>() {
+                    @Override // com.xx.blbl.network.NetResultCallback
+                    public void onFailure(Throwable th) {
+                    }
+
+                    @Override // com.xx.blbl.network.NetResultCallback
+                    public void onResponse(BaseResponse<String> baseResponse) {
+                    }
+                });
     }
 
     public final void selectAudioTrackUi(AudioQuality quality) {
@@ -4044,6 +4623,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (eVar.playbackType != 2) {
             this.vodErrorRecovery.onPlaybackProgressObserved(Math.max(0L, player.getContentPosition()));
             maybeConfirmVodRouteRecovery(player);
+            maybeReportPeriodicPlayHeartbeat(player);
         }
         if (eVar.showBottomProgressBar) {
             ProgressBar progressBar = this.bottomProgressBar;
@@ -4324,6 +4904,10 @@ public final class VideoPlayerFragment extends Fragment {
     public final void onDestroyView() {
         ExoPlayer f7;
         super.onDestroyView();
+        flushPlayHeartbeatBeforeExitOrSwitch();
+        this.heartbeatPolicy.clear();
+        this.installedHeartbeatVideo = null;
+        this.installedHeartbeatSeasonType = 0;
         com.xx.blbl.player.PlaybackController eVar = this.controller;
         // A late play-url answer must not touch a destroyed view/player.
         eVar.reloadSlot.cancel();
@@ -4347,12 +4931,21 @@ public final class VideoPlayerFragment extends Fragment {
         this.sleepTimer.cancel();
         this.resumeRestartDeadlineMs = 0L;
         cancelSponsorBlockCall();
+        cancelArmedSkipMessage();
+        cancelSkipAudioFade();
+        this.skipSegmentPrefetcher.shutdown();
+        this.currentVideoPrefetchKey = null;
+        this.currentAudioPrefetchKey = null;
+        this.currentVideoSidxRange = null;
+        this.currentAudioSidxRange = null;
         this.skipTracker.clear();
         resetVodRouteTracking();
         this.vodRouteObservedVideoUrl = null;
         this.vodRouteObservedAudioUrl = null;
         if (this.playerView != null) {
             this.playerView.clearSkipSegments();
+            this.playerView.setSeamlessSkipActive(false);
+            this.playerView.hideAutoSkipBadge();
         }
         com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar = this.relatedAdapter;
         if (hVar != null) {

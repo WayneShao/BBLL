@@ -113,11 +113,19 @@ public class MyPlayerView extends FrameLayout {
     private boolean isDoubleTapEnabled;
     private boolean keepContentOnPlayerReset;
     private boolean seamlessRebuildActive;
+    private boolean seamlessSkipActive;
     private Runnable onSeamlessRebuildEndListener;
     private final Runnable seamlessRebuildTimeout = new Runnable() {
         @Override public void run() {
             if (seamlessRebuildActive) {
                 setSeamlessRebuildActive(false);
+            }
+        }
+    };
+    private final Runnable seamlessSkipTimeout = new Runnable() {
+        @Override public void run() {
+            if (seamlessSkipActive) {
+                setSeamlessSkipActive(false);
             }
         }
     };
@@ -134,6 +142,12 @@ public class MyPlayerView extends FrameLayout {
     private final Handler holdKeyHandler = new Handler(Looper.getMainLooper());
     private TextView tempSpeedPill;
     private TextView skipPromptPill;
+    private TextView autoSkipBadge;
+    private final Runnable autoSkipBadgeHide = new Runnable() {
+        @Override public void run() {
+            fadeOutAutoSkipBadge();
+        }
+    };
     private Runnable skipPromptAccept;
     private Runnable skipPromptDismiss;
     private boolean liveMode;
@@ -238,6 +252,9 @@ public class MyPlayerView extends FrameLayout {
         public void onRenderedFirstFrame() {
             if (MyPlayerView.this.seamlessRebuildActive) {
                 MyPlayerView.this.setSeamlessRebuildActive(false);
+            }
+            if (MyPlayerView.this.seamlessSkipActive) {
+                MyPlayerView.this.setSeamlessSkipActive(false);
             }
             View view = MyPlayerView.this.shutterView;
             if (view == null) {
@@ -1290,6 +1307,33 @@ public class MyPlayerView extends FrameLayout {
         return this.seamlessRebuildActive;
     }
 
+    public final void setSeamlessSkipActive(boolean active) {
+        this.holdKeyHandler.removeCallbacks(this.seamlessSkipTimeout);
+        boolean wasActive = this.seamlessSkipActive;
+        this.seamlessSkipActive = active;
+        if (active) {
+            // Keep the last frame steady without flashing the spinner during a short
+            // seamless auto-skip seek; fall back to normal spinner after 1 second if stalled.
+            this.holdKeyHandler.postDelayed(this.seamlessSkipTimeout, 1000L);
+            if (this.bufferingView != null) {
+                this.bufferingView.setVisibility(8);
+            }
+        } else {
+            updateBuffering();
+            if (wasActive && !this.seamlessRebuildActive && this.onSeamlessRebuildEndListener != null) {
+                this.onSeamlessRebuildEndListener.run();
+            }
+        }
+    }
+
+    public final boolean isSeamlessSkipActive() {
+        return this.seamlessSkipActive;
+    }
+
+    public final boolean isSeamlessVisualHoldActive() {
+        return this.seamlessRebuildActive || this.seamlessSkipActive;
+    }
+
     /* JADX INFO: Access modifiers changed from: private */
     /* JADX WARN: Code duplicated, block: B:15:0x002a  */
     public final void updateBuffering() {
@@ -1297,7 +1341,7 @@ public class MyPlayerView extends FrameLayout {
         if (view == null) {
             return;
         }
-        if (this.seamlessRebuildActive) {
+        if (this.seamlessRebuildActive || this.seamlessSkipActive) {
             view.setVisibility(8);
             return;
         }
@@ -1361,7 +1405,7 @@ public class MyPlayerView extends FrameLayout {
 
     /* JADX INFO: Access modifiers changed from: private */
     public final void updateForCurrentTrackSelections(boolean z7) {
-        boolean keepContent = this.keepContentOnPlayerReset || this.seamlessRebuildActive;
+        boolean keepContent = this.keepContentOnPlayerReset || this.seamlessRebuildActive || this.seamlessSkipActive;
         Player player = this.player;
         if (player != null) {
             Tracks tracks = player.getCurrentTracks();
@@ -1372,7 +1416,7 @@ public class MyPlayerView extends FrameLayout {
                 if (tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
                     return;
                 }
-                if (!this.seamlessRebuildActive) {
+                if (!this.seamlessRebuildActive && !this.seamlessSkipActive) {
                     closeShutter();
                 }
                 return;
@@ -1816,6 +1860,10 @@ public class MyPlayerView extends FrameLayout {
         if (this.seamlessRebuildActive) {
             setSeamlessRebuildActive(false);
         }
+        if (this.seamlessSkipActive) {
+            setSeamlessSkipActive(false);
+        }
+        hideAutoSkipBadge();
         if (g7 != null) {
             g7.removeListener(this.componentListener);
             if (g7.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
@@ -2442,6 +2490,66 @@ public class MyPlayerView extends FrameLayout {
         skipLp.bottomMargin = Math.round(52f * density);
         addView(skipView, skipLp);
         this.skipPromptPill = skipView;
+
+        android.graphics.drawable.GradientDrawable autoBadgeBg = new android.graphics.drawable.GradientDrawable();
+        autoBadgeBg.setColor(0x8C101010);
+        autoBadgeBg.setCornerRadius(14f * density);
+        TextView autoBadgeView = new TextView(context);
+        autoBadgeView.setTextColor(0xD9FFFFFF);
+        autoBadgeView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+        autoBadgeView.setPadding(Math.round(11f * density), Math.round(5f * density),
+                Math.round(11f * density), Math.round(5f * density));
+        autoBadgeView.setBackground(autoBadgeBg);
+        autoBadgeView.setVisibility(View.GONE);
+        autoBadgeView.setFocusable(false);
+        autoBadgeView.setClickable(false);
+        FrameLayout.LayoutParams autoBadgeLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        autoBadgeLp.rightMargin = Math.round(24f * density);
+        autoBadgeLp.bottomMargin = Math.round(26f * density);
+        addView(autoBadgeView, autoBadgeLp);
+        this.autoSkipBadge = autoBadgeView;
+    }
+
+    /** Shows an unobtrusive corner badge for ~1.4s after a seamless auto-skip. */
+    public final void showAutoSkipBadge(String text) {
+        TextView badge = this.autoSkipBadge;
+        if (badge == null || text == null || text.isEmpty()) {
+            return;
+        }
+        this.holdKeyHandler.removeCallbacks(this.autoSkipBadgeHide);
+        badge.animate().cancel();
+        badge.setText(text);
+        badge.setAlpha(0f);
+        badge.setVisibility(View.VISIBLE);
+        badge.animate().alpha(1f).setDuration(120L).setListener(null).start();
+        this.holdKeyHandler.postDelayed(this.autoSkipBadgeHide, 1300L);
+    }
+
+    public final void hideAutoSkipBadge() {
+        this.holdKeyHandler.removeCallbacks(this.autoSkipBadgeHide);
+        TextView badge = this.autoSkipBadge;
+        if (badge != null) {
+            badge.animate().cancel();
+            badge.setAlpha(1f);
+            badge.setVisibility(View.GONE);
+        }
+    }
+
+    private void fadeOutAutoSkipBadge() {
+        TextView badge = this.autoSkipBadge;
+        if (badge == null || badge.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        badge.animate().cancel();
+        badge.animate().alpha(0f).setDuration(240L)
+                .withEndAction(() -> {
+                    if (badge.getAlpha() <= 0.05f) {
+                        badge.setVisibility(View.GONE);
+                        badge.setAlpha(1f);
+                    }
+                }).start();
     }
 
     private boolean acceptSkipPrompt() {

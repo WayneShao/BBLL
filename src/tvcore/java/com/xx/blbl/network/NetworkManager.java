@@ -1722,9 +1722,11 @@ public final class NetworkManager {
             callback.onFailure(new Throwable("Missing id"));
             return;
         }
-        if (model.getCid() != 0) {
-            vVar.addEncoded(formEncode("cid"), formEncode(String.valueOf(model.getCid())));
+        if (model.getCid() <= 0) {
+            callback.onFailure(new Throwable("Missing cid"));
+            return;
         }
+        vVar.addEncoded(formEncode("cid"), formEncode(String.valueOf(model.getCid())));
         if (model.getEpid() != 0) {
             vVar.addEncoded(formEncode("epid"), formEncode(String.valueOf(model.getEpid())));
         }
@@ -1735,8 +1737,10 @@ public final class NetworkManager {
             vVar.addEncoded(formEncode("mid"), formEncode(String.valueOf(j7)));
         }
         vVar.addEncoded(formEncode("played_time"), formEncode(String.valueOf(j8)));
-        vVar.addEncoded(formEncode("realtime"), formEncode(String.valueOf(j8)));
-        vVar.addEncoded(formEncode("start_ts"), formEncode(String.valueOf(j9)));
+        long startTsSec = j9 > 10_000_000_000L ? (j9 / 1000L) : j9;
+        if (startTsSec > 0) {
+            vVar.addEncoded(formEncode("start_ts"), formEncode(String.valueOf(startTsSec)));
+        }
         vVar.addEncoded(formEncode("type"), formEncode((model.getEpid() == 0 && model.getSid() == 0) ? "3" : "4"));
         if (i7 != 0) {
             vVar.addEncoded(formEncode("sub_type"), formEncode(String.valueOf(i7)));
@@ -1748,15 +1752,20 @@ public final class NetworkManager {
             callback.onFailure(new Throwable("No cookies"));
             return;
         }
-        String str = "";
+        String csrf = "";
+        String sessdata = "";
         for (Cookie c0939j : arrayList) {
             if ("bili_jct".equals(c0939j.name())) {
-                str = c0939j.value();
+                csrf = c0939j.value();
+            } else if ("SESSDATA".equals(c0939j.name())) {
+                sessdata = c0939j.value();
             }
         }
-        if (!TextUtils.isEmpty(str)) {
-            vVar.addEncoded(formEncode("csrf"), formEncode(str));
+        if (TextUtils.isEmpty(sessdata) || TextUtils.isEmpty(csrf)) {
+            callback.onFailure(new Throwable("Missing auth cookies"));
+            return;
         }
+        vVar.addEncoded(formEncode("csrf"), formEncode(csrf));
         this.netService.playVideoHeartbeat(vVar.build()).enqueue(new Callback<BaseResponse<String>>() { // from class: com.xx.blbl.network.NetworkManager.playHeartbeat.1
             @Override // retrofit2.Callback
             public void onFailure(Call<BaseResponse<String>> call, Throwable t7) {

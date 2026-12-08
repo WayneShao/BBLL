@@ -514,17 +514,28 @@ public final class PlaybackController {
         if (selectedUrl == null) {
             return java.util.Collections.emptyList();
         }
+        DashMediaModel match = findDashAudioModel(selectedUrl);
+        if (match != null) {
+            return com.xx.blbl.playback.PlaybackCdn.candidateUrls(match);
+        }
+        return java.util.Collections.singletonList(selectedUrl);
+    }
+
+    public final DashMediaModel findDashAudioModel(String selectedUrl) {
+        if (selectedUrl == null) {
+            return null;
+        }
         ArrayList<DashMediaModel> tracks = this.dashAudios;
         if (tracks != null) {
             for (DashMediaModel track : tracks) {
                 if (track == null) continue;
                 java.util.List<String> urls = com.xx.blbl.playback.PlaybackCdn.candidateUrls(track);
                 if (urls.contains(selectedUrl)) {
-                    return urls;
+                    return track;
                 }
             }
         }
-        return java.util.Collections.singletonList(selectedUrl);
+        return null;
     }
 
     public final NetworkManager network() {

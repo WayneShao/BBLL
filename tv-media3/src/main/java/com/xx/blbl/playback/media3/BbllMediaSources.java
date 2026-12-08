@@ -65,7 +65,8 @@ public final class BbllMediaSources {
     }
 
     private static DefaultMediaSourceFactory vodFactory(Map<String, String> headers) {
-        return new DefaultMediaSourceFactory(httpDataSourceFactory(headers))
+        return new DefaultMediaSourceFactory(
+                new HevcSanitizingDataSourceFactory(httpDataSourceFactory(headers)))
                 .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy());
     }
 
@@ -204,7 +205,7 @@ public final class BbllMediaSources {
         }
         DataSource.Factory fallback = new FallbackDataSourceFactory(
                 httpDataSourceFactory(headers), Collections.singletonList(url), listener);
-        return new DefaultMediaSourceFactory(fallback)
+        return new DefaultMediaSourceFactory(new HevcSanitizingDataSourceFactory(fallback))
                 .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(url));
     }
@@ -220,17 +221,39 @@ public final class BbllMediaSources {
      */
     public static MediaSource vodSource(Map<String, String> headers, List<String> candidateUrls,
             FallbackDataSourceFactory.OpenedUrlListener listener) {
+        return vodSource(headers, candidateUrls, listener, null, null);
+    }
+
+    /**
+     * Candidate-list VOD media source with optional {@link SkipPrefetchCache}
+     * read-through acceleration for seamless auto-skip landings.
+     */
+    public static MediaSource vodSource(
+            Map<String, String> headers,
+            List<String> candidateUrls,
+            @androidx.annotation.Nullable FallbackDataSourceFactory.OpenedUrlListener listener,
+            @androidx.annotation.Nullable SkipPrefetchCache prefetchCache,
+            @androidx.annotation.Nullable String prefetchTrackKey) {
         if (candidateUrls == null || candidateUrls.isEmpty()) {
             throw new IllegalArgumentException("candidateUrls must not be empty");
         }
-        if (candidateUrls.size() == 1 || !PlaybackRuntimeConfig.useUrlFailover()) {
+        boolean usePrefetch = prefetchCache != null
+                && prefetchTrackKey != null
+                && !prefetchTrackKey.isEmpty();
+        if (!usePrefetch && (candidateUrls.size() == 1 || !PlaybackRuntimeConfig.useUrlFailover())) {
             return vodSource(headers, candidateUrls.get(0), listener);
         }
-        DataSource.Factory fallback = new FallbackDataSourceFactory(
-                httpDataSourceFactory(headers), candidateUrls, listener);
-        return new DefaultMediaSourceFactory(fallback)
+        List<String> effectiveUrls = (candidateUrls.size() == 1 || !PlaybackRuntimeConfig.useUrlFailover())
+                ? Collections.singletonList(candidateUrls.get(0))
+                : candidateUrls;
+        DataSource.Factory upstream = new FallbackDataSourceFactory(
+                httpDataSourceFactory(headers), effectiveUrls, listener);
+        DataSource.Factory factory = usePrefetch
+                ? new PrefetchCacheDataSourceFactory(upstream, prefetchCache, prefetchTrackKey)
+                : upstream;
+        return new DefaultMediaSourceFactory(new HevcSanitizingDataSourceFactory(factory))
                 .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy())
-                .createMediaSource(MediaItem.fromUri(candidateUrls.get(0)));
+                .createMediaSource(MediaItem.fromUri(effectiveUrls.get(0)));
     }
 
     public static MediaSource source(Map<String, String> headers, List<String> candidateUrls) {
@@ -242,7 +265,7 @@ public final class BbllMediaSources {
         }
         DataSource.Factory fallback = new FallbackDataSourceFactory(
                 httpDataSourceFactory(headers), candidateUrls);
-        return new DefaultMediaSourceFactory(fallback)
+        return new DefaultMediaSourceFactory(new HevcSanitizingDataSourceFactory(fallback))
                 .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(candidateUrls.get(0)));
     }

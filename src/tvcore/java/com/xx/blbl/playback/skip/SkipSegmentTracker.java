@@ -149,6 +149,58 @@ public final class SkipSegmentTracker {
         }
     }
 
+    public boolean isHandled(String segmentId) {
+        return segmentId != null && this.handledIds.contains(segmentId);
+    }
+
+    /**
+     * Returns the earliest unhandled auto-skip segment starting strictly after
+     * {@code positionMs}, or {@code null} if none exists.
+     */
+    public SkipSegment findNextAutoSkip(
+            long positionMs, long durationMs, int opEdMode, int sponsorBlockMode) {
+        if (positionMs < 0L || this.segments.isEmpty()) {
+            return null;
+        }
+        SkipSegment earliest = null;
+        for (SkipSegment seg : this.segments) {
+            if (seg == null || seg.kind == null || this.handledIds.contains(seg.id)) {
+                continue;
+            }
+            int mode = seg.kind.isOfficialOpEd() ? opEdMode : sponsorBlockMode;
+            if (mode != MODE_AUTO) {
+                continue;
+            }
+            long effectiveEnd = (durationMs > 0L && seg.endMs > durationMs) ? durationMs : seg.endMs;
+            if (effectiveEnd <= seg.startMs + 300L) {
+                continue;
+            }
+            if (seg.startMs > positionMs) {
+                if (earliest == null || seg.startMs < earliest.startMs) {
+                    earliest = seg;
+                }
+            }
+        }
+        return earliest;
+    }
+
+    /**
+     * Returns the earliest unhandled auto-skip segment starting within
+     * {@code (positionMs, positionMs + leadWindowMs]}, used to trigger Plan B
+     * destination prefetching before playback reaches the segment boundary.
+     */
+    public SkipSegment findUpcomingAutoSkipWithin(
+            long positionMs, long durationMs, int opEdMode, int sponsorBlockMode, long leadWindowMs) {
+        if (leadWindowMs <= 0L) {
+            return null;
+        }
+        SkipSegment next = findNextAutoSkip(positionMs, durationMs, opEdMode, sponsorBlockMode);
+        if (next == null) {
+            return null;
+        }
+        return (next.startMs - positionMs) <= leadWindowMs ? next : null;
+    }
+
     public Decision evaluate(long positionMs, long durationMs, int opEdMode, int sponsorBlockMode) {
         if (positionMs < 0L || this.segments.isEmpty()) {
             if (this.activePromptId != null) {

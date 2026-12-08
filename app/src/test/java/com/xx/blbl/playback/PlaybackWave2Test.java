@@ -13,10 +13,14 @@ import com.xx.blbl.model.subtitle.SubtitleInfoModel;
 import com.xx.blbl.playback.skip.SkipSegment;
 import com.xx.blbl.player.skip.SkipSegmentParser;
 import com.xx.blbl.playback.skip.SkipSegmentTracker;
+import com.xx.blbl.player.PlayerAudioController;
 import com.xx.blbl.player.SubtitlePreferences;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import androidx.media3.exoplayer.ExoPlayer;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -77,6 +81,34 @@ public class PlaybackWave2Test {
         assertEquals(SkipSegment.Kind.SPONSOR, sb.get(0).kind);
         assertEquals(30000L, sb.get(0).startMs);
         assertEquals(65500L, sb.get(0).endMs);
+
+        // Seamless auto-skip helpers: findNextAutoSkip & findUpcomingAutoSkipWithin
+        SkipSegmentTracker seamlessTracker = new SkipSegmentTracker();
+        seamlessTracker.bindSource("1:200:300:400", Arrays.asList(
+                new SkipSegment("op1", SkipSegment.Kind.OP, 0L, 15_000L),
+                new SkipSegment("ad1", SkipSegment.Kind.SPONSOR, 120_000L, 195_000L),
+                new SkipSegment("ad2", SkipSegment.Kind.SPONSOR, 400_000L, 460_000L)));
+        // OP is MODE_PROMPT, SponsorBlock is MODE_AUTO -> next auto-skip from 10s is ad1 (120s)
+        SkipSegment next = seamlessTracker.findNextAutoSkip(10_000L, 600_000L,
+                SkipSegmentTracker.MODE_PROMPT, SkipSegmentTracker.MODE_AUTO);
+        assertNotNull(next);
+        assertEquals("ad1", next.id);
+        // Not yet within 15s lead at 100s
+        assertNull(seamlessTracker.findUpcomingAutoSkipWithin(100_000L, 600_000L,
+                SkipSegmentTracker.MODE_PROMPT, SkipSegmentTracker.MODE_AUTO, 15_000L));
+        // Within 15s lead at 106s -> returns ad1 for prefetching
+        SkipSegment upcoming = seamlessTracker.findUpcomingAutoSkipWithin(106_000L, 600_000L,
+                SkipSegmentTracker.MODE_PROMPT, SkipSegmentTracker.MODE_AUTO, 15_000L);
+        assertNotNull(upcoming);
+        assertEquals("ad1", upcoming.id);
+        assertFalse(seamlessTracker.isHandled("ad1"));
+        seamlessTracker.markHandled("ad1");
+        assertTrue(seamlessTracker.isHandled("ad1"));
+        // After marking ad1 handled, next auto-skip advances to ad2
+        SkipSegment afterAd1 = seamlessTracker.findNextAutoSkip(106_000L, 600_000L,
+                SkipSegmentTracker.MODE_PROMPT, SkipSegmentTracker.MODE_AUTO);
+        assertNotNull(afterAd1);
+        assertEquals("ad2", afterAd1.id);
     }
 
     @Test
@@ -151,5 +183,49 @@ public class PlaybackWave2Test {
         assertEquals("ai-zh", SubtitlePreferences.getPreferredLan(ctx));
         SubtitlePreferences.saveExplicitOff(ctx);
         assertEquals(SubtitleSelector.MODE_OFF, SubtitlePreferences.getMode(ctx));
+    }
+
+    @Test
+    public void playerAudioControllerTransientGainComposesWithUserVolumeAndResetsOnAttach() {
+        AtomicReference<Float> appliedVolume = new AtomicReference<>(1.0f);
+        ExoPlayer fakePlayer = (ExoPlayer) Proxy.newProxyInstance(
+                ExoPlayer.class.getClassLoader(),
+                new Class<?>[]{ExoPlayer.class},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("setVolume".equals(name) && args != null && args.length == 1) {
+                        appliedVolume.set((Float) args[0]);
+                        return null;
+                    }
+                    if ("getAudioSessionId".equals(name)) {
+                        return 0;
+                    }
+                    Class<?> ret = method.getReturnType();
+                    if (ret == boolean.class) return false;
+                    if (ret == int.class) return 0;
+                    if (ret == long.class) return 0L;
+                    if (ret == float.class) return 0f;
+                    return null;
+                });
+
+        PlayerAudioController controller = new PlayerAudioController();
+        controller.setUserVolumePercent(80);
+        controller.attach(fakePlayer);
+        assertEquals(0.80f, appliedVolume.get(), 0.01f);
+
+        controller.setTransientGainScale(0.0f);
+        assertEquals(0.0f, appliedVolume.get(), 0.001f);
+
+        controller.setTransientGainScale(0.25f);
+        assertEquals(0.20f, appliedVolume.get(), 0.01f);
+
+        controller.setTransientGainScale(1.0f);
+        assertEquals(0.80f, appliedVolume.get(), 0.01f);
+
+        // Re-attaching a new player resets any stuck transient fade scale to 1.0
+        controller.setTransientGainScale(0.0f);
+        assertEquals(0.0f, appliedVolume.get(), 0.001f);
+        controller.attach(fakePlayer);
+        assertEquals(0.80f, appliedVolume.get(), 0.01f);
     }
 }

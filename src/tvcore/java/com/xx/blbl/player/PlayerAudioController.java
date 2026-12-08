@@ -31,6 +31,7 @@ public final class PlayerAudioController {
     private int audioSessionId = C.AUDIO_SESSION_ID_UNSET;
     private VolumeInfoModel volumeInfo;
     private float userVolume = 1f;
+    private float transientGainScale = 1f;
     private boolean normalizeEnabled;
     private boolean audioOnlyEnabled;
     private AudioGainCalculator.Result lastResult =
@@ -39,6 +40,7 @@ public final class PlayerAudioController {
     /** Binds a new player. An existing enhancer is released first. */
     public void attach(ExoPlayer player) {
         this.player = player;
+        this.transientGainScale = 1f;
         releaseEnhancer();
         this.audioSessionId = C.AUDIO_SESSION_ID_UNSET;
         if (player == null) {
@@ -82,6 +84,16 @@ public final class PlayerAudioController {
         applyAudioGain();
     }
 
+    /** Sets a transient [0..1] multiplier (e.g. micro fade-in after seamless skip) without altering user volume. */
+    public void setTransientGainScale(float scale) {
+        float clamped = Float.isFinite(scale) ? Math.max(0f, Math.min(1f, scale)) : 1f;
+        if (Math.abs(clamped - this.transientGainScale) < 1e-4f) {
+            return;
+        }
+        this.transientGainScale = clamped;
+        applyAudioGain();
+    }
+
     /**
      * Recomputes the gain and pushes it to the player and, when a positive boost
      * is needed, to a {@link LoudnessEnhancer}.
@@ -99,7 +111,7 @@ public final class PlayerAudioController {
         ExoPlayer current = this.player;
         if (current != null) {
             try {
-                current.setVolume(result.volumeMultiplier);
+                current.setVolume(result.volumeMultiplier * this.transientGainScale);
             } catch (Throwable ignored) {
                 // A released player must not take the screen down with it.
             }

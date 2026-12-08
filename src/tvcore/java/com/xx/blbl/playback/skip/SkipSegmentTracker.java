@@ -89,6 +89,49 @@ public final class SkipSegmentTracker {
         this.activePromptId = null;
     }
 
+    /**
+     * Replaces the community (SponsorBlock) segments for {@code expectedSourceKey}
+     * while preserving official bangumi OP/ED segments bound from the play info.
+     * An empty list therefore clears community segments only.
+     */
+    public boolean replaceSponsorSegments(String expectedSourceKey, List<SkipSegment> nextSegments) {
+        String key = expectedSourceKey != null ? expectedSourceKey : "";
+        if (!key.equals(this.sourceKey)) {
+            return false;
+        }
+        List<SkipSegment> official = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (SkipSegment segment : this.segments) {
+            if (segment != null && segment.kind != null && segment.kind.isOfficialOpEd()) {
+                official.add(segment);
+                seen.add(segment.id);
+            }
+        }
+        this.segments.clear();
+        this.segments.addAll(official);
+        if (nextSegments != null) {
+            for (SkipSegment segment : nextSegments) {
+                if (segment == null || seen.contains(segment.id)) {
+                    continue;
+                }
+                if (segment.kind != null && segment.kind.isOfficialOpEd()) {
+                    continue;
+                }
+                seen.add(segment.id);
+                this.segments.add(segment);
+            }
+        }
+        if (this.activePromptId != null && !seen.contains(this.activePromptId)) {
+            this.activePromptId = null;
+        }
+        return true;
+    }
+
+    /** Immutable snapshot of the currently bound segments, in display order. */
+    public List<SkipSegment> segmentsSnapshot() {
+        return Collections.unmodifiableList(new ArrayList<>(this.segments));
+    }
+
     public String getSourceKey() {
         return this.sourceKey;
     }

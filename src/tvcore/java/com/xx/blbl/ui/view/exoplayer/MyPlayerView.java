@@ -2182,6 +2182,19 @@ public class MyPlayerView extends FrameLayout {
         }
     }
 
+    public final void setSkipSegments(java.util.List<com.xx.blbl.playback.skip.SkipSegment> segments,
+            long durationMs) {
+        if (this.controller != null) {
+            this.controller.setSkipSegments(segments, durationMs);
+        }
+    }
+
+    public final void clearSkipSegments() {
+        if (this.controller != null) {
+            this.controller.clearSkipSegments();
+        }
+    }
+
     public final void setChaptersSummary(String summary) {
         if (this.settingView != null) {
             this.settingView.setChaptersSummary(summary);

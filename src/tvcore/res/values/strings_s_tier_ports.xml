@@ -9,7 +9,14 @@
     <string name="skip_settings_menu">片头片尾与空降跳过</string>
     <string name="skip_oped_title">番剧片头片尾</string>
     <string name="skip_sponsorblock_title">空降助手（SponsorBlock）</string>
-    <string name="skip_sponsorblock_hint">启用空降助手仅向 bsbsb.top 发送视频 BV/CID，不携带 B 站登录信息。</string>
+    <string name="skip_sponsorblock_hint">启用空降助手仅向「小电视空降助手」多线路或你自定义的服务器发送视频 BV/CID，不携带 B 站登录信息。</string>
+    <string name="skip_server_row_title">空降助手服务器</string>
+    <string name="skip_server_default">默认（小电视空降助手多线路）</string>
+    <string name="skip_server_edit">修改</string>
+    <string name="skip_server_dialog_title">自定义空降助手服务器</string>
+    <string name="skip_server_dialog_hint">留空即使用内置多线路。仅支持 http:// 或 https:// 地址。</string>
+    <string name="skip_server_invalid">地址无效：需以 http:// 或 https:// 开头，且不能包含空格、反斜杠、@、? 或 #。</string>
+    <string name="skip_server_reset">恢复默认</string>
     <string name="skip_mode_off">关闭</string>
     <string name="skip_mode_prompt">手动提示</string>
     <string name="skip_mode_auto">自动跳过</string>

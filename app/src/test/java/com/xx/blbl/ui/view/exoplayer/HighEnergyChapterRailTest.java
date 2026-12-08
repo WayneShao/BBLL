@@ -20,6 +20,7 @@ import com.xx.blbl.R;
 import com.xx.blbl.network.response.AiConclusionResponse;
 import com.xx.blbl.playback.pbp.PbpCurve;
 import com.xx.blbl.playback.pbp.TimelineNode;
+import com.xx.blbl.playback.skip.SkipSegment;
 import com.xx.blbl.player.pbp.TimelineNodeMapper;
 import com.xx.blbl.session.SessionState;
 import java.util.Arrays;
@@ -380,5 +381,46 @@ public class HighEnergyChapterRailTest {
         assertEquals(View.GONE, barDots.getVisibility());
         assertEquals(View.GONE, pill.getVisibility());
         assertEquals(View.GONE, card.getVisibility());
+    }
+
+    @Test
+    public void progressBarOverlayDrawsSkipBandsAndSurvivesNodeRefresh() {
+        MyPlayerControlView control = playerView.findViewById(androidx.media3.ui.R.id.exo_controller);
+        assertNotNull(control);
+        ProgressBarChapterOverlayView overlay = control.progressChapterOverlayForTest();
+        assertNotNull(overlay);
+
+        long duration = 200_000L;
+        List<SkipSegment> segments = Arrays.asList(
+                new SkipSegment("s1", SkipSegment.Kind.SPONSOR, 10_000L, 30_000L),
+                new SkipSegment("s2", SkipSegment.Kind.INTRO, 40_000L, 55_000L),
+                new SkipSegment("s3", SkipSegment.Kind.ED, 180_000L, 200_000L));
+
+        playerView.setSkipSegments(segments, duration);
+        assertEquals(View.VISIBLE, overlay.getVisibility());
+        assertTrue(overlay.hasMarkers());
+
+        // Bands must render without throwing and stay non-interactive.
+        overlay.measure(
+                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(24, View.MeasureSpec.EXACTLY));
+        overlay.layout(0, 0, 800, 24);
+        Bitmap bmp = Bitmap.createBitmap(800, 24, Bitmap.Config.ARGB_8888);
+        overlay.draw(new Canvas(bmp));
+        assertFalse(overlay.isFocusable());
+        assertFalse(overlay.isClickable());
+
+        // Node ticks are cleared independently: the skip bands must remain.
+        playerView.setTimelineNodes(
+                Collections.singletonList(TimelineNode.ai(60_000L, "重点", "AI 高能")), duration);
+        assertTrue(overlay.hasMarkers());
+        playerView.clearHighEnergyAndChapters();
+        assertTrue("skip bands must survive a chapter/node refresh", overlay.hasMarkers());
+        assertEquals(View.VISIBLE, overlay.getVisibility());
+
+        // Clearing the bands removes the last markers and hides the overlay.
+        playerView.clearSkipSegments();
+        assertFalse(overlay.hasMarkers());
+        assertEquals(View.GONE, overlay.getVisibility());
     }
 }

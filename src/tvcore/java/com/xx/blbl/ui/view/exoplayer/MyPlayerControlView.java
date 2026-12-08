@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.model.live.LiveQuality;
 import com.xx.blbl.platform.Presentation;
 import com.xx.blbl.playback.pbp.TimelineNode;
+import com.xx.blbl.playback.skip.SkipSegment;
 import com.xx.blbl.ui.view.seekpreview.SeekPreviewController;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -117,6 +118,7 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
     private final TextView currentChapterPill;
     private final ChapterNodeCardView chapterNodeCard;
     private List<TimelineNode> timelineNodes = Collections.emptyList();
+    private List<SkipSegment> skipSegments = Collections.emptyList();
     private OnTimelineNodeJumpListener timelineNodeJumpListener;
     private long lastKnownPositionMs;
     private boolean showMultiWindowTimeBar;
@@ -1343,6 +1345,36 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         refreshTimelineRailState();
     }
 
+    public final void setSkipSegments(java.util.List<SkipSegment> segments, long durationMs) {
+        this.skipSegments = (segments == null || segments.isEmpty())
+                ? Collections.<SkipSegment>emptyList()
+                : new ArrayList<>(segments);
+        syncTrackHorizontalInsets();
+        long target = durationMs > 0L ? durationMs : this.timeBarDurationMs;
+        if (target > 0L) {
+            syncTimelineDuration(target);
+        }
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.setSkipSegments(this.skipSegments);
+            this.progressChapterOverlay.setVisibility(
+                    (this.timelineNodes.isEmpty() && this.skipSegments.isEmpty()) ? GONE : VISIBLE);
+        }
+        refreshTimelineRailState();
+    }
+
+    public final void clearSkipSegments() {
+        if (this.skipSegments.isEmpty()) {
+            return;
+        }
+        this.skipSegments = Collections.emptyList();
+        if (this.progressChapterOverlay != null) {
+            this.progressChapterOverlay.clearSkipSegments();
+            this.progressChapterOverlay.setVisibility(
+                    this.timelineNodes.isEmpty() ? GONE : VISIBLE);
+        }
+        refreshTimelineRailState();
+    }
+
     public final void clearHighEnergyAndChapters() {
         this.timelineNodes = Collections.emptyList();
         hideChapterNodeCard();
@@ -1350,8 +1382,11 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
             this.currentChapterPill.setVisibility(GONE);
         }
         if (this.progressChapterOverlay != null) {
-            this.progressChapterOverlay.clear();
-            this.progressChapterOverlay.setVisibility(GONE);
+            // Only node ticks belong to PBP/chapter state; independently bound
+            // skip-segment bands must survive this reset.
+            this.progressChapterOverlay.clearNodes();
+            this.progressChapterOverlay.setVisibility(
+                    this.skipSegments.isEmpty() ? GONE : VISIBLE);
         }
         if (this.highEnergyOverlay != null) {
             this.highEnergyOverlay.clear();
@@ -1413,7 +1448,8 @@ public final class MyPlayerControlView extends FrameLayout implements KoinCompon
         }
         if (this.progressChapterOverlay != null) {
             this.progressChapterOverlay.setEmphasized(targetState != HighEnergyOverlayView.DISPLAY_AMBIENT);
-            this.progressChapterOverlay.setVisibility(this.timelineNodes.isEmpty() ? GONE : VISIBLE);
+            this.progressChapterOverlay.setVisibility(
+                    (this.timelineNodes.isEmpty() && this.skipSegments.isEmpty()) ? GONE : VISIBLE);
         }
         if (targetState != HighEnergyOverlayView.DISPLAY_FOCUSED) {
             hideChapterNodeCard(!hiding);

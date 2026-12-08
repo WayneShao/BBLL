@@ -21,32 +21,48 @@ import java.util.concurrent.atomic.AtomicInteger;
  * media source start directly on that mirror.
  */
 @UnstableApi
-final class FallbackDataSourceFactory implements DataSource.Factory {
+public final class FallbackDataSourceFactory implements DataSource.Factory {
+
+    /** Notified with the exact URL that {@code open()} succeeded on. */
+    public interface OpenedUrlListener {
+        void onUrlOpened(String url);
+    }
 
     private final DataSource.Factory upstreamFactory;
     private final List<String> candidates;
     private final AtomicInteger preferredIndex = new AtomicInteger(0);
+    private final OpenedUrlListener openedUrlListener;
 
     FallbackDataSourceFactory(DataSource.Factory upstreamFactory, List<String> candidates) {
+        this(upstreamFactory, candidates, null);
+    }
+
+    FallbackDataSourceFactory(DataSource.Factory upstreamFactory, List<String> candidates,
+            OpenedUrlListener openedUrlListener) {
         this.upstreamFactory = upstreamFactory;
         this.candidates = new ArrayList<>(candidates);
+        this.openedUrlListener = openedUrlListener;
     }
 
     @Override
     public DataSource createDataSource() {
-        return new FallbackDataSource(upstreamFactory.createDataSource(), candidates, preferredIndex);
+        return new FallbackDataSource(upstreamFactory.createDataSource(), candidates,
+                preferredIndex, openedUrlListener);
     }
 
     private static final class FallbackDataSource implements DataSource {
         private final DataSource upstream;
         private final List<String> candidates;
         private final AtomicInteger preferredIndex;
+        private final OpenedUrlListener openedUrlListener;
         private boolean opened;
 
-        FallbackDataSource(DataSource upstream, List<String> candidates, AtomicInteger preferredIndex) {
+        FallbackDataSource(DataSource upstream, List<String> candidates,
+                AtomicInteger preferredIndex, OpenedUrlListener openedUrlListener) {
             this.upstream = upstream;
             this.candidates = candidates;
             this.preferredIndex = preferredIndex;
+            this.openedUrlListener = openedUrlListener;
         }
 
         @Override
@@ -59,6 +75,8 @@ final class FallbackDataSourceFactory implements DataSource.Factory {
             if (candidates.size() <= 1) {
                 long len = upstream.open(dataSpec);
                 opened = true;
+                notifyOpened(candidates.isEmpty()
+                        ? String.valueOf(dataSpec.uri) : candidates.get(0));
                 return len;
             }
             int count = candidates.size();
@@ -71,6 +89,7 @@ final class FallbackDataSourceFactory implements DataSource.Factory {
                 try {
                     long len = upstream.open(target);
                     opened = true;
+                    notifyOpened(url);
                     if (idx != start) {
                         preferredIndex.set(idx);
                         AppFileLog.info("CDN", "FALLBACK_OK idx=" + idx
@@ -113,6 +132,17 @@ final class FallbackDataSourceFactory implements DataSource.Factory {
         public void close() throws IOException {
             opened = false;
             upstream.close();
+        }
+
+        private void notifyOpened(String url) {
+            if (this.openedUrlListener == null || url == null) {
+                return;
+            }
+            try {
+                this.openedUrlListener.onUrlOpened(url);
+            } catch (RuntimeException ignored) {
+                // Listener failures must never break playback.
+            }
         }
 
         private static String safeMsg(Throwable t) {

@@ -190,6 +190,49 @@ public final class BbllMediaSources {
         return vodFactory(headers).createMediaSource(MediaItem.fromUri(url));
     }
 
+    /**
+     * Single-URL VOD media source that reports the URL actually opened by the
+     * data source (including a successful sticky first open).
+     */
+    public static MediaSource vodSource(Map<String, String> headers, String url,
+            FallbackDataSourceFactory.OpenedUrlListener listener) {
+        if (listener == null) {
+            return vodSource(headers, url);
+        }
+        if (url == null || url.isEmpty()) {
+            throw new IllegalArgumentException("url must not be empty");
+        }
+        DataSource.Factory fallback = new FallbackDataSourceFactory(
+                httpDataSourceFactory(headers), Collections.singletonList(url), listener);
+        return new DefaultMediaSourceFactory(fallback)
+                .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy())
+                .createMediaSource(MediaItem.fromUri(url));
+    }
+
+    /** Candidate-list VOD media source with failover. */
+    public static MediaSource vodSource(Map<String, String> headers, List<String> candidateUrls) {
+        return vodSource(headers, candidateUrls, null);
+    }
+
+    /**
+     * Candidate-list VOD media source that reports which candidate URL the
+     * data source actually opened, including single/sticky candidates.
+     */
+    public static MediaSource vodSource(Map<String, String> headers, List<String> candidateUrls,
+            FallbackDataSourceFactory.OpenedUrlListener listener) {
+        if (candidateUrls == null || candidateUrls.isEmpty()) {
+            throw new IllegalArgumentException("candidateUrls must not be empty");
+        }
+        if (candidateUrls.size() == 1 || !PlaybackRuntimeConfig.useUrlFailover()) {
+            return vodSource(headers, candidateUrls.get(0), listener);
+        }
+        DataSource.Factory fallback = new FallbackDataSourceFactory(
+                httpDataSourceFactory(headers), candidateUrls, listener);
+        return new DefaultMediaSourceFactory(fallback)
+                .setLoadErrorHandlingPolicy(new BbllLoadErrorHandlingPolicy())
+                .createMediaSource(MediaItem.fromUri(candidateUrls.get(0)));
+    }
+
     public static MediaSource source(Map<String, String> headers, List<String> candidateUrls) {
         if (candidateUrls == null || candidateUrls.isEmpty()) {
             throw new IllegalArgumentException("candidateUrls must not be empty");

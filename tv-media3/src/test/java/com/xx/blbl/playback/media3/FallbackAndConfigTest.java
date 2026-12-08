@@ -167,4 +167,82 @@ public class FallbackAndConfigTest {
         assertTrue("VOD candidate-list source must use BbllLoadErrorHandlingPolicy",
                 policyField.get(vodList) instanceof BbllLoadErrorHandlingPolicy);
     }
+
+    @Test
+    public void openedUrlListenerFiresForSingleCandidateAndFailover() throws Exception {
+        List<String> opened = new ArrayList<>();
+        FallbackDataSourceFactory single = new FallbackDataSourceFactory(
+                fakeMirrorFactory(),
+                Collections.singletonList("https://only.example/v.m4s"),
+                opened::add);
+        DataSource ds1 = single.createDataSource();
+        assertEquals(1024L, ds1.open(new DataSpec(Uri.parse("https://only.example/v.m4s"))));
+        assertEquals(Collections.singletonList("https://only.example/v.m4s"), opened);
+        ds1.close();
+
+        opened.clear();
+        FallbackDataSourceFactory failover = new FallbackDataSourceFactory(
+                fakeMirrorFactory(),
+                Arrays.asList("https://bad-mirror.example/v.m4s", "https://good-mirror.example/v.m4s"),
+                opened::add);
+        DataSource ds2 = failover.createDataSource();
+        assertEquals(1024L, ds2.open(new DataSpec(Uri.parse("https://bad-mirror.example/v.m4s"))));
+        assertEquals("only the URL that actually opened is reported",
+                Collections.singletonList("https://good-mirror.example/v.m4s"), opened);
+        ds2.close();
+    }
+
+    @Test
+    public void openedUrlListenerFailureDoesNotBreakOpen() throws Exception {
+        FallbackDataSourceFactory factory = new FallbackDataSourceFactory(
+                fakeMirrorFactory(),
+                Collections.singletonList("https://only.example/v.m4s"),
+                url -> {
+                    throw new IllegalStateException("listener boom");
+                });
+        DataSource ds = factory.createDataSource();
+        assertEquals(1024L, ds.open(new DataSpec(Uri.parse("https://only.example/v.m4s"))));
+        ds.close();
+    }
+
+    @Test
+    public void vodSourceListenerOverloadsReturnMediaSources() {
+        java.util.Map<String, String> headers = Collections.singletonMap("User-Agent", "BBLL-Test");
+        FallbackDataSourceFactory.OpenedUrlListener listener = url -> { };
+
+        assertNotNull(BbllMediaSources.vodSource(headers,
+                "https://upos.bilivideo.com/v.m4s", listener));
+        assertNotNull(BbllMediaSources.vodSource(headers,
+                Arrays.asList("https://upos1.bilivideo.com/v.m4s",
+                        "https://upos2.bilivideo.com/v.m4s"), listener));
+    }
+
+    private static DataSource.Factory fakeMirrorFactory() {
+        return () -> new BaseDataSource(true) {
+            private Uri current;
+
+            @Override
+            public long open(DataSpec dataSpec) throws IOException {
+                if (dataSpec.uri.toString().contains("bad-mirror")) {
+                    throw new IOException("simulated timeout");
+                }
+                current = dataSpec.uri;
+                return 1024L;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) {
+                return C.RESULT_END_OF_INPUT;
+            }
+
+            @Override
+            public Uri getUri() {
+                return current;
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+    }
 }

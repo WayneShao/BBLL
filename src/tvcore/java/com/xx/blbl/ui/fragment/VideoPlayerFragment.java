@@ -175,7 +175,20 @@ public final class VideoPlayerFragment extends Fragment {
     private boolean sleepPaused = false;
     private boolean privateSessionTouched = false;
     private final com.xx.blbl.playback.skip.SkipSegmentTracker skipTracker = new com.xx.blbl.playback.skip.SkipSegmentTracker();
-    private okhttp3.Call sponsorBlockCall = null;
+    private com.xx.blbl.player.skip.SponsorBlockClient.RequestHandle sponsorBlockHandle = null;
+    private int sponsorBlockRequestGeneration = 0;
+    /** Process-wide CDN route observations; cleared only by tests or network changes. */
+    private static final com.xx.blbl.playback.VodRouteHealth VOD_ROUTE_HEALTH =
+            new com.xx.blbl.playback.VodRouteHealth();
+    private volatile String vodRouteObservedVideoUrl;
+    private volatile String vodRouteObservedAudioUrl;
+    /** Incremented before each install builds sources; stamps opened-URL callbacks. */
+    private int vodOpenGeneration = 0;
+    private String vodRouteRecoveryFromVideoUrl;
+    private String vodRouteRecoveryFromAudioUrl;
+    private int vodRouteConfirmGeneration = -1;
+    private long vodRouteConfirmStartPositionMs = -1L;
+    private long vodRouteConfirmLastPositionMs = -1L;
     private volatile okhttp3.Call pbpCall;
     private String pbpSourceKey;
     private boolean officialPbpApplied;
@@ -277,6 +290,8 @@ public final class VideoPlayerFragment extends Fragment {
             this.stallWatchdog.onManualReloadStarted();
             this.decoderHealthWatchdog.onManualReloadStarted(android.os.SystemClock.elapsedRealtime());
             this.vodErrorRecovery.onManualReloadStarted();
+            // A manual reload invalidates any in-flight route-recovery observation.
+            resetVodRouteTracking();
         }
         markPlaybackReload(false);
         controller.reloadCurrent(session);
@@ -1555,6 +1570,8 @@ public final class VideoPlayerFragment extends Fragment {
         this.autoReloadUserSeeked = false;
         this.seamlessDecoderRebuildPending = true;
         this.autoReloadPending = true;
+        // The decoder rebuild replaces the stream; do not credit the old window.
+        resetVodRouteTracking();
         if (!reloadCurrentPlaybackInternal(true)) {
             this.autoReloadPending = false;
             this.seamlessDecoderRebuildPending = false;
@@ -1592,30 +1609,170 @@ public final class VideoPlayerFragment extends Fragment {
         }
     }
 
+    // ---- VOD route health -------------------------------------------------
+
+    static com.xx.blbl.playback.VodRouteHealth vodRouteHealthForTesting() {
+        return VOD_ROUTE_HEALTH;
+    }
+
+    static void resetVodRouteHealthForTesting() {
+        VOD_ROUTE_HEALTH.clear();
+    }
+
+    private String currentNetworkKey() {
+        try {
+            Context ctx = getContext();
+            if (ctx == null) {
+                return "default";
+            }
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager)
+                    ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) {
+                return "default";
+            }
+            android.net.Network network = manager.getActiveNetwork();
+            if (network == null) {
+                return "offline";
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                return "net:" + network.getNetworkHandle();
+            }
+            return "net:legacy";
+        } catch (Throwable ignored) {
+            return "default";
+        }
+    }
+
+    private com.xx.blbl.playback.media3.FallbackDataSourceFactory.OpenedUrlListener
+            vodOpenedListener(final boolean audio, final int expectedGeneration) {
+        return url -> {
+            if (url == null || expectedGeneration != this.vodOpenGeneration) {
+                return;
+            }
+            if (audio) {
+                this.vodRouteObservedAudioUrl = url;
+            } else {
+                this.vodRouteObservedVideoUrl = url;
+            }
+        };
+    }
+
+    private int nextVodOpenGeneration() {
+        return ++this.vodOpenGeneration;
+    }
+
+    private java.util.List<String> orderVodCandidates(java.util.List<String> candidates, String peerUrl) {
+        if (candidates == null || candidates.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        if (com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useLegacyMirrorHwCdn()) {
+            // A pinned CDN must keep the resolver order untouched.
+            return new java.util.ArrayList<>(candidates);
+        }
+        return VOD_ROUTE_HEALTH.orderCandidates(currentNetworkKey(), candidates, peerUrl);
+    }
+
+    private void resetVodRouteTracking() {
+        this.vodRouteRecoveryFromVideoUrl = null;
+        this.vodRouteRecoveryFromAudioUrl = null;
+        this.vodRouteConfirmGeneration = -1;
+        this.vodRouteConfirmStartPositionMs = -1L;
+        this.vodRouteConfirmLastPositionMs = -1L;
+    }
+
+    /** Remembers the pair that was playing when a mirror switch is triggered. */
+    private void beginVodRouteRecovery() {
+        String fromVideo = this.vodRouteObservedVideoUrl;
+        String fromAudio = this.vodRouteObservedAudioUrl;
+        resetVodRouteTracking();
+        this.vodRouteRecoveryFromVideoUrl = fromVideo;
+        this.vodRouteRecoveryFromAudioUrl = fromAudio;
+    }
+
+    /**
+     * Penalizes the failed pair only after the newly opened pair delivered
+     * {@link com.xx.blbl.playback.VodRouteHealth#CONFIRM_PLAYBACK_MS} of
+     * uninterrupted playhead advance.
+     */
+    private void maybeConfirmVodRouteRecovery(ExoPlayer player) {
+        if (player == null || this.controller.playbackType == 2) {
+            resetVodRouteTracking();
+            return;
+        }
+        String video = this.vodRouteObservedVideoUrl;
+        String audio = this.vodRouteObservedAudioUrl;
+        if (video == null || video.isEmpty()) {
+            return;
+        }
+        long position = Math.max(0L, player.getContentPosition());
+        if (this.vodRouteConfirmGeneration != this.installedSourceGeneration
+                || this.vodRouteConfirmStartPositionMs < 0L
+                || position < this.vodRouteConfirmLastPositionMs - 500L) {
+            this.vodRouteConfirmGeneration = this.installedSourceGeneration;
+            this.vodRouteConfirmStartPositionMs = position;
+            this.vodRouteConfirmLastPositionMs = position;
+            return;
+        }
+        this.vodRouteConfirmLastPositionMs = position;
+        if (position - this.vodRouteConfirmStartPositionMs
+                < com.xx.blbl.playback.VodRouteHealth.CONFIRM_PLAYBACK_MS) {
+            return;
+        }
+        String fromVideo = this.vodRouteRecoveryFromVideoUrl;
+        String fromAudio = this.vodRouteRecoveryFromAudioUrl;
+        if ((fromVideo != null && !fromVideo.isEmpty())
+                || (fromAudio != null && !fromAudio.isEmpty())) {
+            VOD_ROUTE_HEALTH.recordRecovered(currentNetworkKey(), fromVideo, fromAudio, video, audio);
+        }
+        this.vodRouteRecoveryFromVideoUrl = null;
+        this.vodRouteRecoveryFromAudioUrl = null;
+        // Start a fresh confirmation window for the pair now playing.
+        this.vodRouteConfirmGeneration = this.installedSourceGeneration;
+        this.vodRouteConfirmStartPositionMs = position;
+        this.vodRouteConfirmLastPositionMs = position;
+    }
+
     private boolean switchToNextVodMirror(ExoPlayer p, long nowMs, boolean showToast, boolean seamless) {
-        if (!hasMatchingInstalledVodSource()
-                || this.currentVideoCandidates == null || this.currentVideoCandidates.size() <= 1) {
+        int videoCount = this.currentVideoCandidates != null ? this.currentVideoCandidates.size() : 0;
+        int audioCount = this.currentAudioCandidates != null ? this.currentAudioCandidates.size() : 0;
+        int candidateCount = Math.max(videoCount, audioCount);
+        if (!hasMatchingInstalledVodSource() || candidateCount <= 1) {
             return false;
         }
         int nextOffset = this.currentMirrorOffset + 1;
-        if (nextOffset >= this.currentVideoCandidates.size()) {
+        if (nextOffset >= candidateCount) {
             return false;
         }
+        beginVodRouteRecovery();
+        this.vodRouteObservedVideoUrl = null;
+        this.vodRouteObservedAudioUrl = null;
+        int expectedGeneration = nextVodOpenGeneration();
         this.currentMirrorOffset = nextOffset;
-        java.util.ArrayList<String> rotatedVideo = new java.util.ArrayList<>(this.currentVideoCandidates.size());
-        for (int i = 0; i < this.currentVideoCandidates.size(); i++) {
-            rotatedVideo.add(this.currentVideoCandidates.get((nextOffset + i) % this.currentVideoCandidates.size()));
-        }
-        MediaSource videoSource = BbllMediaSources.source(videoRequestHeaders(), rotatedVideo);
-        MediaSource nextSource = videoSource;
-        if (this.currentAudioCandidates != null && !this.currentAudioCandidates.isEmpty()) {
-            java.util.ArrayList<String> rotatedAudio = new java.util.ArrayList<>(this.currentAudioCandidates.size());
-            int aOff = nextOffset % this.currentAudioCandidates.size();
-            for (int i = 0; i < this.currentAudioCandidates.size(); i++) {
-                rotatedAudio.add(this.currentAudioCandidates.get((aOff + i) % this.currentAudioCandidates.size()));
+        MediaSource videoSource = null;
+        if (videoCount > 0) {
+            java.util.ArrayList<String> rotatedVideo = new java.util.ArrayList<>(videoCount);
+            int vOff = videoCount > 1 ? nextOffset % videoCount : 0;
+            for (int i = 0; i < videoCount; i++) {
+                rotatedVideo.add(this.currentVideoCandidates.get((vOff + i) % videoCount));
             }
-            MediaSource audioSource = BbllMediaSources.source(videoRequestHeaders(), rotatedAudio);
-            nextSource = BbllMediaSources.merge(videoSource, audioSource);
+            videoSource = BbllMediaSources.vodSource(videoRequestHeaders(), rotatedVideo,
+                    vodOpenedListener(false, expectedGeneration));
+        }
+        MediaSource nextSource = videoSource;
+        if (audioCount > 0) {
+            java.util.ArrayList<String> rotatedAudio = new java.util.ArrayList<>(audioCount);
+            int aOff = audioCount > 1 ? nextOffset % audioCount : 0;
+            for (int i = 0; i < audioCount; i++) {
+                rotatedAudio.add(this.currentAudioCandidates.get((aOff + i) % audioCount));
+            }
+            MediaSource audioSource = BbllMediaSources.vodSource(videoRequestHeaders(), rotatedAudio,
+                    vodOpenedListener(true, expectedGeneration));
+            nextSource = videoSource != null
+                    ? BbllMediaSources.merge(videoSource, audioSource)
+                    : audioSource;
+        }
+        if (nextSource == null) {
+            return false;
         }
         long posMs = Math.max(0L, p.getContentPosition());
         float speed = p.getPlaybackParameters().speed;
@@ -1632,7 +1789,7 @@ public final class VideoPlayerFragment extends Fragment {
         } else {
             p.setPlayWhenReady(false);
         }
-        int remaining = Math.max(0, this.currentVideoCandidates.size() - nextOffset - 1);
+        int remaining = Math.max(0, candidateCount - nextOffset - 1);
         this.installedSourceGeneration++;
         this.stallWatchdog.onAutoRebuildInstalled(nowMs, remaining);
         this.vodErrorRecovery.onSourceInstalled(nowMs, remaining);
@@ -1680,21 +1837,30 @@ public final class VideoPlayerFragment extends Fragment {
         if (vidCands.isEmpty()) {
             vidCands = java.util.Collections.singletonList(videoUrl);
         }
-        MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), vidCands);
+        uVar.resetVodRouteTracking();
+        uVar.vodRouteObservedVideoUrl = null;
+        uVar.vodRouteObservedAudioUrl = null;
+        int expectedGeneration = uVar.nextVodOpenGeneration();
+        java.util.List<String> orderedVid = uVar.orderVodCandidates(vidCands, strE);
+        MediaSource abstractC0942aB = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
+                orderedVid, uVar.vodOpenedListener(false, expectedGeneration));
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
         java.util.List<String> audCands = eVar.audioCandidateUrls(strE);
         if (audCands.isEmpty()) {
             audCands = java.util.Collections.singletonList(strE);
         }
-        uVar.currentVideoCandidates = vidCands;
-        uVar.currentAudioCandidates = audCands;
+        java.util.List<String> orderedAud = uVar.orderVodCandidates(audCands,
+                orderedVid.isEmpty() ? videoUrl : orderedVid.get(0));
+        uVar.currentVideoCandidates = orderedVid;
+        uVar.currentAudioCandidates = orderedAud;
         uVar.currentMirrorOffset = 0;
         uVar.onManualReloadSettled();
         long switchNow = android.os.SystemClock.elapsedRealtime();
         uVar.installedSourceGeneration++;
         uVar.stallWatchdog.onNewTitleInstalled(switchNow, false, vidCands.size());
         uVar.vodErrorRecovery.onNewTitleInstalled(switchNow, false, vidCands.size());
-        MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
+        MediaSource abstractC0942aB2 = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
+                orderedAud, uVar.vodOpenedListener(true, expectedGeneration));
         kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
         ExoPlayer f8 = uVar.player;
         if (f8 != null) {
@@ -1784,8 +1950,10 @@ public final class VideoPlayerFragment extends Fragment {
                 if (vidCands.isEmpty()) {
                     vidCands = java.util.Collections.singletonList(videoUrl);
                 }
-                MediaSource abstractC0942aB = BbllMediaSources.source(uVar.videoRequestHeaders(), vidCands);
-                kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
+                uVar.resetVodRouteTracking();
+                uVar.vodRouteObservedVideoUrl = null;
+                uVar.vodRouteObservedAudioUrl = null;
+                int expectedGeneration = uVar.nextVodOpenGeneration();
                 String strE = eVar.selectDashAudioUrl();
                 java.util.List<String> audCands = java.util.Collections.emptyList();
                 if (strE != null) {
@@ -1794,8 +1962,14 @@ public final class VideoPlayerFragment extends Fragment {
                         audCands = java.util.Collections.singletonList(strE);
                     }
                 }
-                uVar.currentVideoCandidates = vidCands;
-                uVar.currentAudioCandidates = audCands;
+                java.util.List<String> orderedVid = uVar.orderVodCandidates(vidCands, strE);
+                MediaSource abstractC0942aB = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
+                        orderedVid, uVar.vodOpenedListener(false, expectedGeneration));
+                kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
+                java.util.List<String> orderedAud = uVar.orderVodCandidates(audCands,
+                        orderedVid.isEmpty() ? videoUrl : orderedVid.get(0));
+                uVar.currentVideoCandidates = orderedVid;
+                uVar.currentAudioCandidates = orderedAud;
                 uVar.currentMirrorOffset = 0;
                 uVar.onManualReloadSettled();
                 long switchNow = android.os.SystemClock.elapsedRealtime();
@@ -1822,7 +1996,8 @@ public final class VideoPlayerFragment extends Fragment {
                     }
                     return;
                 }
-                MediaSource abstractC0942aB2 = BbllMediaSources.source(uVar.videoRequestHeaders(), audCands);
+                MediaSource abstractC0942aB2 = BbllMediaSources.vodSource(uVar.videoRequestHeaders(),
+                        orderedAud, uVar.vodOpenedListener(true, expectedGeneration));
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
                 ExoPlayer f12 = uVar.player;
                 if (f12 != null) {
@@ -2515,13 +2690,22 @@ public final class VideoPlayerFragment extends Fragment {
                     videoCandidates.remove(str);
                     videoCandidates.add(0, str);
                 }
-                this.currentVideoCandidates = videoCandidates;
-                abstractC0942aB = BbllMediaSources.source(videoRequestHeaders(), videoCandidates);
-                kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 strE = eVar.selectDashAudioUrl();
-                if (strE != null) {
-                    this.currentAudioCandidates = eVar.audioCandidateUrls(strE);
-                }
+                java.util.List<String> audioCandidates = strE != null
+                        ? eVar.audioCandidateUrls(strE)
+                        : java.util.Collections.<String>emptyList();
+                java.util.List<String> orderedVideo = orderVodCandidates(videoCandidates, strE);
+                java.util.List<String> orderedAudio = orderVodCandidates(audioCandidates,
+                        orderedVideo.isEmpty() ? str : orderedVideo.get(0));
+                this.currentVideoCandidates = orderedVideo;
+                this.currentAudioCandidates = orderedAudio;
+                resetVodRouteTracking();
+                this.vodRouteObservedVideoUrl = null;
+                this.vodRouteObservedAudioUrl = null;
+                int expectedGeneration = nextVodOpenGeneration();
+                abstractC0942aB = BbllMediaSources.vodSource(videoRequestHeaders(), orderedVideo,
+                        vodOpenedListener(false, expectedGeneration));
+                kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB, "createMediaSource(...)");
                 com.xx.blbl.playback.diagnostics.AppFileLog.info("PLAY",
                         "T4_TRACK_SELECT targetQn=" + targetQn
                                 + " actualQn=" + dashMediaModel.getId()
@@ -2581,8 +2765,9 @@ public final class VideoPlayerFragment extends Fragment {
                 this.playerView.releaseTempSpeed();
             }
             if (plan.source == DashPlaybackFlow.Source.MERGED) {
-                MediaSource abstractC0942aB2 = BbllMediaSources.source(
-                        videoRequestHeaders(), eVar.audioCandidateUrls(strE));
+                MediaSource abstractC0942aB2 = BbllMediaSources.vodSource(
+                        videoRequestHeaders(), this.currentAudioCandidates,
+                        vodOpenedListener(true, nextVodOpenGeneration()));
                 kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB2, "createMediaSource(...)");
                 ExoPlayer player = this.player;
                 if (player != null) {
@@ -2620,7 +2805,8 @@ public final class VideoPlayerFragment extends Fragment {
                     java.util.List<String> segUrls = com.xx.blbl.playback.PlaybackCdn.candidateUrls(videoSegmentModel);
                     MediaSource abstractC0942aB3 = segUrls.isEmpty()
                             ? BbllMediaSources.vodSource(videoRequestHeaders(), videoSegmentModel.getUrl())
-                            : BbllMediaSources.source(videoRequestHeaders(), segUrls);
+                            : BbllMediaSources.vodSource(videoRequestHeaders(), segUrls,
+                                    vodOpenedListener(false, nextVodOpenGeneration()));
                     kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue(abstractC0942aB3, "createMediaSource(...)");
                     arrayList6.add(BbllMediaSources.clipSegment(abstractC0942aB3, videoSegmentModel.getLength()));
                 }
@@ -2968,16 +3154,66 @@ public final class VideoPlayerFragment extends Fragment {
             if (this.playerView != null) {
                 this.playerView.setSkipSummary(com.xx.blbl.player.skip.SkipPreferences.formatMenuSummary(ctx));
             }
-            maybeFetchSponsorBlockForCurrentSource();
+            if (com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx)
+                    == com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF) {
+                cancelSponsorBlockCall();
+                this.skipTracker.replaceSponsorSegments(this.skipTracker.getSourceKey(),
+                        java.util.Collections.emptyList());
+                if (this.playerView != null) {
+                    this.playerView.hideSkipPrompt();
+                }
+            } else {
+                maybeFetchSponsorBlockForCurrentSource();
+            }
+            publishVisibleSkipSegments();
         });
     }
 
     private void cancelSponsorBlockCall() {
-        okhttp3.Call call = this.sponsorBlockCall;
-        this.sponsorBlockCall = null;
-        if (call != null) {
-            call.cancel();
+        this.sponsorBlockRequestGeneration++;
+        com.xx.blbl.player.skip.SponsorBlockClient.RequestHandle handle = this.sponsorBlockHandle;
+        this.sponsorBlockHandle = null;
+        if (handle != null) {
+            handle.cancel();
         }
+    }
+
+    /**
+     * Feeds the lower seek bar overlay with the segments the two skip modes
+     * currently allow. Official OP/ED only show while the OP/ED mode is on and
+     * community kinds only while SponsorBlock is on, so switching a mode off
+     * removes its bands immediately.
+     */
+    private void publishVisibleSkipSegments() {
+        com.xx.blbl.ui.view.exoplayer.MyPlayerView view = this.playerView;
+        if (view == null) {
+            return;
+        }
+        Context ctx = getContext();
+        if (ctx == null || this.controller.playbackType == 2) {
+            view.clearSkipSegments();
+            return;
+        }
+        int opEdMode = com.xx.blbl.player.skip.SkipPreferences.getOpEdMode(ctx);
+        int sbMode = com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockMode(ctx);
+        boolean opEdEnabled = opEdMode != com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF;
+        boolean sbEnabled = sbMode != com.xx.blbl.playback.skip.SkipSegmentTracker.MODE_OFF;
+        java.util.List<com.xx.blbl.playback.skip.SkipSegment> visible = new java.util.ArrayList<>();
+        for (com.xx.blbl.playback.skip.SkipSegment segment : this.skipTracker.segmentsSnapshot()) {
+            if (segment == null || segment.kind == null) {
+                continue;
+            }
+            boolean official = segment.kind.isOfficialOpEd();
+            if (official ? opEdEnabled : sbEnabled) {
+                visible.add(segment);
+            }
+        }
+        long durationMs = currentTitleDurationMs(this.controller.installedPlayInfo);
+        if (visible.isEmpty() || durationMs <= 0L) {
+            view.clearSkipSegments();
+            return;
+        }
+        view.setSkipSegments(visible, durationMs);
     }
 
     private void bindSkipSegmentsForInstalledSource(PlayInfoModel info, com.xx.blbl.ui.view.seekpreview.SeekPreviewRequestToken req) {
@@ -3003,6 +3239,7 @@ public final class VideoPlayerFragment extends Fragment {
         if (this.controller.playbackType == 0 && bvid != null && !bvid.isEmpty()) {
             maybeFetchSponsorBlock(sourceKey, bvid, cid);
         }
+        publishVisibleSkipSegments();
     }
 
     private void maybeFetchSponsorBlockForCurrentSource() {
@@ -3024,17 +3261,32 @@ public final class VideoPlayerFragment extends Fragment {
             return;
         }
         cancelSponsorBlockCall();
-        this.sponsorBlockCall = com.xx.blbl.player.skip.SponsorBlockClient.fetch(bvid, cid, segments -> {
-            this.mainHandler.post(() -> {
-                if (!isAdded()) return;
-                this.skipTracker.attachSegmentsIfCurrent(expectedSourceKey, segments);
-            });
-        });
+        final int generation = this.sponsorBlockRequestGeneration;
+        String serverUrl = com.xx.blbl.player.skip.SkipPreferences.getSponsorBlockServerUrl(ctx);
+        this.sponsorBlockHandle = com.xx.blbl.player.skip.SponsorBlockClient.fetch(
+                bvid, cid, serverUrl, segments -> {
+                    this.mainHandler.post(() -> {
+                        if (!isAdded()
+                                || generation != this.sponsorBlockRequestGeneration
+                                || !expectedSourceKey.equals(this.skipTracker.getSourceKey())) {
+                            return;
+                        }
+                        this.sponsorBlockHandle = null;
+                        if (this.skipTracker.replaceSponsorSegments(expectedSourceKey, segments)) {
+                            publishVisibleSkipSegments();
+                        }
+                    });
+                });
     }
 
     private void evaluateSkipSegments(ExoPlayer player) {
         Context ctx = getContext();
         if (ctx == null || this.controller.playbackType == 2 || this.controller.isInteractiveVideo) {
+            // Live/interactive content has no timed skip ranges: hide any bands a
+            // previous VOD title left behind.
+            if (this.playerView != null) {
+                this.playerView.clearSkipSegments();
+            }
             return;
         }
         int opEdMode = com.xx.blbl.player.skip.SkipPreferences.getOpEdMode(ctx);
@@ -3096,6 +3348,8 @@ public final class VideoPlayerFragment extends Fragment {
 
     private void seekToTitlePosition(ExoPlayer player, long[] durations, long targetMs) {
         long clamped = Math.max(0L, targetMs);
+        // A seek breaks the "sustained advance" window used to confirm a route.
+        resetVodRouteTracking();
         if (durations != null && durations.length > 1) {
             int idx = 0;
             long remaining = clamped;
@@ -3782,12 +4036,14 @@ public final class VideoPlayerFragment extends Fragment {
             handleDecoderHealthTick(player);
         }
         if (player == null || !player.isPlaying()) {
+            resetVodRouteTracking();
             this.mainHandler.postDelayed(this.progressUpdateTask, 500L);
             return;
         }
         com.xx.blbl.player.PlaybackController eVar = this.controller;
         if (eVar.playbackType != 2) {
             this.vodErrorRecovery.onPlaybackProgressObserved(Math.max(0L, player.getContentPosition()));
+            maybeConfirmVodRouteRecovery(player);
         }
         if (eVar.showBottomProgressBar) {
             ProgressBar progressBar = this.bottomProgressBar;
@@ -4092,6 +4348,12 @@ public final class VideoPlayerFragment extends Fragment {
         this.resumeRestartDeadlineMs = 0L;
         cancelSponsorBlockCall();
         this.skipTracker.clear();
+        resetVodRouteTracking();
+        this.vodRouteObservedVideoUrl = null;
+        this.vodRouteObservedAudioUrl = null;
+        if (this.playerView != null) {
+            this.playerView.clearSkipSegments();
+        }
         com.xx.blbl.ui.adapter.video.RelatedVideoAdapter hVar = this.relatedAdapter;
         if (hVar != null) {
             hVar.items.clear();

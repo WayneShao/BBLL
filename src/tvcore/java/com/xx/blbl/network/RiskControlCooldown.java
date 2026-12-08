@@ -101,7 +101,6 @@ public final class RiskControlCooldown {
                 || host.contains("bilivideo.com")
                 || host.contains("bilivideo.cn")
                 || host.contains("hdslb.com")
-                || host.contains("bsbsb.top")
                 || path.contains("/x/player/videoshot")
                 || path.contains("/x/web-interface/nav")
                 || path.contains("/x/v2/dm/")) {

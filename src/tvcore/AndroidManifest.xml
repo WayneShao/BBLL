@@ -70,6 +70,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths"/>
         </provider>
+        <receiver
+            android:name="com.xx.blbl.update.UpdateInstallReceiver"
+            android:exported="false"/>
+        <receiver
+            android:name="com.xx.blbl.update.UpdatePackageReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <activity
             android:theme="@style/Theme.Blbl.NoActionBar"
             android:label="@string/app_name"

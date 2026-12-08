@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -20,7 +21,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import com.xx.blbl.BuildConfig
 import com.xx.blbl.platform.Presentation
-import java.io.File
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -43,6 +43,7 @@ class AppUpdater @JvmOverloads constructor(
     private val installedVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
     private val installedVersionName: String = BuildConfig.VERSION_NAME,
     private val variantKey: String = BuildConfig.UPDATE_VARIANT,
+    private val sessionInstaller: InstallSessionStager = UpdateSessionInstaller(activity),
 ) {
     private val variant: UpdateVariant = UpdateVariant.fromKey(variantKey)
     private val main = Handler(Looper.getMainLooper())
@@ -50,7 +51,7 @@ class AppUpdater @JvmOverloads constructor(
         Thread(runnable, "bbll-app-updater").apply { isDaemon = true }
     }
     private val preferences = activity.getSharedPreferences(PREFS_NAME, Activity.MODE_PRIVATE)
-    private val apk = File(activity.cacheDir, "updates/update.apk")
+    private val apk = UpdateCache.apk(activity)
 
     private var task: Future<*>? = null
     private var generation = 0
@@ -65,6 +66,12 @@ class AppUpdater @JvmOverloads constructor(
     private var status = "当前版本 $installedVersionName（${variant.displayName}）"
     private var retryAfter = 0L
     private var promptedCode = 0L
+    private var lastPendingConfirmation: Intent? = null
+    private var lastTerminalStatus: Int? = null
+
+    private val installListener = UpdateInstallState.Listener { state ->
+        onInstallStateChanged(state)
+    }
 
     val showing: Boolean get() = dialog?.isShowing == true
 
@@ -102,6 +109,10 @@ class AppUpdater @JvmOverloads constructor(
 
     fun resume() {
         active = true
+        // Track the pending confirmation we already know about so returning from
+        // the system installer does not re-open the dialog on every resume.
+        lastPendingConfirmation = UpdateInstallState.snapshot().pendingConfirmationIntent
+        UpdateInstallState.attach(installListener)
         main.removeCallbacks(poll)
         main.postDelayed(poll, STARTUP_DELAY_MS)
         if (permissionRequested) {
@@ -117,6 +128,7 @@ class AppUpdater @JvmOverloads constructor(
 
     fun pause() {
         active = false
+        UpdateInstallState.detach(installListener)
         main.removeCallbacks(poll)
         interrupt()
         dialog?.dismiss()
@@ -239,9 +251,13 @@ class AppUpdater @JvmOverloads constructor(
             preferences.getLong(KEY_DEFERRED_UNTIL, 0L) > System.currentTimeMillis()
 
     private fun renderActions() {
+        val update = available
+        val awaitingConfirmation = update != null &&
+            UpdateInstallState.isPendingConfirmation(update.versionCode)
         dialog?.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
             text = when {
                 busy -> "处理中…"
+                awaitingConfirmation -> "打开安装确认"
                 ready -> "安装新版"
                 available != null -> "下载新版"
                 else -> "检查更新"
@@ -394,36 +410,123 @@ class AppUpdater @JvmOverloads constructor(
     private fun install() {
         val update = available ?: return
         if (busy || !active || !ready) return
-        work({ validateApk(update) }) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canInstallPackages()) {
+            permissionRequested = true
             try {
-                if (!canInstallPackages() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    permissionRequested = true
-                    activity.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:${activity.packageName}"),
-                        ),
-                    )
-                } else {
-                    permissionRequested = false
-                    val uri = FileProvider.getUriForFile(
-                        activity,
-                        "${activity.packageName}.updates",
-                        apk,
-                    )
-                    activity.startActivity(
-                        Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            .apply { clipData = ClipData.newRawUri("更新安装包", uri) },
-                    )
-                    updateStatus("已交给系统安装器，请在系统页面确认安装")
-                }
+                activity.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${activity.packageName}"),
+                    ),
+                )
             } catch (_: Exception) {
                 permissionRequested = false
                 updateStatus("设备未提供安装或授权入口，请通过系统文件管理器安装新版")
             }
+            return
         }
+        permissionRequested = false
+        // A session may already be waiting for the system confirmation dialog;
+        // reopening it is cheaper and never re-downloads or re-stages the APK.
+        if (launchPendingConfirmation(update.versionCode)) return
+        work({
+            validateApk(update)
+            try {
+                sessionInstaller.stageAndCommit(apk, update.versionCode)
+                InstallHandoff(sessionOk = true, reason = null)
+            } catch (e: Exception) {
+                // Pre-commit failure: keep the verified APK and use the
+                // FileProvider handoff that OEM installers understand.
+                InstallHandoff(sessionOk = false, reason = e.message)
+            }
+        }) { handoff ->
+            if (handoff.sessionOk) {
+                updateStatus("已交给系统安装器，请在系统页面确认安装")
+            } else if (launchFileProviderFallback()) {
+                val reason = handoff.reason?.take(40)
+                updateStatus(
+                    if (reason.isNullOrBlank()) {
+                        "系统安装会话不可用，已改用文件方式打开安装包"
+                    } else {
+                        "系统安装会话不可用，已改用文件方式打开安装包（$reason）"
+                    },
+                )
+            } else {
+                updateStatus("设备未提供安装或授权入口，请通过系统文件管理器安装新版")
+            }
+        }
+    }
+
+    private data class InstallHandoff(val sessionOk: Boolean, val reason: String?)
+
+    /** Launches the system confirmation only when foreground and not playing. */
+    private fun launchPendingConfirmation(versionCode: Long): Boolean {
+        val confirmation = UpdateInstallState.pendingConfirmation(versionCode) ?: return false
+        if (!active || !idle()) return false
+        return try {
+            activity.startActivity(confirmation)
+            updateStatus("请在系统页面确认安装")
+            true
+        } catch (_: Exception) {
+            updateStatus("请点击“安装新版”重新打开系统安装确认")
+            false
+        }
+    }
+
+    /** Legacy FileProvider handoff, used when a session cannot be committed. */
+    private fun launchFileProviderFallback(): Boolean = try {
+        val uri = FileProvider.getUriForFile(
+            activity,
+            "${activity.packageName}.updates",
+            apk,
+        )
+        activity.startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .apply { clipData = ClipData.newRawUri("更新安装包", uri) },
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun onInstallStateChanged(state: UpdateInstallState.Snapshot) {
+        state.statusMessage?.takeIf { it.isNotBlank() }?.let { updateStatus(it) }
+        // Only react when a session actually reaches a terminal state; the
+        // snapshot keeps repeating it until a new session starts.
+        val terminal = state.terminalStatus
+        if (terminal != lastTerminalStatus) {
+            lastTerminalStatus = terminal
+            when (terminal) {
+                PackageInstaller.STATUS_SUCCESS -> {
+                    // Installed: the receiver deleted the staged APK, so a
+                    // stale "安装新版" must not offer a missing file.
+                    ready = false
+                    available = null
+                    promptedCode = 0L
+                }
+                PackageInstaller.STATUS_FAILURE_INVALID -> {
+                    // Corrupt package removed: offer a fresh download.
+                    ready = false
+                    retryAfter = 0L
+                }
+            }
+        }
+        val pending = state.pendingConfirmationIntent
+        val update = available
+        if (pending == null) {
+            lastPendingConfirmation = null
+        } else {
+            val fresh = pending !== lastPendingConfirmation
+            lastPendingConfirmation = pending
+            if (fresh && update != null && state.expectedVersionCode == update.versionCode) {
+                // Silently suppressed while video is playing; the dialog button
+                // ("打开安装确认") stays available for a manual launch.
+                launchPendingConfirmation(update.versionCode)
+            }
+        }
+        renderActions()
     }
 
     companion object {

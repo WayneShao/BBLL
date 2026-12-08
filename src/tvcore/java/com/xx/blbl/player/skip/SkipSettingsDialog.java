@@ -66,6 +66,7 @@ public final class SkipSettingsDialog {
             SkipPreferences.setSponsorBlockMode(context, mode);
             if (onChanged != null) onChanged.run();
         });
+        addServerRow(root, context, onChanged);
 
         LinearLayout footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -102,6 +103,112 @@ public final class SkipSettingsDialog {
 
     private interface ModeSelect {
         void onMode(int mode);
+    }
+
+    private interface ServerChanged {
+        void onServer(Context context, String raw);
+    }
+
+    private static void addServerRow(LinearLayout parent, Context context, Runnable onChanged) {
+        TextView header = label(context, context.getString(R.string.skip_server_row_title), 15, R.color.textColor);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hLp.topMargin = dp(context, 14);
+        parent.addView(header, hLp);
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rLp.topMargin = dp(context, 8);
+
+        TextView value = chip(context, serverLabel(context));
+        value.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(value, valueLp);
+
+        TextView edit = chip(context, context.getString(R.string.skip_server_edit));
+        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        editLp.setMarginStart(dp(context, 8));
+        row.addView(edit, editLp);
+        parent.addView(row, rLp);
+
+        edit.setOnClickListener(v -> showServerDialog(context, (ctx, raw) -> {
+            value.setText(serverLabel(context));
+            if (onChanged != null) onChanged.run();
+        }));
+        value.setOnClickListener(v -> showServerDialog(context, (ctx, raw) -> {
+            value.setText(serverLabel(context));
+            if (onChanged != null) onChanged.run();
+        }));
+    }
+
+    private static String serverLabel(Context context) {
+        String current = SkipPreferences.getSponsorBlockServerUrl(context);
+        return current.isEmpty() ? context.getString(R.string.skip_server_default) : current;
+    }
+
+    private static void showServerDialog(Context context, ServerChanged callback) {
+        final android.widget.EditText input = new android.widget.EditText(context);
+        input.setHint(R.string.skip_server_default);
+        input.setSingleLine(true);
+        input.setText(SkipPreferences.getSponsorBlockServerUrl(context));
+        input.setSelectAllOnFocus(true);
+
+        final TextView error = label(context, context.getString(R.string.skip_server_invalid), 12,
+                android.R.color.holo_red_light);
+        error.setVisibility(android.view.View.GONE);
+
+        TextView note = label(context, context.getString(R.string.skip_server_dialog_hint), 12,
+                R.color.subTextColor);
+
+        int pad = dp(context, 16);
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, dp(context, 8), pad, dp(context, 4));
+        box.addView(note);
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputLp.topMargin = dp(context, 8);
+        box.addView(input, inputLp);
+        LinearLayout.LayoutParams errorLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        errorLp.topMargin = dp(context, 6);
+        box.addView(error, errorLp);
+
+        final androidx.appcompat.app.AlertDialog dialog =
+                new androidx.appcompat.app.AlertDialog.Builder(context)
+                        .setTitle(R.string.skip_server_dialog_title)
+                        .setView(box)
+                        .setPositiveButton(R.string.confirm, null)
+                        .setNeutralButton(R.string.skip_server_reset, (d, w) -> {
+                            SkipPreferences.setSponsorBlockServerUrl(context, "");
+                            callback.onServer(context, "");
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .create();
+        dialog.setOnShowListener(d -> {
+            android.widget.Button positive = dialog.getButton(
+                    androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
+            if (positive == null) {
+                return;
+            }
+            positive.setOnClickListener(v -> {
+                String raw = input.getText().toString();
+                String normalized = SponsorBlockClient.normalizeServerUrl(raw);
+                if (normalized == null) {
+                    error.setVisibility(android.view.View.VISIBLE);
+                    return;
+                }
+                SkipPreferences.setSponsorBlockServerUrl(context, normalized);
+                callback.onServer(context, normalized);
+                dialog.dismiss();
+            });
+            input.requestFocus();
+        });
+        Presentation.show(dialog);
     }
 
     private static TextView[] addModeRow(LinearLayout parent, Context context, int titleRes,

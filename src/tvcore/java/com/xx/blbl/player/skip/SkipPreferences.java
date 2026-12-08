@@ -11,6 +11,7 @@ public final class SkipPreferences {
     public static final String FILE = "BLBL";
     public static final String KEY_OPED_MODE = "skipOpEdMode";
     public static final String KEY_SPONSORBLOCK_MODE = "sponsorBlockMode";
+    public static final String KEY_SPONSORBLOCK_SERVER_URL = "sponsorBlockServerUrl";
 
     private SkipPreferences() {
     }
@@ -31,6 +32,29 @@ public final class SkipPreferences {
     public static void setSponsorBlockMode(Context context, int mode) {
         if (context == null) return;
         prefs(context).edit().putInt(KEY_SPONSORBLOCK_MODE, sanitize(mode)).apply();
+    }
+
+    /**
+     * Raw stored server URL. Always normalized: {@code ""} means "use the
+     * built-in mirrors", an invalid stored value also degrades to {@code ""}.
+     */
+    public static String getSponsorBlockServerUrl(Context context) {
+        if (context == null) return "";
+        String raw;
+        try {
+            raw = prefs(context).getString(KEY_SPONSORBLOCK_SERVER_URL, "");
+        } catch (ClassCastException ignored) {
+            return "";
+        }
+        String normalized = SponsorBlockClient.normalizeServerUrl(raw);
+        return normalized != null ? normalized : "";
+    }
+
+    public static void setSponsorBlockServerUrl(Context context, String raw) {
+        if (context == null) return;
+        String normalized = SponsorBlockClient.normalizeServerUrl(raw);
+        String stored = normalized != null ? normalized : "";
+        prefs(context).edit().putString(KEY_SPONSORBLOCK_SERVER_URL, stored).apply();
     }
 
     public static int sanitize(int mode) {

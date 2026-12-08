@@ -362,8 +362,8 @@ android {
         applicationId 'com.xx.blbl'
         minSdk 21
         targetSdk 35
-        versionCode 134
-        versionName '1.5.12'
+        versionCode 135
+        versionName '1.5.13'
         // AppController extends MultiDexApplication.
         multiDexEnabled true
         buildConfigField 'String', 'UPDATE_TOKEN', groovy.json.JsonOutput.toJson(updateToken)

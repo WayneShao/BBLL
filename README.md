@@ -13,6 +13,17 @@ BBLL 第三方电视客户端的源码维护版。`main` 直接编译应用代�
 
 覆盖安装需包名和签名均相同。安装器若提示签名不兼容，不要为了更新而卸载并丢失本机数据。
 
+## 偶发闪退：取回崩溃日志
+
+含此功能的版本会在 Java/Kotlin 未捕获异常到达应用的默认异常处理器时，将堆栈同步保存到本机。无需打开播放日志，也不用再次触发闪退。先不要卸载或清除应用数据。
+
+- 普通电视：`/sdcard/Android/data/com.xx.blbl/files/crash-reports/`
+- RayNeo X3 Pro：`/sdcard/Android/data/com.wayneshao.bbll/files/crash-reports/`
+
+按闪退时间找 `crash-*.log`。每份上限为 64 KiB，每个目录保留最近 4 份。用 `adb -s <设备序列号> pull <上述目录> ./bbll-crash-reports` 可从允许读取该目录的设备复制日志，无需启动应用。外部目录不可写时，日志会尝试保存到应用私有的 `files/crash-reports/`，普通发行版的 ADB 一般不能读取该私有目录。
+
+日志记录异常类型和调用栈，不记录异常消息、按键、页面切换或账号信息。写入后交回原有异常处理器，不尝试继续运行或自动重启。此功能不回溯旧版本，也不能捕获原生信号、ANR 或系统直接杀进程。
+
 ## 从源码构建
 
 使用 JDK 17、Gradle 8.14.3、Python 3 和 Android SDK Platform 35 / Build Tools 35。设置 `JAVA_HOME`、`ANDROID_HOME`，并确认 `gradle` 和 `python` 在 PATH 中。首次构建需要联网下载声明的依赖。

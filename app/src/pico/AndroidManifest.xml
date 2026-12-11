@@ -12,4 +12,20 @@
 
   A second <meta-data> with either name is rejected by the manifest merger.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!--
+          Bind the existing 2D launcher activity as PICO Spatial SDK's default
+          native WindowContainer so SpatialContainerManager registers it cleanly
+          on cold start instead of throwing and falling back to a synthetic
+          container. Keeping this on the manifest activity (rather than a
+          Compose DefaultWindowContainer) leaves MainActivity's View/Fragment
+          hierarchy untouched.
+        -->
+        <activity android:name="com.xx.blbl.ui.MainActivity">
+            <meta-data
+                android:name="pico.spatial.windowcontainer.id"
+                android:value="bbll_main_window" />
+        </activity>
+    </application>
+</manifest>

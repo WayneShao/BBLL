@@ -94,6 +94,7 @@ PICO_SPATIAL_PREFIX = "Lcom/pico/spatial/"
 PICO_REQUIRED_CLASSES = ("Lcom/xx/blbl/pico/PicoRuntime;",)
 
 PICO_MANIFEST_METADATA = "pico.spatial.isspatial"
+PICO_WINDOW_CONTAINER_METADATA = "pico.spatial.windowcontainer.id"
 
 RAYNEO_REQUIRED_CLASSES = (
     "Lcom/xx/blbl/rayneo/MainStereoRenderer;",
@@ -412,6 +413,7 @@ def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) ->
     found_variant = None
     found_mercury_app = None
     found_isspatial = None
+    found_window_container_id = None
     found_provider_authority = None
 
     cur_tag = None
@@ -440,6 +442,8 @@ def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) ->
                 found_isspatial = meta_value_is_true(
                     vm_str.group(1) if vm_str else None, line
                 )
+            if vm_str and cur_meta_name == PICO_WINDOW_CONTAINER_METADATA:
+                found_window_container_id = vm_str.group(1)
         elif cur_tag == "provider":
             nm = re.search(r'android:name\(0x[0-9a-f]+\)="([^"]+)"', line)
             if nm:
@@ -467,11 +471,22 @@ def check_update_manifest(manifest_tree: str, flavor: str, expected_pkg: str) ->
                 f"pico: missing manifest meta-data {PICO_MANIFEST_METADATA}=true "
                 f"(got {found_isspatial!r})"
             )
-    elif found_isspatial is not None:
-        problems.append(
-            f"{flavor}: forbidden manifest meta-data {PICO_MANIFEST_METADATA} present "
-            f"({found_isspatial!r})"
-        )
+        if not found_window_container_id:
+            problems.append(
+                f"pico: missing manifest meta-data {PICO_WINDOW_CONTAINER_METADATA} "
+                f"on launcher activity"
+            )
+    else:
+        if found_isspatial is not None:
+            problems.append(
+                f"{flavor}: forbidden manifest meta-data {PICO_MANIFEST_METADATA} present "
+                f"({found_isspatial!r})"
+            )
+        if found_window_container_id is not None:
+            problems.append(
+                f"{flavor}: forbidden manifest meta-data {PICO_WINDOW_CONTAINER_METADATA} present "
+                f"({found_window_container_id!r})"
+            )
     if found_provider_authority != expected_authority:
         problems.append(
             f"{flavor}: FileProvider authorities={found_provider_authority!r}, expected {expected_authority!r}"

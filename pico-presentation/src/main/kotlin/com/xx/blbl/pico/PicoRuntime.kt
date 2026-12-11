@@ -31,6 +31,12 @@ import kotlinx.coroutines.launch as launchCoroutine
  * Spatial runtime; failures are contained in [runCatching] and logged.
  */
 object PicoRuntime {
+    /**
+     * Manifest-bound default native 2D window container id on `MainActivity`
+     * (`pico.spatial.windowcontainer.id` in `app/src/pico/AndroidManifest.xml`).
+     */
+    const val MAIN_WINDOW_CONTAINER_ID = "bbll_main_window"
+
     /** Id of the spatial stage declared by [onApplicationCreate]. */
     const val FOLLOW_STAGE_ID = "bbll_follow_stage"
 

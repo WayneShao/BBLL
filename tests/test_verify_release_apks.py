@@ -30,7 +30,14 @@ def badging(pkg, version_code="136", version_name="1.5.14", min_sdk="21", label=
     )
 
 
-def manifest_tree(variant, pkg, mercury=None, isspatial=None, with_provider=True):
+def manifest_tree(
+    variant,
+    pkg,
+    mercury=None,
+    isspatial=None,
+    window_container_id=None,
+    with_provider=True,
+):
     """Synthetic ``aapt2 dump xmltree`` output."""
     lines = [
         "N: android=http://schemas.android.com/apk/res/android (line=1)",
@@ -58,6 +65,12 @@ def manifest_tree(variant, pkg, mercury=None, isspatial=None, with_provider=True
                 if isspatial
                 else "    A: http://schemas.android.com/apk/res/android:value(0x01010024)=(type 0x12)0x0"
             ),
+        ]
+    if window_container_id is not None:
+        lines += [
+            "  E: meta-data (line=16)",
+            '    A: http://schemas.android.com/apk/res/android:name(0x01010003)="pico.spatial.windowcontainer.id" (Raw: "pico.spatial.windowcontainer.id")',
+            f'    A: http://schemas.android.com/apk/res/android:value(0x01010024)="{window_container_id}" (Raw: "{window_container_id}")',
         ]
     if with_provider:
         lines += [
@@ -143,7 +156,12 @@ class ManifestGateTest(unittest.TestCase):
         self.assertTrue(any("com.rayneo.mercury.app" in p for p in problems), problems)
 
     def test_pico_manifest_requires_isspatial_and_variant(self):
-        good = manifest_tree("pico", "com.wayneshao.bbll.pico", isspatial=True)
+        good = manifest_tree(
+            "pico",
+            "com.wayneshao.bbll.pico",
+            isspatial=True,
+            window_container_id="bbll_main_window",
+        )
         self.assertEqual(verify.check_update_manifest(good, "pico", "com.wayneshao.bbll.pico"), [])
 
         # PICO core-6.3.4 AAR declares android:value="1" which aapt2 emits as type 0x10 integer 0x1.
@@ -154,21 +172,53 @@ class ManifestGateTest(unittest.TestCase):
         problems_zero = verify.check_update_manifest(int_zero, "pico", "com.wayneshao.bbll.pico")
         self.assertTrue(any("pico.spatial.isspatial" in p for p in problems_zero), problems_zero)
 
-        missing = manifest_tree("pico", "com.wayneshao.bbll.pico")
+        missing = manifest_tree("pico", "com.wayneshao.bbll.pico", window_container_id="bbll_main_window")
         problems = verify.check_update_manifest(missing, "pico", "com.wayneshao.bbll.pico")
         self.assertTrue(any("pico.spatial.isspatial" in p for p in problems), problems)
 
-        wrong_variant = manifest_tree("tv", "com.wayneshao.bbll.pico", isspatial=True)
+        missing_container = manifest_tree("pico", "com.wayneshao.bbll.pico", isspatial=True)
+        problems_container = verify.check_update_manifest(
+            missing_container, "pico", "com.wayneshao.bbll.pico"
+        )
+        self.assertTrue(
+            any("pico.spatial.windowcontainer.id" in p for p in problems_container),
+            problems_container,
+        )
+
+        leaked_container = manifest_tree(
+            "tv", "com.xx.blbl", window_container_id="bbll_main_window"
+        )
+        problems_leaked = verify.check_update_manifest(leaked_container, "tv", "com.xx.blbl")
+        self.assertTrue(
+            any("pico.spatial.windowcontainer.id" in p for p in problems_leaked),
+            problems_leaked,
+        )
+
+        wrong_variant = manifest_tree(
+            "tv", "com.wayneshao.bbll.pico", isspatial=True, window_container_id="bbll_main_window"
+        )
         problems = verify.check_update_manifest(wrong_variant, "pico", "com.wayneshao.bbll.pico")
         self.assertTrue(any("update.variant" in p for p in problems), problems)
 
     def test_pico_manifest_rejects_rayneo_mercury(self):
-        tree = manifest_tree("pico", "com.wayneshao.bbll.pico", mercury=True, isspatial=True)
+        tree = manifest_tree(
+            "pico",
+            "com.wayneshao.bbll.pico",
+            mercury=True,
+            isspatial=True,
+            window_container_id="bbll_main_window",
+        )
         problems = verify.check_update_manifest(tree, "pico", "com.wayneshao.bbll.pico")
         self.assertTrue(any("com.rayneo.mercury.app" in p for p in problems), problems)
 
     def test_file_provider_authority_must_follow_package(self):
-        tree = manifest_tree("pico", "com.wayneshao.bbll.pico", isspatial=True, with_provider=False)
+        tree = manifest_tree(
+            "pico",
+            "com.wayneshao.bbll.pico",
+            isspatial=True,
+            window_container_id="bbll_main_window",
+            with_provider=False,
+        )
         problems = verify.check_update_manifest(tree, "pico", "com.wayneshao.bbll.pico")
         self.assertTrue(any("FileProvider" in p for p in problems), problems)
 

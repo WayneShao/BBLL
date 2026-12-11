@@ -10,6 +10,7 @@
 
 ![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Android%20TV%20%7C%20RayNeo%20X3%20Pro-00BFEF)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/WayneShao/BBLL?label=Release)](https://github.com/WayneShao/BBLL/releases/latest)
 
 [下载安装](#下载安装) · [功能特色](#功能特色) · [从源码构建](#从源码构建) · [崩溃日志](#偶发闪退取回崩溃日志) · [反馈问题](https://github.com/WayneShao/BBLL/issues)
@@ -141,8 +142,8 @@ gradle :tv-models:verifyModels :tv-playback:verifyPlayback :tv-api:check :tv-pro
 - [myBV](https://github.com/mytv-android/myBV)、[BBLLTV](https://github.com/leowang-evo/BBLLTV)、[BiliSail](https://github.com/CKopoer/BiliSail)、[PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 等社区项目：在播放器优化、接口适配与大屏交互方面提供了宝贵参考与启发。
 - AndroidX、Media3（ExoPlayer）、AkDanmaku、Glide、OkHttp、Retrofit、Gson、Protobuf Lite、Koin、EventBus、ZXing 等开源项目：具体依赖版本见 [app/build.gradle](app/build.gradle) 与各子模块构建脚本。
 
-## 项目来源、版权与免责声明
+## 许可证、版权与免责声明
 
-1. **源码来源与许可状态**：本项目是在上游 [xiaye13579/BBLL](https://github.com/xiaye13579/BBLL) 删库后，基于其最后一个公开 Release 经 REA 逆向重建，并在完成可读性工程后的源码上持续维护的衍生工程。由于原始业务代码来源于上游成品重建，**本项目当前未对整个仓库声明统一的开源许可证（如 MIT、GPL 等）**；请勿将仓库公开可见理解为已获得全部代码的商用或再分发授权。第三方开源依赖遵循其各自许可证。
+1. **开源许可与源码来源**：本项目基于 **[GNU General Public License v3.0（GPL-3.0）](LICENSE)** 协议开源。项目是在上游 [xiaye13579/BBLL](https://github.com/xiaye13579/BBLL) 删库后，基于其最后一个公开 Release 经 REA 逆向重建，并在完成可读性工程后的源码上持续维护的衍生工程。仓库中引入的第三方开源依赖继续遵循其各自许可证。
 2. **平台版权与合规**：本项目与哔哩哔哩（Bilibili）及 BBLL 原作者无任何官方隶属、合作或授权关系。应用所访问的视频、音频、弹幕、封面、账号及互动数据等一切内容版权均归哔哩哔哩及原作者所有；使用本项目时请遵守哔哩哔哩服务协议及所在地区法律法规，不得用于任何商业用途、侵权行为或规避平台限制。
-3. **使用范围与免责**：本项目仅面向个人学习研究及中国大陆以外地区环境提供，禁止在中国大陆境内用于智能电视或进行传播、宣传与分发。因违反上述声明或不当使用本项目所产生的一切风险与法律责任，均由使用者自行承担。如存在版权或合规疑虑，请通过 [Issues](https://github.com/WayneShao/BBLL/issues) 联系移除或处理。
+3. **使用范围与免责**：本项目仅面向个人学习研究及中国大陆以外地区环境提供，禁止在中国大陆境内用于智能电视或进行传播、宣传与分发。本项目按 GPL-3.0 条款“按原样”提供，不附带任何明示或暗示的担保；因违反上述声明或不当使用本项目所产生的一切风险与法律责任，均由使用者自行承担。如存在版权或合规疑虑，请通过 [Issues](https://github.com/WayneShao/BBLL/issues) 联系处理。

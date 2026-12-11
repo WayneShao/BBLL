@@ -33,6 +33,8 @@ import org.robolectric.shadows.ShadowPackageManager
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -546,6 +548,94 @@ class AppUpdaterTest {
             assertEquals("com.xx.test.CONFIRM_INSTALL", launched?.action)
             assertEquals(127L, launched?.getLongExtra("version", -1L))
         } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun lateCommitCallbackDoesNotOverwritePendingConfirmationStatus() {
+        val bytes = "bbll-tv-session-confirmation-race".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 127L, "1.5.5", bytes)
+        var playing = true
+        val source = sourceServing({ served }, { bytes })
+
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+        installVerifiedUpdate(activity, 126L, "1.5.4", 127L, "1.5.5")
+        shadowOf(activity.packageManager).setCanRequestPackageInstalls(true)
+
+        val sessionRegistered = CountDownLatch(1)
+        val allowCommitReturn = CountDownLatch(1)
+        val commitFinished = CountDownLatch(1)
+        val stager = InstallSessionStager { _, versionCode ->
+            UpdateInstallState.beginSession(88, versionCode)
+            sessionRegistered.countDown()
+            assertTrue(allowCommitReturn.await(5, TimeUnit.SECONDS))
+            commitFinished.countDown()
+            88
+        }
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { !playing },
+            repository = source,
+            installedVersionCode = 126L,
+            installedVersionName = "1.5.4",
+            variantKey = "tv",
+            sessionInstaller = stager,
+        )
+        try {
+            updater.resume()
+            playing = false
+            updater.manual(null)
+            waitForInstallButton()
+
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            assertTrue(sessionRegistered.await(5, TimeUnit.SECONDS))
+
+            // System callback arrives on main thread BEFORE worker's stageAndCommit returns.
+            playing = true
+            val confirmation = Intent("com.xx.test.CONFIRM_INSTALL_RACE")
+                .setPackage(activity.packageName)
+                .putExtra("version", 127L)
+            UpdateInstallReceiver().onReceive(
+                activity,
+                UpdateInstallReceiver.resultIntent(
+                    activity,
+                    88,
+                    PackageInstaller.STATUS_PENDING_USER_ACTION,
+                    "waiting",
+                    confirmation,
+                ),
+            )
+            // Release worker commit and flush both queued beginSession snapshot and work onSuccess callback.
+            allowCommitReturn.countDown()
+            assertTrue(commitFinished.await(5, TimeUnit.SECONDS))
+            waitFor {
+                shadowOf(Looper.getMainLooper()).idle()
+                UpdateInstallState.snapshot().pendingConfirmationIntent != null
+            }
+            // Wait a tiny beat for worker's main.post(onSuccess) to enqueue and drain.
+            Thread.sleep(50)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull(shadowOf(activity).nextStartedActivity)
+
+            playing = false
+            updater.manual(null)
+            waitForInstallButton("打开安装确认")
+            val reopened = ShadowDialog.getLatestDialog() as AlertDialog
+            assertEquals(
+                "打开安装确认",
+                reopened.getButton(DialogInterface.BUTTON_POSITIVE).text.toString(),
+            )
+            assertTrue(
+                "Expected pending confirmation prompt, got: ${dialogTexts(reopened)}",
+                dialogTexts(reopened).contains("请确认系统安装提示"),
+            )
+        } finally {
+            allowCommitReturn.countDown()
             updater.destroy()
             controller.pause().stop().destroy()
         }

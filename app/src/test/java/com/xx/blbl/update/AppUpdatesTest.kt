@@ -26,6 +26,7 @@ class AppUpdatesTest {
 
     private val tvPayload = "fake-tv-apk-binary-payload-v1.5.5".toByteArray()
     private val rayneoPayload = "fake-rayneo-apk-binary-payload-v1.5.5".toByteArray()
+    private val picoPayload = "fake-pico-apk-binary-payload-v1.5.5".toByteArray()
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -37,6 +38,7 @@ class AppUpdatesTest {
         body: String? = null,
         tvAssetId: Long = 1001L,
         rayneoAssetId: Long = 1002L,
+        picoAssetId: Long = 1003L,
         tvState: String = "uploaded",
         tvDigest: String = "sha256:${sha256(tvPayload)}",
         tvSize: Long = tvPayload.size.toLong(),
@@ -46,13 +48,15 @@ class AppUpdatesTest {
         val defaultBody = """
             更新内容：修复播放与直播问题。
 
-            <!-- bbll-update {"schema":1,"variants":{"tv":{"packageName":"com.xx.blbl","versionName":"1.5.5","versionCode":127,"minSdk":21},"rayneo":{"packageName":"com.wayneshao.bbll","versionName":"1.5.5","versionCode":127,"minSdk":21}}} -->
+            <!-- bbll-update {"schema":1,"variants":{"tv":{"packageName":"com.xx.blbl","versionName":"1.5.5","versionCode":127,"minSdk":21},"rayneo":{"packageName":"com.wayneshao.bbll","versionName":"1.5.5","versionCode":127,"minSdk":21},"pico":{"packageName":"com.wayneshao.bbll.pico","versionName":"1.5.5","versionCode":127,"minSdk":35}}} -->
         """.trimIndent()
         val rawBody = (body ?: defaultBody).replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
         val resolvedTvApiUrl = tvApiUrl ?: "https://api.github.com/repos/${AppUpdate.REPOSITORY}/releases/assets/$tvAssetId"
         val resolvedTvDownloadUrl = tvDownloadUrl ?: "https://github.com/${AppUpdate.REPOSITORY}/releases/download/$tag/BBLL-tv-release.apk"
         val resolvedRayneoApiUrl = "https://api.github.com/repos/${AppUpdate.REPOSITORY}/releases/assets/$rayneoAssetId"
         val resolvedRayneoDownloadUrl = "https://github.com/${AppUpdate.REPOSITORY}/releases/download/$tag/BBLL-rayneo-release.apk"
+        val resolvedPicoApiUrl = "https://api.github.com/repos/${AppUpdate.REPOSITORY}/releases/assets/$picoAssetId"
+        val resolvedPicoDownloadUrl = "https://github.com/${AppUpdate.REPOSITORY}/releases/download/$tag/BBLL-pico-release.apk"
         return """
             {
               "tag_name": "$tag",
@@ -77,6 +81,15 @@ class AppUpdatesTest {
                   "digest": "sha256:${sha256(rayneoPayload)}",
                   "url": "$resolvedRayneoApiUrl",
                   "browser_download_url": "$resolvedRayneoDownloadUrl"
+                },
+                {
+                  "id": $picoAssetId,
+                  "name": "BBLL-pico-release.apk",
+                  "state": "uploaded",
+                  "size": ${picoPayload.size},
+                  "digest": "sha256:${sha256(picoPayload)}",
+                  "url": "$resolvedPicoApiUrl",
+                  "browser_download_url": "$resolvedPicoDownloadUrl"
                 }
               ]
             }
@@ -107,6 +120,47 @@ class AppUpdatesTest {
         assertEquals("BBLL-rayneo-release.apk", rayneo.fileName)
         assertEquals(1002L, rayneo.assetId)
         assertEquals(sha256(rayneoPayload), rayneo.sha256)
+
+        val pico = AppUpdate.parseLatestRelease(json, UpdateVariant.PICO)
+        assertEquals(UpdateVariant.PICO, pico.variant)
+        assertEquals("com.wayneshao.bbll.pico", pico.packageName)
+        assertEquals("BBLL-pico-release.apk", pico.fileName)
+        assertEquals(1003L, pico.assetId)
+        assertEquals(35, pico.minSdk)
+        assertEquals(sha256(picoPayload), pico.sha256)
+        assertTrue(pico.newerThan(126L, 35))
+        assertFalse(pico.newerThan(126L, 34))
+    }
+
+    @Test
+    fun resolvesEveryVariantByKeyIncludingPico() {
+        assertEquals(UpdateVariant.TV, UpdateVariant.fromKey("tv"))
+        assertEquals(UpdateVariant.RAYNEO, UpdateVariant.fromKey("rayneo"))
+        assertEquals(UpdateVariant.PICO, UpdateVariant.fromKey("pico"))
+        assertEquals(UpdateVariant.PICO, UpdateVariant.fromKey("PICO"))
+        assertEquals("BBLL-pico-release.apk", UpdateVariant.PICO.assetName)
+        assertEquals("com.wayneshao.bbll.pico", UpdateVariant.PICO.packageName)
+        try {
+            UpdateVariant.fromKey("spatial")
+            fail("Expected unknown update channel rejection")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun rejectsPicoMetadataWhosePackageNameBelongsToAnotherVariant() {
+        // A release that labels the pico entry with the RayNeo package must not
+        // be accepted by a PICO build: channel metadata is checked by package.
+        val body = """
+            <!-- bbll-update {"schema":1,"variants":{"pico":{"packageName":"com.wayneshao.bbll","versionName":"1.5.5","versionCode":127,"minSdk":35}}} -->
+        """.trimIndent()
+        try {
+            AppUpdate.parseLatestRelease(releaseJson(body = body), UpdateVariant.PICO)
+            fail("Expected pico package mismatch rejection")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("包名"))
+        }
     }
 
     @Test
@@ -304,12 +358,20 @@ class AppUpdatesTest {
         }
         val tvUpdate = AppUpdate.parseLatestRelease(releaseJson(), UpdateVariant.TV)
         val rayneoUpdate = AppUpdate.parseLatestRelease(releaseJson(), UpdateVariant.RAYNEO)
+        val picoUpdate = AppUpdate.parseLatestRelease(releaseJson(), UpdateVariant.PICO)
 
         AppUpdateRepository(UpdateVariant.TV, token = "github_pat_fake", testTransport = badRedirectTransport).use { repo ->
             // Cross-variant update MUST be rejected immediately.
             try {
                 repo.download(rayneoUpdate, File(tempFolder.root, "cross.apk")) {}
                 fail("Expected cross-variant rejection")
+            } catch (e: IOException) {
+                assertTrue(e.message!!.contains("更新资产信息不正确"))
+            }
+
+            try {
+                repo.download(picoUpdate, File(tempFolder.root, "cross-pico.apk")) {}
+                fail("Expected pico cross-variant rejection")
             } catch (e: IOException) {
                 assertTrue(e.message!!.contains("更新资产信息不正确"))
             }

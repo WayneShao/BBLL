@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-and-verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       BBLL_PYTHON: python3
 
@@ -65,17 +65,20 @@ jobs:
             :tv-proto:check \
             :tv-media3:testDebugUnitTest
 
-      - name: Run app unit tests (TV & RayNeo)
+      - name: Run app unit tests (TV, RayNeo & PICO)
         run: |
           gradle --no-daemon --stacktrace \
             :app:testTvDebugUnitTest \
-            :app:testRayneoDebugUnitTest
+            :app:testRayneoDebugUnitTest \
+            :pico-presentation:testDebugUnitTest \
+            :app:testPicoDebugUnitTest
 
-      - name: Assemble release APKs (TV & RayNeo, with lintVital & R8)
+      - name: Assemble release APKs (TV, RayNeo & PICO, with lintVital & R8)
         run: |
           gradle --no-daemon --stacktrace \
             :app:assembleTvRelease \
-            :app:assembleRayneoRelease
+            :app:assembleRayneoRelease \
+            :app:assemblePicoRelease
 
       - name: Run Python boundary and resource-staging tests
         run: python3 -m unittest discover -s tests -v
@@ -85,11 +88,13 @@ jobs:
           mkdir -p out/ci-apks
           cp app/build/outputs/apk/tv/release/*.apk out/ci-apks/BBLL-tv-release-unsigned.apk
           cp app/build/outputs/apk/rayneo/release/*.apk out/ci-apks/BBLL-rayneo-release-unsigned.apk
+          cp app/build/outputs/apk/pico/release/*.apk out/ci-apks/BBLL-pico-release-unsigned.apk
           python3 tools/verify_release_apks.py \
             --repo . \
             --check-source-tree \
             --tv-apk out/ci-apks/BBLL-tv-release-unsigned.apk \
             --rayneo-apk out/ci-apks/BBLL-rayneo-release-unsigned.apk \
+            --pico out/ci-apks/BBLL-pico-release-unsigned.apk \
             --write-checksums out/ci-apks/SHA256SUMS.txt
           cat out/ci-apks/SHA256SUMS.txt
 
@@ -108,4 +113,5 @@ jobs:
           path: |
             app/build/reports/tests/**
             tv-media3/build/reports/tests/**
+            pico-presentation/build/reports/tests/**
           retention-days: 7

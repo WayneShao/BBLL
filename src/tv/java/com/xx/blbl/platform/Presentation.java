@@ -10,6 +10,21 @@ import android.widget.PopupWindow;
 public final class Presentation {
     private Presentation() { }
 
+    /**
+     * Playback seam a spatial presentation layer drives.  The TV build never
+     * hands one out, but every flavour declares the same nested type so the
+     * shared player code compiles unchanged.
+     */
+    public interface PlayerHost {
+        String getTitle();
+        boolean isPlaying();
+        void togglePlayPause();
+        void seekByMs(long deltaMs);
+        void attachExternalTextureView(android.view.TextureView textureView);
+        void restoreLocalVideoSurface();
+        void onFollowStageStoppedWhileHostBackgrounded();
+    }
+
     public static int contentWidth(Activity activity, int windowWidth) { return windowWidth; }
     public static void attach(Activity activity) { }
     public static void pause(Activity activity, boolean paused) { }
@@ -22,4 +37,12 @@ public final class Presentation {
     public static PopupWindow popup(View content, int width, int height, boolean focusable) {
         return new PopupWindow(content, width, height, focusable);
     }
+
+    public static void onApplicationCreate(android.app.Application app) { }
+    public static boolean requiresTextureView(android.content.Context context) { return false; }
+    public static void attachPlayer(android.app.Activity activity, android.view.View playerRoot, PlayerHost host) { }
+    public static void detachPlayer(android.app.Activity activity, android.view.View playerRoot) { }
+    public static boolean keepPlaybackAliveOnStop(android.app.Activity activity) { return false; }
+    public static void onPlayerHostStarted(android.app.Activity activity) { }
+    public static void onPlayerHostStopped(android.app.Activity activity) { }
 }

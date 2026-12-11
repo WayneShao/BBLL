@@ -485,7 +485,13 @@ class AppUpdater @JvmOverloads constructor(
             }
         }) { handoff ->
             if (handoff.sessionOk) {
-                updateStatus("已交给系统安装器，请在系统页面确认安装")
+                val state = UpdateInstallState.snapshot()
+                val currentMessage = state.statusMessage?.takeIf { it.isNotBlank() }
+                if (currentMessage != null) {
+                    updateStatus(currentMessage)
+                } else if (state.pendingConfirmationIntent == null && state.terminalStatus == null) {
+                    updateStatus("已交给系统安装器，请在系统页面确认安装")
+                }
             } else if (launchFileProviderFallback()) {
                 val reason = handoff.reason?.take(40)
                 updateStatus(

@@ -1,6 +1,7 @@
 package com.xx.blbl.ui.fragment;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
@@ -9,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.Animation;
@@ -51,6 +53,7 @@ import com.xx.blbl.model.video.quality.VideoQuality;
 import com.xx.blbl.network.NetResultCallback;
 import com.xx.blbl.network.chat.WebSocketEcho;
 import com.xx.blbl.network.response.BaseResponse;
+import com.xx.blbl.platform.Presentation;
 import com.xx.blbl.playback.DashAudioSelector;
 import com.xx.blbl.playback.DashPlaybackFlow;
 import com.xx.blbl.playback.DashVideoSelector;
@@ -115,6 +118,12 @@ public final class VideoPlayerFragment extends Fragment {
 
     /* JADX INFO: renamed from: r0, reason: collision with root package name */
     public MyPlayerView playerView;
+
+    /**
+     * Playback bridge handed to a spatial presentation layer in
+     * {@code onViewCreated}; null on TV/RayNeo, where it is never used.
+     */
+    private Presentation.PlayerHost presentationPlayerHost;
 
     /**
      * Identity of the part the control view currently has bound. Only a
@@ -2401,23 +2410,41 @@ public final class VideoPlayerFragment extends Fragment {
     @Override // androidx.fragment.app.Fragment
     public final void onStart() {
         super.onStart();
+        Activity activity = getActivity();
+        if (activity != null) {
+            Presentation.onPlayerHostStarted(activity);
+        }
         if (Build.VERSION.SDK_INT > 23) {
             this.liveViewActive = true;
             com.xx.blbl.player.PlaybackController eVar = this.controller;
             eVar.resumeLivePlayback();
-            // A stop may have interrupted a request for the part selected now:
-            // reissue it once instead of installing the previous part's answer.
-            // Only an installed answer for this same part may be resumed; a failed
-            // request for a different part must not play that part instead.
-            boolean reissued = eVar.resumeInterruptedOrdinaryRequest();
-            if (!reissued && eVar.canRestoreInstalledPlayback()) {
-                PlayInfoModel playInfoModel = eVar.installedPlayInfo;
-                if (playInfoModel != null) {
-                    applyPlayInfo(playInfoModel);
+            // A follow stage may have kept this player across the stop (PICO).
+            // Then only the local surface is re-bound: re-applying play info
+            // would reload the stream from the start.
+            boolean followKeptPlayer = this.player != null;
+            if (!followKeptPlayer) {
+                // A stop may have interrupted a request for the part selected now:
+                // reissue it once instead of installing the previous part's answer.
+                // Only an installed answer for this same part may be resumed; a failed
+                // request for a different part must not play that part instead.
+                boolean reissued = eVar.resumeInterruptedOrdinaryRequest();
+                if (!reissued && eVar.canRestoreInstalledPlayback()) {
+                    PlayInfoModel playInfoModel = eVar.installedPlayInfo;
+                    if (playInfoModel != null) {
+                        applyPlayInfo(playInfoModel);
+                    }
                 }
             }
             MyPlayerView myPlayerView = this.playerView;
             if (myPlayerView != null) {
+                if (followKeptPlayer) {
+                    // PICO may still own the video surface: onPlayerHostStarted
+                    // re-pushed an open stage TextureView, and rebindVideoOutput
+                    // handles both an active stage and returning to the local
+                    // surface even when setPlayer() returns early for the same player.
+                    myPlayerView.setPlayer(this.player);
+                    myPlayerView.rebindVideoOutput();
+                }
                 myPlayerView.onResume();
             }
         }
@@ -2426,6 +2453,10 @@ public final class VideoPlayerFragment extends Fragment {
     @Override // androidx.fragment.app.Fragment
     public final void onStop() {
         super.onStop();
+        Activity activity = getActivity();
+        if (activity != null) {
+            Presentation.onPlayerHostStopped(activity);
+        }
         // The player is released below; a reload answer that arrives while the page
         // is stopped must not recreate a player and start playback in the background.
         this.controller.reloadSlot.cancel();
@@ -2461,13 +2492,21 @@ public final class VideoPlayerFragment extends Fragment {
             // start reissues exactly that stage once for the selected part.
             this.controller.markOrdinaryRequestInterrupted();
             this.seekPreviewRequested = null;
+            boolean keepPlaybackAlive = Presentation.keepPlaybackAliveOnStop(getActivity());
             ExoPlayer f8 = this.player;
             if (f8 != null) {
+                // Progress/speed were saved above. TV and RayNeo always release
+                // here; a PICO follow stage may keep the player running while
+                // the 2D host is backgrounded.
                 flushPlayHeartbeatBeforeExitOrSwitch();
-                detachPlaybackDiagnostics(f8);
-                f8.release();
+                if (!keepPlaybackAlive) {
+                    detachPlaybackDiagnostics(f8);
+                    f8.release();
+                }
             }
-            this.player = null;
+            if (!keepPlaybackAlive) {
+                this.player = null;
+            }
         }
     }
 
@@ -2576,9 +2615,109 @@ public final class VideoPlayerFragment extends Fragment {
         InteractionVideoHandleView interactionVideoHandleView = (InteractionVideoHandleView) view.findViewById(com.xx.blbl.R.id.interaction_view);
         this.interactionView = interactionVideoHandleView;
         if (interactionVideoHandleView == null) {
+            this.attachPresentationPlayer(view);
             return;
         }
         interactionVideoHandleView.setCallback(new com.xx.blbl.ui.fragment.PlayerSettingHandler(this));
+        this.attachPresentationPlayer(view);
+    }
+
+    /** No-op on TV/RayNeo; the PICO flavour registers its follow-stage bridge here. */
+    private void attachPresentationPlayer(View root) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        this.presentationPlayerHost = createPresentationPlayerHost();
+        Presentation.attachPlayer(activity, root, this.presentationPlayerHost);
+    }
+
+    private Presentation.PlayerHost createPresentationPlayerHost() {
+        return new Presentation.PlayerHost() {
+            @Override public String getTitle() {
+                VideoModel video = controller.currentVideo;
+                String title = video != null ? video.getTitle() : null;
+                return title != null ? title : "";
+            }
+
+            @Override public boolean isPlaying() {
+                ExoPlayer current = player;
+                return current != null && current.isPlaying();
+            }
+
+            @Override public void togglePlayPause() {
+                ExoPlayer current = player;
+                if (current == null) {
+                    return;
+                }
+                if (current.isPlaying()) {
+                    current.pause();
+                } else {
+                    current.play();
+                }
+            }
+
+            @Override public void seekByMs(long deltaMs) {
+                ExoPlayer current = player;
+                if (current == null) {
+                    return;
+                }
+                long target = current.getCurrentPosition() + deltaMs;
+                if (target < 0L) {
+                    target = 0L;
+                }
+                long duration = current.getDuration();
+                if (duration > 0L && target > duration) {
+                    target = duration;
+                }
+                current.seekTo(target);
+            }
+
+            @Override public void attachExternalTextureView(TextureView textureView) {
+                MyPlayerView current = playerView;
+                if (current != null) {
+                    current.attachExternalTextureView(textureView);
+                }
+            }
+
+            @Override public void restoreLocalVideoSurface() {
+                MyPlayerView current = playerView;
+                if (current != null) {
+                    current.restoreLocalVideoSurface();
+                }
+            }
+
+            @Override public void onFollowStageStoppedWhileHostBackgrounded() {
+                releasePlayerAfterFollowStageStop();
+            }
+        };
+    }
+
+    /**
+     * Releases the player a follow stage kept alive while this fragment is
+     * stopped, after saving the position/heartbeat the normal stop path saves.
+     */
+    private void releasePlayerAfterFollowStageStop() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            this.mainHandler.post(this::releasePlayerAfterFollowStageStop);
+            return;
+        }
+        ExoPlayer current = this.player;
+        if (current != null) {
+            this.controller.resumePositionMs = current.getCurrentPosition();
+            float speed = effectiveBasePlaySpeed(current, this.controller.playbackSpeed);
+            if (!Float.isNaN(speed) && !Float.isInfinite(speed) && speed > 0.0f) {
+                this.controller.playbackSpeed = speed;
+            }
+            flushPlayHeartbeatBeforeExitOrSwitch();
+            MyPlayerView currentView = this.playerView;
+            if (currentView != null) {
+                currentView.restoreLocalVideoSurface();
+            }
+            detachPlaybackDiagnostics(current);
+            current.release();
+        }
+        this.player = null;
     }
 
     public final Map<String, String> videoRequestHeaders() {
@@ -4954,6 +5093,13 @@ public final class VideoPlayerFragment extends Fragment {
     @Override // androidx.fragment.app.Fragment
     public final void onDestroyView() {
         ExoPlayer f7;
+        com.xx.blbl.platform.Presentation.detachPlayer(getActivity(), getView());
+        this.presentationPlayerHost = null;
+        // detachPlayer closes an open PICO follow stage, but before this view
+        // goes away nothing else would release a player the stage kept alive.
+        if (this.player != null) {
+            releasePlayerAfterFollowStageStop();
+        }
         super.onDestroyView();
         flushPlayHeartbeatBeforeExitOrSwitch();
         this.heartbeatPolicy.clear();

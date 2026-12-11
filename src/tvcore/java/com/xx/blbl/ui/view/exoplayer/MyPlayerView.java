@@ -55,6 +55,7 @@ import com.xx.blbl.model.player.VideoCodecEnum;
 import com.xx.blbl.model.subtitle.SubtitleInfoModel;
 import com.xx.blbl.model.video.quality.AudioQuality;
 import com.xx.blbl.model.video.quality.VideoQuality;
+import com.xx.blbl.platform.Presentation;
 import com.xx.blbl.ui.view.youtubeTapView.youtube.YouTubeOverlay;
 import com.xx.blbl.ui.view.youtubeTapView.youtube.views.SecondsView;
 import java.util.ArrayList;
@@ -164,6 +165,12 @@ public class MyPlayerView extends FrameLayout {
     private int textureViewRotation;
     private boolean useController;
     private View videoSurfaceView;
+    /**
+     * TextureView owned by the PICO follow stage, or null.  While set, video
+     * output goes there instead of {@link #videoSurfaceView}; every other
+     * flavour leaves it null and keeps the original local binding.
+     */
+    private TextureView externalTextureView;
 
     public static final class Companion {
         private Companion() {
@@ -517,7 +524,7 @@ public class MyPlayerView extends FrameLayout {
         if (this.contentFrame != null) {
             ViewGroup.LayoutParams layoutParams = new ViewGroup.LayoutParams(-1, -1);
             boolean useSurface = com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useSurfaceViewOnTv()
-                    && !"com.wayneshao.bbll".equals(context.getPackageName());
+                    && !Presentation.requiresTextureView(context);
             View surfaceView = useSurface ? new SurfaceView(context) : new TextureView(context);
             this.videoSurfaceView = surfaceView;
             surfaceView.setLayoutParams(layoutParams);
@@ -1867,12 +1874,7 @@ public class MyPlayerView extends FrameLayout {
         if (g7 != null) {
             g7.removeListener(this.componentListener);
             if (g7.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
-                View view = this.videoSurfaceView;
-                if (view instanceof TextureView) {
-                    g7.clearVideoTextureView((TextureView) view);
-                } else if (view instanceof SurfaceView) {
-                    g7.clearVideoSurfaceView((SurfaceView) view);
-                }
+                unbindVideoOutput(g7);
             }
         }
         this.player = g3;
@@ -1884,12 +1886,7 @@ public class MyPlayerView extends FrameLayout {
         updateForCurrentTrackSelections(true);
         if (g3 != null) {
             if (g3.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
-                View view2 = this.videoSurfaceView;
-                if (view2 instanceof TextureView) {
-                    g3.setVideoTextureView((TextureView) view2);
-                } else if (view2 instanceof SurfaceView) {
-                    g3.setVideoSurfaceView((SurfaceView) view2);
-                }
+                bindVideoOutput(g3);
                 updateAspectRatio();
             }
             g3.addListener(this.componentListener);
@@ -1901,6 +1898,88 @@ public class MyPlayerView extends FrameLayout {
         if (youTubeOverlay2 != null) {
             youTubeOverlay2.player = g3;
             youTubeOverlay2.playerView = g3 != null ? this : null;
+        }
+    }
+
+    /**
+     * Routes decoded video to an external TextureView owned by the PICO follow
+     * stage.  No other flavour calls this, so its local surface stays bound.
+     */
+    public final void attachExternalTextureView(TextureView externalView) {
+        if (externalView == null) {
+            return;
+        }
+        TextureView previous = this.externalTextureView;
+        Player p = this.player;
+        if (p != null && p.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
+            if (previous != null && previous != externalView) {
+                p.clearVideoTextureView(previous);
+            }
+            View local = this.videoSurfaceView;
+            if (local instanceof TextureView) {
+                p.clearVideoTextureView((TextureView) local);
+            } else if (local instanceof SurfaceView) {
+                p.clearVideoSurfaceView((SurfaceView) local);
+            }
+            p.setVideoTextureView(externalView);
+        }
+        this.externalTextureView = externalView;
+    }
+
+    /** Re-binds the local player surface after the follow stage released it. */
+    public final void restoreLocalVideoSurface() {
+        TextureView external = this.externalTextureView;
+        if (external == null) {
+            return;
+        }
+        this.externalTextureView = null;
+        Player p = this.player;
+        if (p == null || !p.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
+            return;
+        }
+        p.clearVideoTextureView(external);
+        bindVideoOutput(p);
+        updateAspectRatio();
+    }
+
+    /**
+     * Re-applies the active video surface binding even when the same player
+     * instance stays attached across a stop/start cycle (e.g. returning from
+     * a PICO follow stage to the 2D host activity).
+     */
+    public final void rebindVideoOutput() {
+        Player p = this.player;
+        if (p == null || !p.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
+            return;
+        }
+        bindVideoOutput(p);
+        updateAspectRatio();
+    }
+
+    private void unbindVideoOutput(Player p) {
+        View local = this.videoSurfaceView;
+        if (local instanceof TextureView) {
+            p.clearVideoTextureView((TextureView) local);
+        } else if (local instanceof SurfaceView) {
+            p.clearVideoSurfaceView((SurfaceView) local);
+        }
+        TextureView external = this.externalTextureView;
+        if (external != null && external != local) {
+            p.clearVideoTextureView(external);
+        }
+    }
+
+    private void bindVideoOutput(Player p) {
+        TextureView external = this.externalTextureView;
+        if (external != null) {
+            p.setVideoTextureView(external);
+            return;
+        }
+        View local = this.videoSurfaceView;
+        if (local instanceof TextureView) {
+            p.setVideoTextureView((TextureView) local);
+        } else if (local instanceof SurfaceView) {
+            p.setVideoSurfaceView((SurfaceView) local);
         }
     }
 

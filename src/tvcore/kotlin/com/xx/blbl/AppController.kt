@@ -38,6 +38,8 @@ class AppController : MultiDexApplication() {
                 module { single { SessionState(androidContext()) } },
             )
         }
+        // No-op for TV/RayNeo; the PICO flavour installs its Spatial runtime here.
+        com.xx.blbl.platform.Presentation.onApplicationCreate(this)
     }
 
     /**

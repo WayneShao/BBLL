@@ -49,7 +49,7 @@ object UpdateInstallState {
     /** Registers [newListener] and immediately delivers the current snapshot. */
     fun attach(newListener: Listener) {
         synchronized(lock) { listener = newListener }
-        postSnapshot(newListener, snapshot())
+        deliverLatest(newListener)
     }
 
     fun detach(oldListener: Listener) {
@@ -167,14 +167,18 @@ object UpdateInstallState {
 
     private fun notifyChanged() {
         val current = synchronized(lock) { listener } ?: return
-        postSnapshot(current, snapshot())
+        deliverLatest(current)
     }
 
-    private fun postSnapshot(target: Listener, state: Snapshot) {
+    private fun deliverLatest(target: Listener) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            target.onInstallStateChanged(state)
+            val active = synchronized(lock) { listener === target }
+            if (active) target.onInstallStateChanged(snapshot())
         } else {
-            main.post { target.onInstallStateChanged(state) }
+            main.post {
+                val active = synchronized(lock) { listener === target }
+                if (active) target.onInstallStateChanged(snapshot())
+            }
         }
     }
 }

@@ -35,3 +35,9 @@
 #    false negatives if glasses code ever leaked into the TV flavor).
 -keep class com.xx.blbl.rayneo.MainStereoRenderer
 -keep class com.xx.blbl.rayneo.RayNeoRuntime
+
+# 5. PICO Space Pro flavour: the spatial runtime is reached from the flavour
+#    Presentation only (no direct TV/RayNeo references), so keep its entry
+#    points and the shared player seam intact for release shrinking.
+-keep class com.xx.blbl.pico.** { *; }
+-keep interface com.xx.blbl.platform.Presentation$PlayerHost { *; }

@@ -20,8 +20,8 @@
 // the actual JavaCompile inputs (proved on :tv-media3), so this module stages
 // the selected sources with a Sync task and compiles exactly that directory.
 plugins {
-    id 'com.android.application' version '8.13.2'
-    id 'org.jetbrains.kotlin.android' version '2.1.20'
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 
 def tvcoreJavaDir = rootProject.file('src/tvcore/java')
@@ -387,6 +387,13 @@ android {
             buildConfigField 'String', 'UPDATE_VARIANT', '"rayneo"'
             manifestPlaceholders = [updateVariant: 'rayneo']
         }
+        pico {
+            dimension 'device'
+            applicationId 'com.wayneshao.bbll.pico'
+            minSdk 35
+            buildConfigField 'String', 'UPDATE_VARIANT', '"pico"'
+            manifestPlaceholders = [updateVariant: 'pico']
+        }
     }
 
     sourceSets {
@@ -398,6 +405,14 @@ android {
 
             res.setSrcDirs([appResDir])
             assets.setSrcDirs([rootProject.file('src/tvcore/assets')])
+        }
+        pico {
+            manifest.srcFile file('src/pico/AndroidManifest.xml')
+            // The flavour Presentation is compiled by :pico-presentation from
+            // this same directory (mirroring tv-presentation/rayneo-presentation),
+            // so exclude it here to keep exactly one copy on the dex inputs.
+            java.srcDirs = [file('../src/pico/java')]
+            java.exclude 'com/xx/blbl/platform/**'
         }
     }
 
@@ -487,6 +502,30 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xmaxerrs', (project.findProperty('bbllMaxErrors') ?: '4000').toString()]
 }
 
+tasks.withType(Test).configureEach { testTask ->
+    if (testTask.name == 'testPicoDebugUnitTest') {
+        // The `pico` flavor requires minSdk 35 (PICO Spatial SDK 6.3.4), while
+        // Robolectric 4.12.2 supports up to API 34 and shared Android suites
+        // explicitly pin SDK 28-34 (covered in full by :app:testTvDebugUnitTest
+        // and :app:testRayneoDebugUnitTest). Keep every pure-JVM shared test
+        // plus `src/testPico` wiring tests running on `pico`.
+        def testRoot = file('src/test/java')
+        if (testRoot.isDirectory()) {
+            fileTree(dir: testRoot, includes: ['**/*.java', '**/*.kt']).each { File srcFile ->
+                def text = srcFile.getText('UTF-8')
+                if (text.contains('RobolectricTestRunner')) {
+                    def rel = testRoot.toPath().relativize(srcFile.toPath()).toString()
+                        .replace(File.separatorChar, (char) '/')
+                        .replaceFirst(/\.(java|kt)$/, '')
+                        .replace('/', '.')
+                    testTask.filter.excludeTestsMatching(rel)
+                    testTask.filter.excludeTestsMatching("${rel}.*")
+                }
+            }
+        }
+    }
+}
+
 dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.12.2'
@@ -498,6 +537,7 @@ dependencies {
 
     tvImplementation project(':tv-presentation')
     rayneoImplementation project(':rayneo-presentation')
+    picoImplementation project(':pico-presentation')
 
     implementation 'androidx.multidex:multidex:2.0.1'
     implementation 'androidx.core:core:1.15.0'
@@ -544,4 +584,14 @@ dependencies {
     implementation 'com.microsoft.appcenter:appcenter-analytics:5.0.6'
     implementation 'com.microsoft.appcenter:appcenter-crashes:5.0.6'
     implementation 'com.microsoft.appcenter:appcenter-distribute:5.0.6'
+}
+
+// PICO Spatial UI ships spatial-enabled replacements for these AndroidX Compose
+// artifacts.  Excluding the standard ones only on the pico classpaths mirrors
+// what :pico-presentation does internally, so tv/rayneo resolution is untouched.
+configurations.matching { it.name.startsWith('pico') }.configureEach {
+    exclude group: 'androidx.compose.ui', module: 'ui'
+    exclude group: 'androidx.compose.ui', module: 'ui-graphics'
+    exclude group: 'androidx.compose.ui', module: 'ui-text'
+    exclude group: 'androidx.compose.foundation', module: 'foundation'
 }

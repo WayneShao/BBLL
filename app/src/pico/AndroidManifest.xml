@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PICO Space Pro flavour manifest.
+
+  The activity, providers, permissions and update metadata all come from the
+  generated src/tvcore manifest; this file is the flavour's own merge point.
+  PICO-only declarations belong here, but do not repeat meta-data that a
+  dependency already declares:
+
+    pico.spatial.isspatial               com.pico.spatial core AAR
+    pico.spatial.use_experimental_api    :pico-presentation
+
+  A second <meta-data> with either name is rejected by the manifest merger.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

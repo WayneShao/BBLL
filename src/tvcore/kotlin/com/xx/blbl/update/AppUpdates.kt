@@ -22,10 +22,10 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * The two independently built BBLL channels.
+ * The three independently built BBLL channels.
  *
  * They share a human-readable version but strictly isolate update channels:
- * a TV build must never download or install a RayNeo APK, and vice versa.
+ * a TV build must never download or install a RayNeo/PICO APK, and vice versa.
  */
 enum class UpdateVariant(
     val key: String,
@@ -34,7 +34,8 @@ enum class UpdateVariant(
     val displayName: String,
 ) {
     TV("tv", "BBLL-tv-release.apk", "com.xx.blbl", "电视版"),
-    RAYNEO("rayneo", "BBLL-rayneo-release.apk", "com.wayneshao.bbll", "眼镜版");
+    RAYNEO("rayneo", "BBLL-rayneo-release.apk", "com.wayneshao.bbll", "眼镜版"),
+    PICO("pico", "BBLL-pico-release.apk", "com.wayneshao.bbll.pico", "PICO 空间版");
 
     companion object {
         @JvmStatic

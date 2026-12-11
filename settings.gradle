@@ -6,8 +6,16 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         google()
+        maven {
+            url = uri('https://artifact.bytedance.com/repository/Volcengine')
+            // PICO Spatial artifacts only; keeping the filter here prevents
+            // this mirror from answering for any other dependency group.
+            content {
+                includeGroupByRegex 'com\\.pico\\..*'
+            }
+        }
     }
 }
 
 rootProject.name = 'bbll'
-include 'tv-models', 'tv-playback', 'tv-api', 'tv-proto', 'tv-presentation', 'rayneo-presentation', 'tv-media3', 'app'
+include 'tv-models', 'tv-playback', 'tv-api', 'tv-proto', 'tv-presentation', 'rayneo-presentation', 'pico-presentation', 'tv-media3', 'app'

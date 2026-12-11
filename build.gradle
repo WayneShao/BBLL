@@ -1,6 +1,15 @@
-// Source-only components. `:app` and `:tv-media3` are Android modules and get
-// their Java configuration from the Android Gradle plugin.
-configure(subprojects.findAll { it.name != 'tv-media3' && it.name != 'app' }) {
+plugins {
+    id 'com.android.application' version '8.13.2' apply false
+    id 'com.android.library' version '8.13.2' apply false
+    id 'org.jetbrains.kotlin.android' version '2.1.20' apply false
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20' apply false
+}
+
+// Source-only components. Android modules (`:app`, `:tv-media3`, `:pico-presentation`)
+// get their Java/Kotlin configuration from the Android Gradle plugin.
+configure(subprojects.findAll {
+    it.name != 'tv-media3' && it.name != 'app' && it.name != 'pico-presentation'
+}) {
     apply plugin: 'java-library'
     java {
         sourceCompatibility = JavaVersion.VERSION_1_8

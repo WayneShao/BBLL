@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'com.xx.blbl.pico'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 35
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += [rootProject.file('src/pico/java')]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+        // The follow-stage state machine is plain JVM logic; letting the
+        // mockable android.jar return defaults keeps the tests free of
+        // Robolectric and of an SDK 35 runtime.
+        unitTests.returnDefaultValues = true
+    }
+}
+
+configurations.configureEach {
+    // PICO Spatial UI ships its own spatial-enabled Compose UI / Foundation
+    // replacements; exclude the conflicting standard AndroidX artifacts only
+    // inside this PICO-isolated module.
+    exclude group: 'androidx.compose.ui', module: 'ui'
+    exclude group: 'androidx.compose.ui', module: 'ui-graphics'
+    exclude group: 'androidx.compose.ui', module: 'ui-text'
+    exclude group: 'androidx.compose.foundation', module: 'foundation'
+}
+
+dependencies {
+    implementation platform('com.pico.spatial:bom:6.3.4')
+    api 'com.pico.spatial.core:core'
+    api 'com.pico.spatial.ui:platform'
+    api 'com.pico.spatial.ui:foundation'
+    api 'com.pico.spatial.ui:design'
+
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.fragment:fragment:1.8.3'
+    implementation 'androidx.activity:activity-compose:1.10.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+}

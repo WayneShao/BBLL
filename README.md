@@ -10,7 +10,7 @@
 
 ![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Android%20TV%20%7C%20RayNeo%20X3%20Pro-00BFEF)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/WayneShao/BBLL?label=Release)](https://github.com/WayneShao/BBLL/releases/latest)
 
 [下载安装](#下载安装) · [功能特色](#功能特色) · [从源码构建](#从源码构建) · [崩溃日志](#偶发闪退取回崩溃日志) · [反馈问题](https://github.com/WayneShao/BBLL/issues)
@@ -144,6 +144,6 @@ gradle :tv-models:verifyModels :tv-playback:verifyPlayback :tv-api:check :tv-pro
 
 ## 许可证、版权与免责声明
 
-1. **开源许可与源码来源**：本项目基于 **[GNU General Public License v3.0（GPL-3.0）](LICENSE)** 协议开源。项目是在上游 [xiaye13579/BBLL](https://github.com/xiaye13579/BBLL) 删库后，基于其最后一个公开 Release 经 REA 逆向重建，并在完成可读性工程后的源码上持续维护的衍生工程。仓库中引入的第三方开源依赖继续遵循其各自许可证。
+1. **开源许可与源码来源**：本项目基于 **[Apache License 2.0](LICENSE)** 协议开源。项目是在上游 [xiaye13579/BBLL](https://github.com/xiaye13579/BBLL) 删库后，基于其最后一个公开 Release 经 REA 逆向重建，并在完成可读性工程后的源码上持续维护的衍生工程。仓库中引入的第三方开源依赖与平台 SDK 继续遵循其各自许可证。
 2. **平台版权与合规**：本项目与哔哩哔哩（Bilibili）及 BBLL 原作者无任何官方隶属、合作或授权关系。应用所访问的视频、音频、弹幕、封面、账号及互动数据等一切内容版权均归哔哩哔哩及原作者所有；使用本项目时请遵守哔哩哔哩服务协议及所在地区法律法规，不得用于任何商业用途、侵权行为或规避平台限制。
-3. **使用范围与免责**：本项目仅面向个人学习研究及中国大陆以外地区环境提供，禁止在中国大陆境内用于智能电视或进行传播、宣传与分发。本项目按 GPL-3.0 条款“按原样”提供，不附带任何明示或暗示的担保；因违反上述声明或不当使用本项目所产生的一切风险与法律责任，均由使用者自行承担。如存在版权或合规疑虑，请通过 [Issues](https://github.com/WayneShao/BBLL/issues) 联系处理。
+3. **使用范围与免责**：本项目仅面向个人学习研究及中国大陆以外地区环境提供，禁止在中国大陆境内用于智能电视或进行传播、宣传与分发。本项目按 Apache License 2.0 条款“按原样”提供，不附带任何明示或暗示的担保；因违反上述声明或不当使用本项目所产生的一切风险与法律责任，均由使用者自行承担。如存在版权或合规疑虑，请通过 [Issues](https://github.com/WayneShao/BBLL/issues) 联系处理。

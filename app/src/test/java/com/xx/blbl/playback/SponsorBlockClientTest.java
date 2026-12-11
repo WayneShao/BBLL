@@ -98,7 +98,7 @@ public class SponsorBlockClientTest {
     }
 
     @Test
-    public void deadMirrorFailsOverAnd404IsTerminalAndCached() throws Exception {
+    public void deadMirrorFailsOverAndAll404IsCached() throws Exception {
         final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
         SponsorBlockClient.setMirrorsForTesting(Arrays.asList(
                 "https://mirror-one.example", "https://mirror-two.example"));
@@ -121,6 +121,154 @@ public class SponsorBlockClientTest {
         List<SkipSegment> cached = fetch("BV1xx411c7mD", 123L, "");
         assertTrue(cached.isEmpty());
         assertEquals("a cached 404 must not hit the network", before, hosts.size());
+    }
+
+    @Test
+    public void requestCarriesCidAndValidEmptyArrayIsCached() throws Exception {
+        final List<HttpUrl> requests = Collections.synchronizedList(new ArrayList<HttpUrl>());
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            requests.add(chain.request().url());
+            return json(chain.request(), 200, "[]");
+        }));
+
+        assertTrue(fetch("BV1xx411c7mD", 123L, "https://custom.example").isEmpty());
+        assertEquals(1, requests.size());
+        assertEquals("123", requests.get(0).queryParameter("cid"));
+        assertEquals("BV1xx411c7mD", requests.get(0).queryParameter("videoID"));
+
+        int before = requests.size();
+        assertTrue(fetch("BV1xx411c7mD", 123L, "https://custom.example").isEmpty());
+        assertEquals("a valid empty array is an authoritative answer and is cached",
+                before, requests.size());
+    }
+
+    @Test
+    public void malformedJsonIsNotCachedAsAnEmptyAnswer() throws Exception {
+        final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            hosts.add(chain.request().url().host());
+            return json(chain.request(), 200, "<html>not json</html>");
+        }));
+
+        assertTrue(fetch("BVbadJson", 321L, "https://custom.example").isEmpty());
+        assertEquals(1, hosts.size());
+
+        int before = hosts.size();
+        assertTrue(fetch("BVbadJson", 321L, "https://custom.example").isEmpty());
+        assertEquals("malformed JSON must never be cached as []",
+                before + 1, hosts.size());
+    }
+
+    @Test
+    public void single404KeepsProbingOtherMirrorsAndUsesLaterAnswer() throws Exception {
+        final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
+        SponsorBlockClient.setMirrorsForTesting(Arrays.asList(
+                "https://mirror-one.example", "https://mirror-two.example"));
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            String host = chain.request().url().host();
+            hosts.add(host);
+            if ("mirror-one.example".equals(host)) {
+                return json(chain.request(), 404, "");
+            }
+            return json(chain.request(), 200, SEGMENTS_JSON);
+        }));
+
+        List<SkipSegment> result = fetch("BV1xx411c7mD", 123L, "");
+        assertEquals(1, result.size());
+        assertEquals(SkipSegment.Kind.SPONSOR, result.get(0).kind);
+        assertEquals(Arrays.asList("mirror-one.example", "mirror-two.example"), hosts);
+        assertEquals("https://mirror-two.example",
+                SponsorBlockClient.preferredServerForTesting());
+    }
+
+    @Test
+    public void serverErrorsAndBadJsonFailOverToNextMirror() throws Exception {
+        final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
+        SponsorBlockClient.setMirrorsForTesting(Arrays.asList(
+                "https://mirror-one.example",
+                "https://mirror-two.example",
+                "https://mirror-three.example"));
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            String host = chain.request().url().host();
+            hosts.add(host);
+            if ("mirror-one.example".equals(host)) {
+                return json(chain.request(), 503, "unavailable");
+            }
+            if ("mirror-two.example".equals(host)) {
+                return json(chain.request(), 200, "{\"unexpected\":\"object\"}");
+            }
+            return json(chain.request(), 200, SEGMENTS_JSON);
+        }));
+
+        List<SkipSegment> result = fetch("BV1xx411c7mD", 123L, "");
+        assertEquals(1, result.size());
+        assertEquals(Arrays.asList(
+                "mirror-one.example", "mirror-two.example", "mirror-three.example"), hosts);
+        assertEquals("https://mirror-three.example",
+                SponsorBlockClient.preferredServerForTesting());
+    }
+
+    @Test
+    public void allMirrors404IsCachedAsNoSegments() throws Exception {
+        final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
+        SponsorBlockClient.setMirrorsForTesting(Arrays.asList(
+                "https://mirror-one.example", "https://mirror-two.example"));
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            hosts.add(chain.request().url().host());
+            return json(chain.request(), 404, "");
+        }));
+
+        assertTrue(fetch("BV404Only", 123L, "").isEmpty());
+        assertEquals(Arrays.asList("mirror-one.example", "mirror-two.example"), hosts);
+        assertEquals("https://mirror-two.example",
+                SponsorBlockClient.preferredServerForTesting());
+
+        int before = hosts.size();
+        assertTrue(fetch("BV404Only", 123L, "").isEmpty());
+        assertEquals("all-404 answer is cached", before, hosts.size());
+    }
+
+    @Test
+    public void customServer404IsTerminalAndCached() throws Exception {
+        final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
+        SponsorBlockClient.setMirrorsForTesting(
+                Collections.singletonList("https://mirror-one.example"));
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            hosts.add(chain.request().url().host());
+            return json(chain.request(), 404, "");
+        }));
+
+        assertTrue(fetch("BVcustom404", 123L, "https://custom.example").isEmpty());
+        assertEquals(Collections.singletonList("custom.example"), hosts);
+
+        int before = hosts.size();
+        assertTrue(fetch("BVcustom404", 123L, "https://custom.example").isEmpty());
+        assertEquals("custom-server 404 is cached", before, hosts.size());
+    }
+
+    @Test
+    public void badJsonMakesAnOtherwiseAll404RoundUncacheable() throws Exception {
+        final List<String> hosts = Collections.synchronizedList(new ArrayList<String>());
+        SponsorBlockClient.setMirrorsForTesting(Arrays.asList(
+                "https://mirror-one.example", "https://mirror-two.example"));
+        SponsorBlockClient.setClientForTesting(client(chain -> {
+            String host = chain.request().url().host();
+            hosts.add(host);
+            if ("mirror-one.example".equals(host)) {
+                return json(chain.request(), 404, "");
+            }
+            return json(chain.request(), 200, "[\"truncated\"");
+        }));
+
+        assertTrue(fetch("BVmixedPayload", 789L, "").isEmpty());
+        assertEquals(Arrays.asList("mirror-one.example", "mirror-two.example"), hosts);
+        assertEquals("an untrustworthy round must not change the preference",
+                "", SponsorBlockClient.preferredServerForTesting());
+
+        int before = hosts.size();
+        assertTrue(fetch("BVmixedPayload", 789L, "").isEmpty());
+        assertEquals("a 404 plus junk JSON must not be cached as no segments",
+                before + 2, hosts.size());
     }
 
     @Test

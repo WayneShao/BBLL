@@ -38,6 +38,22 @@ public final class PlayInfoModel implements Serializable {
     @SerializedName("volume")
     private VolumeInfoModel volume;
 
+    /** PGC challenge voucher; a non-empty value replaces the playable payload. */
+    @SerializedName("v_voucher")
+    private String verificationVoucher;
+
+    public final boolean requiresVerification() {
+        return this.verificationVoucher != null && !this.verificationVoucher.trim().isEmpty();
+    }
+
+    public final String getVerificationVoucher() {
+        return this.verificationVoucher;
+    }
+
+    public final void setVerificationVoucher(String verificationVoucher) {
+        this.verificationVoucher = verificationVoucher;
+    }
+
     public final ArrayList<ClipInfoModel> getClip_info_list() {
         return this.clip_info_list;
     }

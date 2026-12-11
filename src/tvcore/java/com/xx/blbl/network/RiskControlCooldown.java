@@ -7,7 +7,8 @@ import java.util.Map;
 import okhttp3.HttpUrl;
 
 /**
- * Per-endpoint-group cooldown tracker for Bilibili risk control (-352 / -412 / HTTP 412).
+ * Per-endpoint-group cooldown tracker for Bilibili risk control (HTTP 412/429,
+ * -352 / -412 / -509 / -799 and challenge vouchers).
  *
  * <p>Short-circuited requests during an active cooldown never extend the cooldown
  * window. Once expired, only a single probe request is allowed until it completes.</p>
@@ -31,6 +32,10 @@ public final class RiskControlCooldown {
     public static final String GROUP_COMMENTS = "comments";
     public static final String GROUP_PLAYER_META = "player_meta";
     public static final String GROUP_PLAYURL = "playurl";
+    /** Home recommendation stream; refreshed independently of the player. */
+    public static final String GROUP_RECOMMEND = "recommend";
+    /** Ranking lists; its own bucket so a feed block cannot stop category pages. */
+    public static final String GROUP_RANKING = "ranking";
     /** Live stream URL resolution; separate so a list 412 cannot block opening a room. */
     public static final String GROUP_LIVE_PLAYURL = "live_playurl";
     /** Live danmaku token endpoint; separate so a list 412 cannot block the chat. */
@@ -123,6 +128,8 @@ public final class RiskControlCooldown {
         if (!host.equals("api.bilibili.com")) {
             return null;
         }
+        if (path.contains("/index/top/feed/rcmd")) return GROUP_RECOMMEND;
+        if (path.contains("/web-interface/ranking/v2")) return GROUP_RANKING;
         if (path.contains("/search/")) return GROUP_SEARCH;
         if (path.contains("/web-dynamic/")) return GROUP_DYNAMIC;
         if (path.contains("/x/space/bangumi/follow/")) return GROUP_FOLLOW;

@@ -2,6 +2,7 @@ package com.xx.blbl.network;
 
 import android.text.TextUtils;
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.kuaishou.akdanmaku.data.DanmakuItemData;
 import com.xx.blbl.AppController;
 import com.xx.blbl.danmaku.DanmakuItems;
@@ -91,6 +92,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
@@ -111,6 +113,7 @@ import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
 import retrofit2.Call;
 import retrofit2.Callback;
+import retrofit2.HttpException;
 import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
@@ -151,13 +154,16 @@ public final class NetworkManager {
 
         @Override // okhttp3.Interceptor
         public okhttp3.Response intercept(Interceptor.Chain chain) throws IOException {
-            okhttp3.Request request = chain.request()
-                    .newBuilder()
+            okhttp3.Request original = chain.request();
+            okhttp3.Request.Builder builder = original.newBuilder()
                     .header("Origin", "https://www.bilibili.com")
-                    .header("Referer", "https://www.bilibili.com")
-                    .header("User-Agent", NetworkManager.this.currentUA)
-                    .build();
-            return chain.proceed(request);
+                    .header("User-Agent", NetworkManager.this.currentUA);
+            // A caller-supplied Referer (PGC episode pages, ranking, risk recovery)
+            // must survive; only requests without one get the generic web referer.
+            if (original.header("Referer") == null) {
+                builder.header("Referer", "https://www.bilibili.com");
+            }
+            return chain.proceed(builder.build());
         }
     }
 
@@ -1174,30 +1180,156 @@ public final class NetworkManager {
         });
     }
 
-    public final void getRanking(int i4, final NetResultCallback<BaseResponse<ListDataModel<VideoModel>>> callback) {
-        this.netService.getRanking(i4, "all").enqueue(new Callback<BaseResponse<ListDataModel<VideoModel>>>() { // from class: com.xx.blbl.network.NetworkManager.getRanking.1
-            @Override // retrofit2.Callback
-            public void onFailure(Call<BaseResponse<ListDataModel<VideoModel>>> call, Throwable t7) {
-                callback.onFailure(t7);
+    public final void getRanking(final int i4, final NetResultCallback<BaseResponse<ListDataModel<VideoModel>>> callback) {
+        java.util.LinkedHashMap<String, String> params = new java.util.LinkedHashMap<>();
+        params.put("rid", String.valueOf(i4));
+        params.put("type", "all");
+        enqueueSignedGet(params, new SignedCallFactory<BaseResponse<ListDataModel<VideoModel>>>() {
+            @Override
+            public Call<BaseResponse<ListDataModel<VideoModel>>> create(Map<String, String> signed) {
+                return netService.getRanking(signed);
+            }
+        }, callback);
+    }
+
+    /**
+     * Legacy page-based entry point, kept for callers compiled against it. New
+     * callers pass the desktop feed's independent {@code fresh_type}.
+     */
+    public final void getRecommendVideos(int i4, int i7, final NetResultCallback<BaseResponse<RecommendListDataModel<VideoModel>>> callback) {
+        getRecommendVideos(i4, i7, i4 <= 0 ? 0 : (i4 == 1 ? 3 : 4), callback);
+    }
+
+    public final void getRecommendVideos(int freshIdx, int ps, int freshType,
+            final NetResultCallback<BaseResponse<RecommendListDataModel<VideoModel>>> callback) {
+        java.util.LinkedHashMap<String, String> params = new java.util.LinkedHashMap<>();
+        params.put("plat", "1");
+        params.put("feed_version", "V1");
+        params.put("ps", String.valueOf(Math.max(1, ps)));
+        params.put("fresh_idx", String.valueOf(Math.max(0, freshIdx)));
+        params.put("fresh_type", String.valueOf(freshType));
+        params.put("x_num", "3");
+        params.put("y_num", "4");
+        enqueueSignedGet(params, new SignedCallFactory<BaseResponse<RecommendListDataModel<VideoModel>>>() {
+            @Override
+            public Call<BaseResponse<RecommendListDataModel<VideoModel>>> create(Map<String, String> signed) {
+                return netService.getRecommendList(signed);
+            }
+        }, new NetResultCallback<BaseResponse<RecommendListDataModel<VideoModel>>>() {
+            @Override
+            public void onFailure(Throwable th) {
+                callback.onFailure(th);
             }
 
-            @Override // retrofit2.Callback
-            public void onResponse(Call<BaseResponse<ListDataModel<VideoModel>>> call, Response<BaseResponse<ListDataModel<VideoModel>>> response) {
-                callback.onResponse((BaseResponse<ListDataModel<VideoModel>>) response.body());
+            @Override
+            public void onResponse(BaseResponse<RecommendListDataModel<VideoModel>> response) {
+                normalizeRecommendedItems(response);
+                callback.onResponse(response);
             }
         });
     }
 
-    public final void getRecommendVideos(int i4, int i7, final NetResultCallback<BaseResponse<RecommendListDataModel<VideoModel>>> callback) {
-        this.netService.getRecommendList(i4, i7, "V1", i4, 1).enqueue(new Callback<BaseResponse<RecommendListDataModel<VideoModel>>>() { // from class: com.xx.blbl.network.NetworkManager.getRecommendVideos.1
-            @Override // retrofit2.Callback
-            public void onFailure(Call<BaseResponse<RecommendListDataModel<VideoModel>>> call, Throwable t7) {
-                callback.onFailure(t7);
+    /**
+     * Desktop feed cards carry the archive id as {@code id} (not {@code aid}),
+     * and may carry non-video destinations. Fold {@code id} into {@code aid} so
+     * playback, comments and the action dialog keep working, and drop cards
+     * that expose neither an id nor a BV id.
+     */
+    private static void normalizeRecommendedItems(BaseResponse<RecommendListDataModel<VideoModel>> response) {
+        if (response == null || response.getData() == null
+                || response.getData().getItem() == null) {
+            return;
+        }
+        ArrayList<VideoModel> items = response.getData().getItem();
+        for (int i = items.size() - 1; i >= 0; i--) {
+            VideoModel video = items.get(i);
+            if (video == null) {
+                items.remove(i);
+                continue;
+            }
+            if (video.getAid() <= 0L && video.getId() > 0L) {
+                video.setAid(video.getId());
+            }
+            if (video.getAid() <= 0L && TextUtils.isEmpty(video.getBvid())) {
+                items.remove(i);
+            }
+        }
+    }
+
+    private interface SignedCallFactory<T> {
+        Call<T> create(Map<String, String> signed);
+    }
+
+    private <T> void enqueueSignedGet(final Map<String, String> params,
+            final SignedCallFactory<T> factory,
+            final NetResultCallback<T> callback) {
+        enqueueSignedGet(params, factory, callback, true);
+    }
+
+    /**
+     * Runs one WBI-signed GET. Only a business {@code -403} (stale key) is
+     * retried, exactly once, after refreshing the nav keys and re-signing.
+     * Rate-limit and risk-control answers are never retried.
+     */
+    private <T> void enqueueSignedGet(final Map<String, String> params,
+            final SignedCallFactory<T> factory,
+            final NetResultCallback<T> callback,
+            final boolean allowKeyRefresh) {
+        withWbiKeys(new Runnable() {
+            @Override
+            public void run() {
+                Map<String, String> signed = WbiCanonicalSigner.sign(
+                        params, wbiImageKey, wbiSubKey, System.currentTimeMillis() / 1000L);
+                factory.create(signed).enqueue(new Callback<T>() {
+                    @Override
+                    public void onFailure(Call<T> call, Throwable t) {
+                        callback.onFailure(t);
+                    }
+
+                    @Override
+                    public void onResponse(Call<T> call, Response<T> response) {
+                        if (!response.isSuccessful()) {
+                            callback.onFailure(new HttpException(response));
+                            return;
+                        }
+                        T body = response.body();
+                        if (allowKeyRefresh && businessCode(body) == -403) {
+                            refreshWbiKeys(new Runnable() {
+                                @Override
+                                public void run() {
+                                    enqueueSignedGet(params, factory, callback, false);
+                                }
+                            });
+                            return;
+                        }
+                        callback.onResponse(body);
+                    }
+                });
+            }
+        });
+    }
+
+    private static int businessCode(Object body) {
+        if (body instanceof BaseResponse) {
+            return ((BaseResponse<?>) body).getCode();
+        }
+        return 0;
+    }
+
+    private void refreshWbiKeys(final Runnable action) {
+        getUserDetailInfo(new NetResultCallback<BaseResponse<UserDetailInfoModel>>() {
+            @Override
+            public void onFailure(Throwable th) {
+                action.run();
             }
 
-            @Override // retrofit2.Callback
-            public void onResponse(Call<BaseResponse<RecommendListDataModel<VideoModel>>> call, Response<BaseResponse<RecommendListDataModel<VideoModel>>> response) {
-                callback.onResponse((BaseResponse<RecommendListDataModel<VideoModel>>) response.body());
+            @Override
+            public void onResponse(BaseResponse<UserDetailInfoModel> response) {
+                if (response != null && response.getData() != null
+                        && response.getData().getWbi_img() != null) {
+                    setWbiInfo(response.getData().getWbi_img());
+                }
+                action.run();
             }
         });
     }
@@ -1504,40 +1636,153 @@ public final class NetworkManager {
     }
 
     public final void getVideoPlayPgcInfo(Long l7, String str, Long l8, Long l9, int i4, int i7, int i8, final NetResultCallback<Base2Response<PlayInfoModel>> callback) {
-        ArrayList<Cookie> arrayList = new ArrayList<Cookie>(this.cookiePersistor.loadAll());
-        String str2 = null;
-        if (!arrayList.isEmpty()) {
-            for (Cookie c0939j : arrayList) {
-                if ("SESSDATA".equals(c0939j.name())) {
-                    str2 = c0939j.value();
-                }
-            }
+        java.util.LinkedHashMap<String, String> params = new java.util.LinkedHashMap<>();
+        if (l7 != null && l7.longValue() > 0L) {
+            params.put("avid", String.valueOf(l7.longValue()));
         }
-        this.netService.getVideoPlayPgcInfo(l7, str, l8, l9, i4, i7, i8, 0, str2, "BROWSER", 0).enqueue(new Callback<Base2Response<PlayInfoModel>>() { // from class: com.xx.blbl.network.NetworkManager.getVideoPlayPgcInfo.1
-            @Override // retrofit2.Callback
-            public void onFailure(Call<Base2Response<PlayInfoModel>> call, Throwable t7) {
-                callback.onFailure(t7);
-            }
+        if (!TextUtils.isEmpty(str)) {
+            params.put("bvid", str);
+        }
+        if (l8 != null && l8.longValue() > 0L) {
+            params.put("ep_id", String.valueOf(l8.longValue()));
+        }
+        if (l9 != null && l9.longValue() > 0L) {
+            params.put("cid", String.valueOf(l9.longValue()));
+        }
+        params.put("qn", String.valueOf(i4));
+        params.put("fnval", String.valueOf(i7));
+        params.put("fourk", String.valueOf(i8));
+        params.put("fnver", "0");
+        params.put("from_client", "BROWSER");
+        params.put("drm_tech_type", "2");
+        params.put("web_location", "1315873");
+        String referer = l8 != null && l8.longValue() > 0L
+                ? "https://www.bilibili.com/bangumi/play/ep" + l8.longValue()
+                : "https://www.bilibili.com";
+        requestPgcPlayV2(params, referer, callback, true);
+    }
 
-            @Override // retrofit2.Callback
-            public void onResponse(Call<Base2Response<PlayInfoModel>> call, Response<Base2Response<PlayInfoModel>> response) {
-                if (!response.isSuccessful()) {
-                    callback.onFailure(new retrofit2.HttpException(response));
-                    return;
-                }
-                Object obj = response.body();
-                if (obj instanceof Base2Response) {
-                    Base2Response base2Response = (Base2Response) obj;
-                    Object result = base2Response.getResult();
-                    if (result instanceof PlayInfoModel) {
-                        PlayInfoModel playInfoModel = (PlayInfoModel) result;
-                        NetworkManager.modifyCDNInPlayInfo(playInfoModel);
-                        base2Response.setResult(playInfoModel);
+    private void requestPgcPlayV2(final Map<String, String> params, final String referer,
+            final NetResultCallback<Base2Response<PlayInfoModel>> callback,
+            final boolean allowKeyRefresh) {
+        withWbiKeys(new Runnable() {
+            @Override
+            public void run() {
+                Map<String, String> signed = WbiCanonicalSigner.sign(
+                        params, wbiImageKey, wbiSubKey, System.currentTimeMillis() / 1000L);
+                netService.getVideoPlayPgcInfo(signed, referer).enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onFailure(Call<JsonObject> call, Throwable t) {
+                        callback.onFailure(t);
                     }
-                }
-                callback.onResponse((Base2Response<PlayInfoModel>) obj);
+
+                    @Override
+                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        if (!response.isSuccessful()) {
+                            callback.onFailure(new HttpException(response));
+                            return;
+                        }
+                        JsonObject body = response.body();
+                        if (allowKeyRefresh && pgcEnvelopeCode(body) == -403) {
+                            refreshWbiKeys(new Runnable() {
+                                @Override
+                                public void run() {
+                                    requestPgcPlayV2(params, referer, callback, false);
+                                }
+                            });
+                            return;
+                        }
+                        Base2Response<PlayInfoModel> decoded;
+                        try {
+                            decoded = decodePgcPlayResponse(body);
+                        } catch (RuntimeException error) {
+                            callback.onFailure(error);
+                            return;
+                        }
+                        if (decoded != null && decoded.getResult() != null) {
+                            PlayInfoModel playInfoModel = decoded.getResult();
+                            NetworkManager.modifyCDNInPlayInfo(playInfoModel);
+                            decoded.setResult(playInfoModel);
+                        }
+                        callback.onResponse(decoded);
+                    }
+                });
             }
         });
+    }
+
+    private static int pgcEnvelopeCode(JsonObject body) {
+        return jsonInt(body, "code");
+    }
+
+    private static int jsonInt(JsonObject object, String key) {
+        if (object == null || !object.has(key) || object.get(key).isJsonNull()) {
+            return 0;
+        }
+        try {
+            return object.get(key).getAsInt();
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
+    }
+
+    /**
+     * Normalizes the current PGC v2 envelope: the playable stream lives in
+     * {@code result.video_info}, while a challenge keeps its own
+     * {@code v_voucher} in {@code result} (or legacy {@code data}).
+     */
+    private Base2Response<PlayInfoModel> decodePgcPlayResponse(JsonObject body) {
+        return decodePgcPlayResponse(body, gson);
+    }
+
+    static Base2Response<PlayInfoModel> decodePgcPlayResponse(JsonObject body, Gson gson) {
+        if (body == null) {
+            return null;
+        }
+        Base2Response<PlayInfoModel> response = new Base2Response<>();
+        response.setCode(pgcEnvelopeCode(body));
+        response.setMessage(body.has("message") && !body.get("message").isJsonNull()
+                ? body.get("message").getAsString() : "");
+        JsonObject result = objectField(body, "result");
+        JsonObject info = objectField(result, "video_info");
+        PlayInfoModel challenge = gson.fromJson(result, PlayInfoModel.class);
+        if (challenge == null || !challenge.requiresVerification()) {
+            PlayInfoModel dataChallenge = gson.fromJson(objectField(body, "data"), PlayInfoModel.class);
+            if (dataChallenge != null && dataChallenge.requiresVerification()) {
+                challenge = dataChallenge;
+            }
+        }
+        if (challenge != null && challenge.requiresVerification()) {
+            response.setResult(challenge);
+        } else if (info != null) {
+            response.setResult(gson.fromJson(info, PlayInfoModel.class));
+            int innerCode = jsonInt(info, "code");
+            if (innerCode != 0) {
+                response.setCode(innerCode);
+                if (info.has("message") && !info.get("message").isJsonNull()) {
+                    response.setMessage(info.get("message").getAsString());
+                }
+            }
+        } else if (hasPlaybackPayload(result)) {
+            // Defensive path for a legacy-shaped body (result holds the stream
+            // directly). The v2 endpoint nests it in result.video_info, but the
+            // old envelope is still accepted so cached/stubbed answers keep working.
+            response.setResult(gson.fromJson(result, PlayInfoModel.class));
+        }
+        return response;
+    }
+
+    private static boolean hasPlaybackPayload(JsonObject result) {
+        return result != null
+                && (result.has("dash") || result.has("durl") || result.has("quality")
+                        || result.has("accept_quality"));
+    }
+
+    private static JsonObject objectField(JsonObject parent, String key) {
+        if (parent == null || !parent.has(key) || !parent.get(key).isJsonObject()) {
+            return null;
+        }
+        return parent.getAsJsonObject(key);
     }
 
     public final void getVideoPv(Long l7, String str, final NetResultCallback<BaseResponse<List<VideoPvModel>>> callback) {
@@ -1629,11 +1874,39 @@ public final class NetworkManager {
     }
 
     public final void hasCollection(Long l7, String str, final NetResultCallback<BaseResponse<CheckFavoriteModel>> callback) {
-        if (TextUtils.isEmpty(str) && (l7 == null || (str = l7.toString()) == null)) {
-            str = "0";
+        if (l7 != null && l7.longValue() > 0L) {
+            requestHasCollection(String.valueOf(l7.longValue()), callback);
+            return;
         }
-        ApiService apiService = this.netService;
-        apiService.hasCollection(str).enqueue(new Callback<BaseResponse<CheckFavoriteModel>>() { // from class: com.xx.blbl.network.NetworkManager.hasCollection.1
+        if (TextUtils.isEmpty(str)) {
+            callback.onFailure(new IllegalArgumentException("hasCollection requires aid or bvid"));
+            return;
+        }
+        // Only a BV id was supplied. Resolve the numeric aid first: the
+        // favoured endpoint accepts aid only, and sending a BV id as "aid"
+        // silently reports "not favourited" for every video.
+        getVideoDetail(null, str, new NetResultCallback<BaseResponse<VideoDetailModel>>() {
+            @Override
+            public void onFailure(Throwable error) {
+                callback.onFailure(error);
+            }
+
+            @Override
+            public void onResponse(BaseResponse<VideoDetailModel> response) {
+                VideoModel video = response == null || response.getData() == null
+                        ? null : response.getData().getView();
+                long aid = video == null ? 0L : video.getAid();
+                if (aid <= 0L) {
+                    callback.onFailure(new IllegalStateException("Unable to resolve aid from bvid"));
+                    return;
+                }
+                requestHasCollection(String.valueOf(aid), callback);
+            }
+        });
+    }
+
+    private void requestHasCollection(String aid, final NetResultCallback<BaseResponse<CheckFavoriteModel>> callback) {
+        this.netService.hasCollection(aid).enqueue(new Callback<BaseResponse<CheckFavoriteModel>>() {
             @Override // retrofit2.Callback
             public void onFailure(Call<BaseResponse<CheckFavoriteModel>> call, Throwable t7) {
                 callback.onFailure(t7);

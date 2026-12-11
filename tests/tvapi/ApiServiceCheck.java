@@ -131,9 +131,9 @@ public final class ApiServiceCheck {
         covered.add("getPlayerInfoWbi");
         check(api, "getPlayerInfoWbi", "GET", "x/player/wbi/v2", new String[]{"probe=1"}, false);
         covered.add("getRanking");
-        check(api, "getRanking", "GET", "x/web-interface/ranking/v2", new String[]{"rid=7", "type=probe"}, false);
+        check(api, "getRanking", "GET", "x/web-interface/ranking/v2", new String[]{"probe=1"}, false);
         covered.add("getRecommendList");
-        check(api, "getRecommendList", "GET", "x/web-interface/index/top/feed/rcmd", new String[]{"fresh_idx=7", "ps=7", "feed_version=probe", "fresh_type=7", "plat=7"}, false);
+        check(api, "getRecommendList", "GET", "x/web-interface/wbi/index/top/feed/rcmd", new String[]{"probe=1"}, false);
         covered.add("getRelated");
         check(api, "getRelated", "GET", "x/web-interface/archive/related", new String[]{"avid=7", "bvid=probe"}, false);
         covered.add("getSearchSuggest");
@@ -171,7 +171,7 @@ public final class ApiServiceCheck {
         covered.add("getVideoPlayInfoWbi");
         check(api, "getVideoPlayInfoWbi", "GET", "x/player/wbi/playurl?voice_balance=1&gaia_source=pre-load&isGaiaAvoided=true", new String[]{"probe=1"}, false);
         covered.add("getVideoPlayPgcInfo");
-        check(api, "getVideoPlayPgcInfo", "GET", "pgc/player/web/playurl", new String[]{"avid=7", "bvid=probe", "ep_id=7", "cid=7", "qn=7", "fnval=7", "fourk=7", "fnver=7", "=probe", "from_client=probe", "drm_tech_type=7"}, false);
+        check(api, "getVideoPlayPgcInfo", "GET", "pgc/player/web/v2/playurl", new String[]{"probe=1"}, false);
         covered.add("getVideoPv");
         check(api, "getVideoPv", "GET", "x/player/pagelist", new String[]{"avid=7", "bvid=probe"}, false);
         covered.add("getVideoShot");

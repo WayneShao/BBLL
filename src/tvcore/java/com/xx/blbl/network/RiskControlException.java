@@ -2,7 +2,7 @@ package com.xx.blbl.network;
 
 import java.io.IOException;
 
-/** Structured exception thrown by {@link RiskControlInterceptor} on HTTP 412 / -352 / -412. */
+/** Structured exception thrown by {@link RiskControlInterceptor} on HTTP 412 / 429 or -352 / -412 / -509 / -799. */
 public final class RiskControlException extends IOException {
 
     private final String group;

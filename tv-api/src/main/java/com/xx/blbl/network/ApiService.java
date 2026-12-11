@@ -61,12 +61,15 @@ import com.xx.blbl.network.response.SearchResponseWrapper;
 import com.xx.blbl.network.response.SearchSuggestWrapper;
 import com.xx.blbl.network.response.SubtitleResponse;
 import com.xx.blbl.network.response.UserDynamicResponse;
+import com.google.gson.JsonObject;
 import java.util.List;
 import java.util.Map;
 import okhttp3.RequestBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
+import retrofit2.http.Header;
+import retrofit2.http.Headers;
 import retrofit2.http.POST;
 import retrofit2.http.Query;
 import retrofit2.http.QueryMap;
@@ -186,11 +189,12 @@ public interface ApiService {
     @GET("x/player/wbi/v2")
     Call<BaseResponse<PlayerInfoDataWrapper>> getPlayerInfoWbi(@QueryMap Map<String, String> map);
 
+    @Headers("Referer: https://www.bilibili.com/v/popular/rank/all")
     @GET("x/web-interface/ranking/v2")
-    Call<BaseResponse<ListDataModel<VideoModel>>> getRanking(@Query("rid") int i4, @Query("type") String str);
+    Call<BaseResponse<ListDataModel<VideoModel>>> getRanking(@QueryMap Map<String, String> map);
 
-    @GET("x/web-interface/index/top/feed/rcmd")
-    Call<BaseResponse<RecommendListDataModel<VideoModel>>> getRecommendList(@Query("fresh_idx") int i4, @Query("ps") int i7, @Query("feed_version") String str, @Query("fresh_type") int i8, @Query("plat") int i9);
+    @GET("x/web-interface/wbi/index/top/feed/rcmd")
+    Call<BaseResponse<RecommendListDataModel<VideoModel>>> getRecommendList(@QueryMap Map<String, String> map);
 
     @GET("x/web-interface/archive/related")
     Call<BaseResponse<List<VideoModel>>> getRelated(@Query("avid") Long l7, @Query("bvid") String str);
@@ -246,8 +250,8 @@ public interface ApiService {
     @GET("x/player/wbi/playurl?voice_balance=1&gaia_source=pre-load&isGaiaAvoided=true")
     Call<BaseResponse<PlayInfoModel>> getVideoPlayInfoWbi(@QueryMap Map<String, String> map);
 
-    @GET("pgc/player/web/playurl")
-    Call<Base2Response<PlayInfoModel>> getVideoPlayPgcInfo(@Query("avid") Long l7, @Query("bvid") String str, @Query("ep_id") Long l8, @Query("cid") Long l9, @Query("qn") int i4, @Query("fnval") int i7, @Query("fourk") int i8, @Query("fnver") int i9, @Query("") String str2, @Query("from_client") String str3, @Query("drm_tech_type") int i10);
+    @GET("pgc/player/web/v2/playurl")
+    Call<JsonObject> getVideoPlayPgcInfo(@QueryMap Map<String, String> map, @Header("Referer") String referer);
 
     @GET("x/player/pagelist")
     Call<BaseResponse<List<VideoPvModel>>> getVideoPv(@Query("avid") Long l7, @Query("bvid") String str);

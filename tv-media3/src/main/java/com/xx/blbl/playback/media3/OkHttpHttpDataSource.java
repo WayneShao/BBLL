@@ -15,6 +15,7 @@ import java.io.InterruptedIOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import okhttp3.Call;
@@ -246,11 +247,68 @@ public final class OkHttpHttpDataSource extends BaseDataSource implements HttpDa
         String rangeHeader = HttpUtil.buildRangeRequestHeader(dataSpec.position, dataSpec.length);
         if (rangeHeader != null) {
             builder.header("Range", rangeHeader);
+        } else if (needsOpenRangeHeader(dataSpec.uri.toString(), dataSpec.position,
+                dataSpec.length, findHeaderIgnoreCase(headers, "Range"))) {
+            // Overseas Bilibili nodes (e.g. upos-sz-mirrorcosov.bilivideo.com)
+            // answer a range-less full-body GET with HTTP 567, which Media3
+            // surfaces as a source error. Media3 omits Range for the first VOD
+            // packet (position 0, unknown length), so ask for the open range
+            // explicitly; seeks, known-length reads and playlists keep
+            // Media3's own headers.
+            builder.header("Range", "bytes=0-");
         }
         if (!dataSpec.isFlagSet(DataSpec.FLAG_ALLOW_GZIP)) {
             builder.header("Accept-Encoding", "identity");
         }
         return builder.get().build();
+    }
+
+    /**
+     * Whether an open {@code Range: bytes=0-} header must be synthesized for
+     * this request.
+     *
+     * @param uriString       request URI, used to detect playlists
+     * @param position        byte offset requested by Media3
+     * @param length          byte count requested by Media3
+     * @param rangeHeaderValue existing Range value, if any (case-insensitive match)
+     */
+    static boolean needsOpenRangeHeader(String uriString, long position, long length,
+                                        @Nullable String rangeHeaderValue) {
+        if (rangeHeaderValue != null) {
+            return false;
+        }
+        if (position != 0L || length != C.LENGTH_UNSET) {
+            return false;
+        }
+        return !isPlaylistUri(uriString);
+    }
+
+    /** HLS/DASH manifests are text playlists, never byte-range media. */
+    static boolean isPlaylistUri(String uriString) {
+        if (uriString == null) {
+            return false;
+        }
+        int end = uriString.length();
+        int query = uriString.indexOf('?');
+        if (query >= 0) {
+            end = query;
+        }
+        int fragment = uriString.indexOf('#');
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        String path = uriString.substring(0, end).toLowerCase(Locale.US);
+        return path.endsWith(".m3u8") || path.endsWith(".mpd");
+    }
+
+    @Nullable
+    private static String findHeaderIgnoreCase(Map<String, String> headers, String name) {
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            if (name.equalsIgnoreCase(entry.getKey())) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     private void skipFully(long bytesToSkip, DataSpec dataSpec) throws HttpDataSourceException {

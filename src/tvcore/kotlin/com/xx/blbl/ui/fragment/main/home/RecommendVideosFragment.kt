@@ -46,6 +46,18 @@ class RecommendVideosFragment : BaseListFragment<VideoModel>() {
     @JvmField
     val pageSize: Int = 24
 
+    /**
+     * Desktop feed cursor. It is independent of the adapter page: it advances
+     * on every successful response, including refreshes, so the feed keeps
+     * handing out unseen items instead of repeating the first batch.
+     */
+    @Volatile
+    private var freshIndex: Int = 0
+
+    /** Distinguishes the first page-one request (fresh_type=0) from a refresh (3). */
+    @Volatile
+    private var hasRequestedFirstPage: Boolean = false
+
     /** The shipped page saves nothing of its own. */
     override fun onSaveInstanceState(outState: Bundle) {
     }
@@ -110,13 +122,26 @@ class RecommendVideosFragment : BaseListFragment<VideoModel>() {
 
     /** Requests one page of recommendations on the IO scope. */
     private suspend fun fetch(page: Int) {
+        // 0 = first load, 3 = refresh, 4 = load more; the cursor itself is
+        // independent of the adapter page and advances on every success.
+        val freshType = when {
+            !hasRequestedFirstPage -> 0
+            page == 1 -> 3
+            else -> 4
+        }
+        val requestIndex = freshIndex
         networkManager.value.getRecommendVideos(
-            page,
+            requestIndex,
             pageSize,
+            freshType,
             object : NetResultCallback<BaseResponse<RecommendListDataModel<VideoModel>>> {
                 override fun onResponse(
                     response: BaseResponse<RecommendListDataModel<VideoModel>>?,
                 ) {
+                    freshIndex = requestIndex + 1
+                    if (page == 1) {
+                        hasRequestedFirstPage = true
+                    }
                     isLoadingMore = false
                     mainScope.launch { handleResponse(page, response) }
                 }

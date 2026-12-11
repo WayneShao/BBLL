@@ -14,11 +14,13 @@ import okhttp3.ResponseBody;
 /**
  * OkHttp application interceptor enforcing {@link RiskControlCooldown}.
  *
- * <p>Peeks at most 8 KiB of JSON responses to detect a top-level {@code -352}/
- * {@code -412} code or a non-empty {@code v_voucher} (top-level or under
- * {@code data}) without consuming normal streams or logging cookies/bodies.
- * The sample is parsed as JSON instead of pattern-matched, so a nested
- * {@code "code":-352} inside a payload object can never trip the cooldown.</p>
+ * <p>Peeks at most 8 KiB of JSON responses to detect a top-level
+ * {@code -352}/{@code -412}/{@code -509}/{@code -799} code or a non-empty
+ * {@code v_voucher} (top-level, under {@code data}, under {@code result}, or in
+ * {@code result.video_info}) without consuming normal streams or logging
+ * cookies/bodies. The sample is parsed as JSON instead of pattern-matched, so a
+ * nested {@code "code":-352} inside a payload object can never trip the
+ * cooldown.</p>
  */
 public final class RiskControlInterceptor implements Interceptor {
 
@@ -52,11 +54,12 @@ public final class RiskControlInterceptor implements Interceptor {
         }
 
         int httpCode = response.code();
-        if (httpCode == 412) {
+        if (httpCode == 412 || httpCode == 429) {
             long retryAfter = parseRetryAfter(response.header("Retry-After"));
             response.close();
             long sec = cooldown.recordRiskControl(group, retryAfter);
-            throw new RiskControlException(group, 412, -412, sec, true);
+            throw new RiskControlException(group, httpCode,
+                    httpCode == 429 ? -509 : -412, sec, true);
         }
 
         if (httpCode == 200 && isJsonResponse(response)) {
@@ -112,21 +115,12 @@ public final class RiskControlInterceptor implements Interceptor {
                         voucher = true;
                     }
                 } else if ("data".equals(name)) {
-                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-                        reader.beginObject();
-                        while (reader.hasNext()) {
-                            String nested = reader.nextName();
-                            if ("v_voucher".equals(nested)) {
-                                if (isNonEmptyString(reader)) {
-                                    voucher = true;
-                                }
-                            } else {
-                                reader.skipValue();
-                            }
-                        }
-                        reader.endObject();
-                    } else {
-                        reader.skipValue();
+                    if (scanVoucherObject(reader, false)) {
+                        voucher = true;
+                    }
+                } else if ("result".equals(name)) {
+                    if (scanVoucherObject(reader, true)) {
+                        voucher = true;
                     }
                 } else {
                     reader.skipValue();
@@ -138,7 +132,7 @@ public final class RiskControlInterceptor implements Interceptor {
         }
         if (topLevelCode != null) {
             int code = topLevelCode;
-            if (code == -352 || code == -412) {
+            if (code == -352 || code == -412 || code == -509 || code == -799) {
                 return code;
             }
         }
@@ -146,6 +140,45 @@ public final class RiskControlInterceptor implements Interceptor {
             return -352;
         }
         return 0;
+    }
+
+    /**
+     * Looks only for a challenge voucher inside a single nested envelope object.
+     * Nested business codes stay ignored, matching the existing data contract.
+     */
+    private static boolean scanVoucherObject(JsonReader reader, boolean includeVideoInfo) throws IOException {
+        if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+            reader.skipValue();
+            return false;
+        }
+        boolean voucher = false;
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String nested = reader.nextName();
+            if ("v_voucher".equals(nested)) {
+                if (isNonEmptyString(reader)) {
+                    voucher = true;
+                }
+            } else if (includeVideoInfo && "video_info".equals(nested)
+                    && reader.peek() == JsonToken.BEGIN_OBJECT) {
+                reader.beginObject();
+                while (reader.hasNext()) {
+                    String infoName = reader.nextName();
+                    if ("v_voucher".equals(infoName)) {
+                        if (isNonEmptyString(reader)) {
+                            voucher = true;
+                        }
+                    } else {
+                        reader.skipValue();
+                    }
+                }
+                reader.endObject();
+            } else {
+                reader.skipValue();
+            }
+        }
+        reader.endObject();
+        return voucher;
     }
 
     private static Integer readIntOrNull(JsonReader reader) throws IOException {

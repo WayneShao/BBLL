@@ -212,14 +212,82 @@ class AppUpdatesTest {
     }
 
     @Test
-    fun repositoryRejectsMissingTokenUntrustedRedirectBounceAndCrossVariantDownload() {
-        val noTokenRepo = AppUpdateRepository(UpdateVariant.TV, token = "")
-        noTokenRepo.use {
+    fun pointsEveryReleaseUrlAtTheRenamedPublicRepository() {
+        assertEquals("WayneShao/BBLL", AppUpdate.REPOSITORY)
+        assertEquals("https://github.com/WayneShao/BBLL/releases", AppUpdate.RELEASES)
+        assertEquals(
+            "https://api.github.com/repos/WayneShao/BBLL/releases/latest",
+            AppUpdate.RELEASE_API,
+        )
+
+        val update = AppUpdate.parseLatestRelease(releaseJson(), UpdateVariant.TV)
+        assertEquals(
+            "https://api.github.com/repos/WayneShao/BBLL/releases/assets/1001",
+            update.assetApiUrl,
+        )
+        assertEquals(
+            "https://github.com/WayneShao/BBLL/releases/download/v1.5.5/BBLL-tv-release.apk",
+            update.downloadUrl,
+        )
+        // The old repository name must not leak into any URL the updater uses.
+        assertFalse(update.assetApiUrl.contains("BBLL-RayNeo"))
+        assertFalse(update.downloadUrl.contains("BBLL-RayNeo"))
+    }
+
+    @Test
+    fun repositoryAllowsAnonymousPublicAccessAndRejectsUntrustedRedirectBounceAndCrossVariantDownload() {
+        val anonymousRequests = mutableListOf<Request>()
+        val publicTransport = Interceptor { chain ->
+            val req = chain.request()
+            anonymousRequests.add(req)
+            when (req.url.toString()) {
+                AppUpdate.RELEASE_API -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(releaseJson().toResponseBody("application/json".toMediaType()))
+                    .build()
+                "https://api.github.com/repos/${AppUpdate.REPOSITORY}/releases/assets/1001" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "https://release-assets.githubusercontent.com/github-production-release-asset/999?sig=abc")
+                    .body(ByteArray(0).toResponseBody(null))
+                    .build()
+                "https://release-assets.githubusercontent.com/github-production-release-asset/999?sig=abc" -> Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Length", tvPayload.size.toString())
+                    .body(tvPayload.toResponseBody("application/octet-stream".toMediaType()))
+                    .build()
+                else -> throw AssertionError("Unexpected URL: ${req.url}")
+            }
+        }
+
+        // The renamed repository is public: a build without a token must still
+        // read the latest release and download its asset anonymously.
+        AppUpdateRepository(UpdateVariant.TV, token = "", testTransport = publicTransport).use { repo ->
+            val update = repo.latest()
+            val dest = File(tempFolder.root, "anonymous/update.apk")
+            repo.download(update, dest) {}
+            assertTrue(UpdateFiles.verify(dest, update))
+        }
+        assertEquals(3, anonymousRequests.size)
+        assertNull(anonymousRequests[0].header("Authorization"))
+        assertNull(anonymousRequests[1].header("Authorization"))
+        assertNull(anonymousRequests[2].header("Authorization"))
+
+        // A malformed embedded token is still rejected before any request.
+        AppUpdateRepository(UpdateVariant.TV, token = "github pat with space").use { repo ->
             try {
-                it.latest()
-                fail("Expected missing token error")
+                repo.latest()
+                fail("Expected malformed token error")
             } catch (e: IOException) {
-                assertTrue(e.message!!.contains("未配置私有更新凭据"))
+                assertTrue(e.message!!.contains("格式无效"))
             }
         }
 

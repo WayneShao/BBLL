@@ -104,8 +104,10 @@ public final class UgcEpisodesCheck {
         VideoModel both = new VideoModel();
         both.setCid(11);
         check(UgcEpisodes.owner(scenarioEpisodes, pages, both) == UgcEpisodes.OWNER_EPISODES);
-        UgcEpisodes.Next seasonNext = UgcEpisodes.next(scenarioEpisodes, pages, both, 0);
-        check(seasonNext.kind == UgcEpisodes.Next.EPISODE && seasonNext.index == 1);
+        // A CID in both collections is a part first: the pages are the inner
+        // cursor, so P1 continues with P2 before the collection entry.
+        UgcEpisodes.Next bothNext = UgcEpisodes.next(scenarioEpisodes, pages, both, 0);
+        check(bothNext.kind == UgcEpisodes.Next.PAGE && bothNext.index == 1);
 
         VideoModel unknownCid = new VideoModel();
         unknownCid.setCid(999);

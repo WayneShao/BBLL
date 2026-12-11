@@ -6,6 +6,7 @@ import android.widget.FrameLayout;
 import androidx.recyclerview.widget.RecyclerView;
 import com.xx.blbl.AppController;
 import com.xx.blbl.R;
+import com.xx.blbl.model.ContinuationPlayEnum;
 import com.xx.blbl.model.series.UgcEpisodeModel;
 import com.xx.blbl.model.series.UgcSectionModel;
 import com.xx.blbl.model.series.UgcSeriesModel;
@@ -295,6 +296,105 @@ public class UgcSeasonSectionsTest {
         assertEquals("page 22, not 23", 22L, playing.getCid());
     }
 
+    /**
+     * A multipart video that is also in the collection moves from its last
+     * part to the next collection entry. The entry is found by aid/bvid, not
+     * by the page CID the model carries at that moment.
+     */
+    @Test
+    public void lastPartAdvancesToTheNextCollectionEntryByVideoIdentity() {
+        List<UgcEpisodeModel> first = new ArrayList<>();
+        first.add(video(11L, 100L, "BV100"));
+        List<UgcEpisodeModel> second = new ArrayList<>();
+        second.add(video(21L, 200L, "BV200"));
+        UgcSeriesModel season = season("多P合集", first, second);
+
+        VideoModel playing = new VideoModel();
+        playing.setCid(12L);
+        playing.setAid(100L);
+        playing.setBvid("BV100");
+
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.videoPages = pages(11L, 12L);
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 0;
+
+        controller.playNext(true);
+
+        assertEquals("next collection entry, not a page of the old video", 21L, playing.getCid());
+        assertEquals("BV200", playing.getBvid());
+        assertEquals(1, controller.currentEpisodeIndex);
+    }
+
+    /**
+     * List loop ends with its own list: the last entry of the collection does
+     * not wrap to the first one and does not start a recommendation.
+     */
+    @Test
+    public void listLoopStopsAtTheEndOfTheCollection() {
+        UgcSeriesModel season = season("列表结尾", episodes(11L));
+
+        VideoModel playing = new VideoModel();
+        playing.setCid(11L);
+        playing.setAid(11L);
+        playing.setBvid("BV11");
+
+        VideoModel recommended = new VideoModel();
+        recommended.setCid(900L);
+        recommended.setTitle("推荐视频");
+
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 0;
+        controller.relatedVideos = new ArrayList<>(Collections.singletonList(recommended));
+        controller.appSession.continuationPlayType = ContinuationPlayEnum.ListLoop.getOrder();
+
+        controller.playNext(false);
+
+        assertEquals("the playing video is unchanged", 11L, playing.getCid());
+        assertNotNull("the recommendation is not consumed", controller.relatedVideos);
+        assertEquals(900L, ((VideoModel) controller.relatedVideos.get(0)).getCid());
+    }
+
+    /**
+     * The last part of the last entry is the end of a list-loop list as well:
+     * the page end is not followed by the recommendation queue.
+     */
+    @Test
+    public void listLoopStopsAtTheLastPartInsteadOfRecommendations() {
+        List<UgcEpisodeModel> group = new ArrayList<>();
+        group.add(video(11L, 100L, "BV100"));
+        UgcSeriesModel season = season("多P列表结尾", group);
+
+        VideoModel playing = new VideoModel();
+        playing.setCid(12L);
+        playing.setAid(100L);
+        playing.setBvid("BV100");
+
+        VideoModel recommended = new VideoModel();
+        recommended.setCid(900L);
+        recommended.setTitle("推荐视频");
+
+        PlaybackController controller = new PlaybackController(null);
+        controller.playbackType = 0;
+        controller.ugcSeries = season;
+        controller.videoPages = pages(11L, 12L);
+        controller.currentVideo = playing;
+        controller.currentEpisodeIndex = 0;
+        controller.relatedVideos = new ArrayList<>(Collections.singletonList(recommended));
+        controller.appSession.continuationPlayType = ContinuationPlayEnum.ListLoop.getOrder();
+
+        controller.playNext(false);
+
+        assertEquals("the last part stays selected", 12L, playing.getCid());
+        assertNotNull("the recommendation is not consumed", controller.relatedVideos);
+        assertEquals(900L, ((VideoModel) controller.relatedVideos.get(0)).getCid());
+    }
+
     @SafeVarargs
     private static UgcSeriesModel season(String title, List<UgcEpisodeModel>... groups) {
         List<UgcSectionModel> sections = new ArrayList<>();
@@ -331,5 +431,15 @@ public class UgcSeasonSectionsTest {
             list.add(episode);
         }
         return list;
+    }
+
+    /** Season entry that belongs to one video and carries its aid/bvid. */
+    private static UgcEpisodeModel video(long cid, long aid, String bvid) {
+        UgcEpisodeModel episode = new UgcEpisodeModel();
+        episode.setCid(cid);
+        episode.setAid(aid);
+        episode.setBvid(bvid);
+        episode.setTitle("视频" + aid);
+        return episode;
     }
 }

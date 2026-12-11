@@ -1,5 +1,7 @@
 package com.xx.blbl.player.skip;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.xx.blbl.playback.skip.SkipSegment;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,13 +28,17 @@ import okhttp3.ResponseBody;
  * <p>Uses its own {@link OkHttpClient} with no cookie jar so Bilibili session
  * cookies can never leave the device for a third-party host. A user-configured
  * server URL is queried exclusively ({@code <base>/api/skipSegments}) and never
- * mixed with the built-in mirrors. A 404 is a terminal answer (the video simply
- * has no segments there) while transient failures fail over to the next mirror;
- * the last mirror that answered becomes the preferred one for later calls.
- * Failed calls never change the preference.</p>
+ * mixed with the built-in mirrors. In the default multi-mirror mode a single
+ * 404 only means that one mirror has no segments, so the remaining mirrors are
+ * still probed; a custom single server answers 404 terminally. Malformed or
+ * truncated JSON, non-array JSON, HTTP 5xx and network failures fail over but
+ * are never cached as an empty answer. Only a valid JSON array (including
+ * {@code []}) or a definitive 404 is cached. The last mirror that answered
+ * becomes the preferred one for later calls; failed calls never change the
+ * preference.</p>
  *
  * <p>Answers are cached in a small bounded LRU keyed by the selected server
- * mode, the video BV and the CID, including empty (404) answers.</p>
+ * mode, the video BV and the CID.</p>
  */
 public final class SponsorBlockClient {
 
@@ -186,15 +192,19 @@ public final class SponsorBlockClient {
         return base;
     }
 
-    private static Request buildRequest(String base, String bvid) {
+    private static Request buildRequest(String base, String bvid, long cid) {
         HttpUrl url = HttpUrl.parse(base + SEGMENTS_PATH);
         if (url == null) {
             return null;
         }
-        HttpUrl full = url.newBuilder()
+        HttpUrl.Builder builder = url.newBuilder()
                 .addQueryParameter("videoID", bvid)
-                .addQueryParameter("categories", CATEGORIES_JSON)
-                .build();
+                .addQueryParameter("categories", CATEGORIES_JSON);
+        if (cid > 0L) {
+            // Multi-P content shares one BV id; the CID pins the exact part.
+            builder.addQueryParameter("cid", Long.toString(cid));
+        }
+        HttpUrl full = builder.build();
         return new Request.Builder()
                 .url(full)
                 .header("Accept", "application/json")
@@ -233,6 +243,9 @@ public final class SponsorBlockClient {
         private final Listener listener;
         private final AtomicBoolean canceled = new AtomicBoolean(false);
         private final AtomicReference<Call> inFlight = new AtomicReference<>();
+        private boolean sawNotFound;
+        private boolean sawInvalidPayload;
+        private String lastNotFoundHost;
 
         CallChain(String bvid, long cid, boolean useMirrors, String cacheKey,
                   List<String> hosts, Listener listener) {
@@ -269,10 +282,10 @@ public final class SponsorBlockClient {
                 return;
             }
             if (index >= hosts.size()) {
-                finish(Collections.<SkipSegment>emptyList());
+                finishExhausted();
                 return;
             }
-            Request request = buildRequest(hosts.get(index), bvid);
+            Request request = buildRequest(hosts.get(index), bvid, cid);
             if (request == null) {
                 // A malformed base URL can only come from configuration; treat
                 // it like a transport failure and move on.
@@ -299,7 +312,12 @@ public final class SponsorBlockClient {
                     try {
                         int code = response.code();
                         if (code == 404) {
-                            answerSuccess(hosts.get(index), Collections.<SkipSegment>emptyList());
+                            // One mirror may simply not carry this video. Keep
+                            // probing the other mirrors instead of treating the
+                            // first 404 as the final answer.
+                            sawNotFound = true;
+                            lastNotFoundHost = hosts.get(index);
+                            attempt(index + 1);
                             return;
                         }
                         if (code < 200 || code >= 300) {
@@ -308,8 +326,14 @@ public final class SponsorBlockClient {
                         }
                         ResponseBody body = response.body();
                         String text = body != null ? body.string() : "";
-                        List<SkipSegment> segments =
-                                SkipSegmentParser.fromSponsorBlockJson(text, cid);
+                        List<SkipSegment> segments = parseValidSegments(text, cid);
+                        if (segments == null) {
+                            // Bad/truncated/non-array JSON is a transport
+                            // failure, not an authoritative empty answer.
+                            sawInvalidPayload = true;
+                            attempt(index + 1);
+                            return;
+                        }
                         answerSuccess(hosts.get(index), segments);
                     } catch (IOException | RuntimeException e) {
                         attempt(index + 1);
@@ -329,6 +353,48 @@ public final class SponsorBlockClient {
                 preferredServer = host;
             }
             finish(segments);
+        }
+
+        /**
+         * Terminal disposition when no mirror produced a valid JSON array.
+         * A definitive 404 from at least one mirror means "no segments"; it is
+         * cached unless a malformed 2xx response made the round untrustworthy.
+         */
+        private void finishExhausted() {
+            if (isCanceled()) {
+                return;
+            }
+            if (sawNotFound && !sawInvalidPayload) {
+                cachePut(cacheKey, Collections.<SkipSegment>emptyList());
+                if (useMirrors && lastNotFoundHost != null) {
+                    preferredServer = lastNotFoundHost;
+                }
+            }
+            finish(Collections.<SkipSegment>emptyList());
+        }
+
+        /**
+         * Returns {@code null} when {@code text} is not a valid JSON array.
+         * A valid (possibly empty) array is filtered by the shared parser so
+         * the existing multi-P CID and time-slice validation is preserved.
+         */
+        private static List<SkipSegment> parseValidSegments(String text, long cid) {
+            if (text == null) {
+                return null;
+            }
+            String trimmed = text.trim();
+            if (trimmed.isEmpty()) {
+                return null;
+            }
+            try {
+                JsonElement root = JsonParser.parseString(trimmed);
+                if (root == null || !root.isJsonArray()) {
+                    return null;
+                }
+            } catch (RuntimeException e) {
+                return null;
+            }
+            return SkipSegmentParser.fromSponsorBlockJson(trimmed, cid);
         }
 
         private void finish(List<SkipSegment> segments) {

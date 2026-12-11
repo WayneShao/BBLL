@@ -64,7 +64,12 @@ data class AppUpdate(
     val assetApiUrl: String get() = "https://api.github.com/repos/$REPOSITORY/releases/assets/$assetId"
 
     companion object {
-        const val REPOSITORY = "WayneShao/BBLL-RayNeo"
+        /**
+         * Public repository (formerly `WayneShao/BBLL-RayNeo`). GitHub keeps
+         * redirecting the old name, but generated URLs must use the new one so
+         * release assets and their digests stay directly addressable.
+         */
+        const val REPOSITORY = "WayneShao/BBLL"
         const val RELEASES = "https://github.com/$REPOSITORY/releases"
         const val RELEASE_API = "https://api.github.com/repos/$REPOSITORY/releases/latest"
 
@@ -282,11 +287,13 @@ interface AppUpdateSource : Closeable {
 }
 
 /**
- * Fixed-repository private GitHub Releases client.
+ * Fixed-repository GitHub Releases client.
  *
- * The read-only repository token is sent ONLY on initial requests to the fixed
- * GitHub API endpoint (latest release / asset metadata). Redirects to GitHub's
- * attachment CDN are followed manually from scratch without Authorization or cookies.
+ * The repository is public, so releases are readable anonymously; a build may
+ * still embed a read-only token, which is sent ONLY on initial requests to the
+ * fixed GitHub API endpoint (latest release / asset metadata). Redirects to
+ * GitHub's attachment CDN are followed manually from scratch without
+ * Authorization or cookies.
  */
 class AppUpdateRepository(
     private val variant: UpdateVariant,
@@ -361,14 +368,24 @@ class AppUpdateRepository(
 
     private fun httpFailure(status: Int): IOException = IOException(
         when (status) {
-            401, 403 -> "私有更新凭据已失效或权限不足，请联系维护者更新客户端"
-            404 -> "私有更新版本不可访问，请检查令牌的仓库权限或联系维护者"
+            401, 403 -> if (token.isBlank()) {
+                "更新服务请求受限，请稍后重试"
+            } else {
+                "更新凭据已失效或权限不足，请联系维护者更新客户端"
+            }
+            404 -> "更新版本不可访问，请稍后重试或联系维护者"
             else -> "更新服务暂时不可用，请稍后重试（HTTP $status）"
         },
     )
 
     override fun latest(): AppUpdate {
-        val call = http.newCall(request(AppUpdate.RELEASE_API.toHttpUrl(), binary = false, authenticate = true))
+        val call = http.newCall(
+            request(
+                AppUpdate.RELEASE_API.toHttpUrl(),
+                binary = false,
+                authenticate = token.isNotBlank(),
+            ),
+        )
         call.timeout().timeout(25, TimeUnit.SECONDS)
         return call.execute().use { response ->
             if (!response.isSuccessful) {
@@ -406,7 +423,9 @@ class AppUpdateRepository(
         if (UpdateFiles.verify(file, update)) return
         var url = update.assetApiUrl.toHttpUrl()
         for (hop in 0..MAX_REDIRECT_HOPS) {
-            http.newCall(request(url, binary = true, authenticate = hop == 0)).execute().use { response ->
+            http.newCall(
+                request(url, binary = true, authenticate = hop == 0 && token.isNotBlank()),
+            ).execute().use { response ->
                 if (response.code in REDIRECT_CODES) {
                     if (hop == MAX_REDIRECT_HOPS) throw IOException("更新下载重定向过多")
                     val next = response.header("Location")?.let(url::resolve)

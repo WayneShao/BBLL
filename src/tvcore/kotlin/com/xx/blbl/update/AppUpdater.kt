@@ -27,6 +27,16 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 /**
+ * Seam used by [AppUpdater] to start system UI (permission settings or the
+ * ROM's own installer). The default implementation forwards to the hosting
+ * activity; tests replace it to emulate ROMs without a matching activity.
+ */
+fun interface UpdateIntentLauncher {
+    @Throws(Exception::class)
+    fun launch(intent: Intent)
+}
+
+/**
  * Foreground-only updater for BBLL (shared by TV and RayNeo flavours).
  *
  * It never runs a background service and never downloads or prompts while video
@@ -44,6 +54,7 @@ class AppUpdater @JvmOverloads constructor(
     private val installedVersionName: String = BuildConfig.VERSION_NAME,
     private val variantKey: String = BuildConfig.UPDATE_VARIANT,
     private val sessionInstaller: InstallSessionStager = UpdateSessionInstaller(activity),
+    private val intentLauncher: UpdateIntentLauncher = UpdateIntentLauncher { activity.startActivity(it) },
 ) {
     private val variant: UpdateVariant = UpdateVariant.fromKey(variantKey)
     private val main = Handler(Looper.getMainLooper())
@@ -60,6 +71,9 @@ class AppUpdater @JvmOverloads constructor(
     private var available: AppUpdate? = null
     private var ready = false
     private var permissionRequested = false
+    private var permissionAttempts = 0
+    /** Independent marker: the verified APK was handed to the ROM installer. */
+    private var systemInstallerHandoff = false
     private var dialog: AlertDialog? = null
     private var statusView: TextView? = null
     private var anchor: View? = null
@@ -115,13 +129,24 @@ class AppUpdater @JvmOverloads constructor(
         UpdateInstallState.attach(installListener)
         main.removeCallbacks(poll)
         main.postDelayed(poll, STARTUP_DELAY_MS)
-        if (permissionRequested) {
+        if (permissionRequested && !busy) {
             permissionRequested = false
-            if (canInstallPackages()) {
-                install()
-            } else {
-                status = "安装权限未开启，可在这里再次安装"
-                show(anchor)
+            val update = available
+            when {
+                canInstallPackages() -> install()
+                // The guidance limit is spent and the permission is still off:
+                // stop reopening settings and hand the verified APK to the ROM
+                // installer instead (only while no video is playing).
+                update != null && ready && permissionAttempts >= MAX_PERMISSION_GUIDANCE && idle() ->
+                    handOffToSystemInstaller(update)
+                else -> {
+                    status = if (permissionAttempts >= MAX_PERMISSION_GUIDANCE) {
+                        "安装权限仍未开启，可改用系统安装器"
+                    } else {
+                        "安装权限未开启，可在这里再次安装"
+                    }
+                    show(anchor)
+                }
             }
         }
     }
@@ -258,6 +283,7 @@ class AppUpdater @JvmOverloads constructor(
             text = when {
                 busy -> "处理中…"
                 awaitingConfirmation -> "打开安装确认"
+                ready && systemInstallerHandoff -> "打开系统安装器"
                 ready -> "安装新版"
                 available != null -> "下载新版"
                 else -> "检查更新"
@@ -306,6 +332,9 @@ class AppUpdater @JvmOverloads constructor(
             retryAfter = 0L
             available = update.takeIf { it.newerThan(installedVersionCode, Build.VERSION.SDK_INT) }
             ready = false
+            // A newly discovered release starts the guidance budget over.
+            permissionAttempts = 0
+            systemInstallerHandoff = false
             val found = available
             if (found == null) {
                 updateStatus(
@@ -341,6 +370,9 @@ class AppUpdater @JvmOverloads constructor(
             validateApk(update)
         }) {
             ready = true
+            // A freshly verified APK is never in the handoff state yet.
+            permissionAttempts = 0
+            systemInstallerHandoff = false
             val notes = if (update.notes.isBlank()) "" else "\n${update.notes}"
             updateStatus("${update.versionName} 已下载并校验$notes\n\n确认后由系统覆盖安装，保留本机登录与记录。")
             if (idle() && dialog == null && !deferred(update)) {
@@ -410,25 +442,37 @@ class AppUpdater @JvmOverloads constructor(
     private fun install() {
         val update = available ?: return
         if (busy || !active || !ready) return
+        // A session may already be waiting for the system confirmation dialog;
+        // reopening it is cheaper and never re-downloads or re-stages the APK.
+        if (launchPendingConfirmation(update.versionCode)) {
+            permissionRequested = false
+            return
+        }
+        // The ROM installer was already opened once for this APK: only reopen
+        // it. Reopening the unknown-sources page or committing another session
+        // here would loop forever on ROMs whose settings page cannot be shown.
+        if (!canInstallPackages() && systemInstallerHandoff) {
+            handOffToSystemInstaller(update)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canInstallPackages()) {
-            permissionRequested = true
-            try {
-                activity.startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:${activity.packageName}"),
-                    ),
-                )
-            } catch (_: Exception) {
-                permissionRequested = false
-                updateStatus("设备未提供安装或授权入口，请通过系统文件管理器安装新版")
+            if (permissionAttempts >= MAX_PERMISSION_GUIDANCE || !openInstallPermissionSettings()) {
+                // Either no settings page can handle the intent or the user
+                // came back without the permission too many times: hand the
+                // verified APK to the ROM's own installer instead of a dead end.
+                handOffToSystemInstaller(update)
+            } else {
+                permissionAttempts++
+                permissionRequested = true
+                updateStatus("请在系统设置中允许本应用安装未知应用，返回后会自动重试")
             }
             return
         }
+        // Permission is granted: a session is always preferred over the ROM
+        // installer handoff, so a late grant recovers the normal path.
         permissionRequested = false
-        // A session may already be waiting for the system confirmation dialog;
-        // reopening it is cheaper and never re-downloads or re-stages the APK.
-        if (launchPendingConfirmation(update.versionCode)) return
+        permissionAttempts = 0
+        systemInstallerHandoff = false
         work({
             validateApk(update)
             try {
@@ -463,14 +507,94 @@ class AppUpdater @JvmOverloads constructor(
     private fun launchPendingConfirmation(versionCode: Long): Boolean {
         val confirmation = UpdateInstallState.pendingConfirmation(versionCode) ?: return false
         if (!active || !idle()) return false
-        return try {
-            activity.startActivity(confirmation)
+        return if (launchSystemIntent(confirmation)) {
             updateStatus("请在系统页面确认安装")
             true
-        } catch (_: Exception) {
+        } else {
             updateStatus("请点击“安装新版”重新打开系统安装确认")
             false
         }
+    }
+
+    /**
+     * Opens the unknown-sources permission page the current ROM actually has.
+     *
+     * @return `true` when at least one candidate settings page was launched.
+     */
+    private fun openInstallPermissionSettings(): Boolean {
+        val packageUri = Uri.parse("package:${activity.packageName}")
+        val candidates = listOf(
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri),
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
+            Intent(Settings.ACTION_SECURITY_SETTINGS),
+        )
+        return candidates.any { intent ->
+            launchSystemIntent(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /**
+     * Fallback install path for ROMs that do not register the unknown-sources
+     * settings page (or ignore it). The APK is already downloaded, SHA-256
+     * verified and package/signature/version/channel checked; [validateApk]
+     * re-runs that whole verification before every handoff, so this path never
+     * skips a safety check — it only changes who owns the install UI.
+     */
+    private fun handOffToSystemInstaller(update: AppUpdate) {
+        if (busy || !active || !ready) return
+        work({
+            validateApk(update)
+        }) {
+            if (launchSystemInstallerFallback()) {
+                systemInstallerHandoff = true
+                updateStatus(
+                    "已将安装包交给系统安装器，请在系统界面中确认安装；" +
+                        "若没有出现，请再点“打开系统安装器”重新打开",
+                )
+            } else {
+                systemInstallerHandoff = false
+                updateStatus(
+                    "系统没有可用的安装器，请通过系统文件管理器安装新版；" +
+                        "也可到系统设置中允许本应用安装未知应用后重试",
+                )
+            }
+        }
+    }
+
+    /**
+     * Exposes the verified APK through FileProvider and tries the two installer
+     * intents OEM ROMs understand, newest first: [Intent.ACTION_VIEW] and then
+     * the legacy [Intent.ACTION_INSTALL_PACKAGE].
+     */
+    @Suppress("DEPRECATION")
+    private fun launchSystemInstallerFallback(): Boolean {
+        if (!apk.isFile) return false
+        val uri = try {
+            FileProvider.getUriForFile(activity, "${activity.packageName}.updates", apk)
+        } catch (_: Exception) {
+            return false
+        }
+        val clip = ClipData.newRawUri("更新安装包", uri)
+        val view = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, APK_MIME_TYPE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            .apply { clipData = clip }
+        if (launchSystemIntent(view)) return true
+        val legacy = Intent(Intent.ACTION_INSTALL_PACKAGE)
+            .setData(uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            .apply { clipData = clip }
+        return launchSystemIntent(legacy)
+    }
+
+    /** Starts a system UI intent; missing/hostile handlers become `false`. */
+    private fun launchSystemIntent(intent: Intent): Boolean = try {
+        intentLauncher.launch(intent)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     /** Legacy FileProvider handoff, used when a session cannot be committed. */
@@ -480,13 +604,12 @@ class AppUpdater @JvmOverloads constructor(
             "${activity.packageName}.updates",
             apk,
         )
-        activity.startActivity(
+        launchSystemIntent(
             Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .setDataAndType(uri, APK_MIME_TYPE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .apply { clipData = ClipData.newRawUri("更新安装包", uri) },
         )
-        true
     } catch (_: Exception) {
         false
     }
@@ -505,6 +628,8 @@ class AppUpdater @JvmOverloads constructor(
                     ready = false
                     available = null
                     promptedCode = 0L
+                    permissionAttempts = 0
+                    systemInstallerHandoff = false
                 }
                 PackageInstaller.STATUS_FAILURE_INVALID -> {
                     // Corrupt package removed: offer a fresh download.
@@ -542,5 +667,9 @@ class AppUpdater @JvmOverloads constructor(
         const val AUTOMATIC_INTERVAL_MS = 6L * 60L * 60L * 1000L
         const val RETRY_MS = 30L * 60L * 1000L
         const val DEFER_MS = 24L * 60L * 60L * 1000L
+
+        /** How often the unknown-sources page is reopened before falling back. */
+        const val MAX_PERMISSION_GUIDANCE = 2
+        const val APK_MIME_TYPE = "application/vnd.android.package-archive"
     }
 }

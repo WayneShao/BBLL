@@ -229,6 +229,122 @@ public class EpisodeChooserDialogTest {
         }
     }
 
+    @Test
+    public void combinedModeListsPartsAndCollectionWithHeadersAndSeparatePicks() {
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = appCompat(controller.get());
+
+            List<VideoPvModel> parts = new ArrayList<>();
+            parts.add(part(11L, "第一P"));
+            parts.add(part(12L, "第二P"));
+
+            List<UgcEpisodeModel> episodes = new ArrayList<>();
+            episodes.add(ugc(11L, 100L, "BV100", "上"));
+            episodes.add(ugc(21L, 200L, "BV200", "下"));
+
+            VideoModel current = video(12L, "合集视频", "简介");
+            current.setAid(100L);
+            current.setBvid("BV100");
+
+            List<String> picks = new ArrayList<>();
+            List<String> order = new ArrayList<>();
+
+            EpisodeChooserDialog.showWithParts(activity, parts, episodes, "合集标题", current,
+                    new EpisodeChooserDialog.PickListener() {
+                        @Override
+                        public void onPart(int position) {
+                            picks.add("part:" + position);
+                            order.add("part:" + position);
+                        }
+
+                        @Override
+                        public void onEpisode(int position) {
+                            picks.add("episode:" + position);
+                            order.add("episode:" + position);
+                        }
+                    },
+                    dialog -> order.add("dismiss"));
+
+            Dialog dialog = ShadowDialog.getLatestDialog();
+            assertTrue(dialog.isShowing());
+            assertEquals("合集标题", text(dialog, R.id.top_title));
+
+            RecyclerView recycler = recycler(dialog);
+            assertEquals("header + 2 parts + header + 2 episodes", 6, recycler.getAdapter().getItemCount());
+            layout(recycler);
+
+            assertEquals("分P", text(row(recycler, 0), R.id.text_section));
+            assertEquals("第一P", text(row(recycler, 1), R.id.text_title));
+            assertEquals("第二P", text(row(recycler, 2), R.id.text_title));
+            assertEquals("合集", text(row(recycler, 3), R.id.text_section));
+            assertEquals("上", text(row(recycler, 4), R.id.text_title));
+            assertEquals("下", text(row(recycler, 5), R.id.text_title));
+
+            assertFalse("headers are not focusable", row(recycler, 0).isFocusable());
+            assertFalse("headers are not focusable", row(recycler, 3).isFocusable());
+
+            // The playing part and the playing collection entry are both marked.
+            assertRowState(recycler, 1, false);
+            assertRowState(recycler, 2, true);
+            assertRowState(recycler, 4, true);
+            assertRowState(recycler, 5, false);
+
+            // Focus starts on the playing part; the entry is not a second stop.
+            ShadowLooper.idleMainLooper();
+            assertTrue(row(recycler, 2).isFocused());
+            assertFalse(row(recycler, 4).isFocused());
+
+            assertTrue(row(recycler, 5).performClick());
+            ShadowLooper.idleMainLooper();
+            assertEquals(Arrays.asList("episode:1"), picks);
+            assertEquals(Arrays.asList("episode:1", "dismiss"), order);
+            assertFalse(dialog.isShowing());
+        }
+    }
+
+    @Test
+    public void combinedModeReportsThePartIndexWithoutTheHeaderRows() {
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = appCompat(controller.get());
+
+            List<VideoPvModel> parts = new ArrayList<>();
+            parts.add(part(11L, "第一P"));
+            parts.add(part(12L, "第二P"));
+
+            List<UgcEpisodeModel> episodes = new ArrayList<>();
+            episodes.add(ugc(11L, 100L, "BV100", "上"));
+
+            VideoModel current = video(12L, "合集视频", "简介");
+            current.setAid(100L);
+            current.setBvid("BV100");
+
+            List<String> picks = new ArrayList<>();
+
+            EpisodeChooserDialog.showWithParts(activity, parts, episodes, "合集标题", current,
+                    new EpisodeChooserDialog.PickListener() {
+                        @Override
+                        public void onPart(int position) {
+                            picks.add("part:" + position);
+                        }
+
+                        @Override
+                        public void onEpisode(int position) {
+                            picks.add("episode:" + position);
+                        }
+                    },
+                    null);
+
+            Dialog dialog = ShadowDialog.getLatestDialog();
+            RecyclerView recycler = recycler(dialog);
+            layout(recycler);
+
+            assertTrue(row(recycler, 1).performClick());
+            ShadowLooper.idleMainLooper();
+            assertEquals(Arrays.asList("part:0"), picks);
+            assertFalse(dialog.isShowing());
+        }
+    }
+
     private static Activity appCompat(Activity activity) {
         activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat);
         return activity;
@@ -253,6 +369,13 @@ public class EpisodeChooserDialogTest {
         UgcEpisodeModel episode = new UgcEpisodeModel();
         episode.setCid(cid);
         episode.setTitle(title);
+        return episode;
+    }
+
+    private static UgcEpisodeModel ugc(long cid, long aid, String bvid, String title) {
+        UgcEpisodeModel episode = ugc(cid, title);
+        episode.setAid(aid);
+        episode.setBvid(bvid);
         return episode;
     }
 

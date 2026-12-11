@@ -187,6 +187,30 @@ class AppUpdaterTest {
             .apply { isAccessible = true }
             .get(null) as MutableMap<String, Any>
 
+    /** Records every launch attempt and fails the ones the fake ROM lacks. */
+    private class RecordingLauncher(
+        private val allow: (Intent) -> Boolean,
+    ) : UpdateIntentLauncher {
+        val attempts = mutableListOf<Intent>()
+        val delivered = mutableListOf<Intent>()
+
+        override fun launch(intent: Intent) {
+            attempts.add(intent)
+            if (!allow(intent)) {
+                throw android.content.ActivityNotFoundException("no activity for ${intent.action}")
+            }
+            delivered.add(intent)
+        }
+
+        fun deliveredCount(action: String): Int = delivered.count { it.action == action }
+    }
+
+    private val permissionSettingsActions = setOf(
+        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        android.provider.Settings.ACTION_SECURITY_SETTINGS,
+    )
+
     @Test
     fun manualCheckShowsUpToDateAndBlocksCrossChannelApk() {
         val bytes = "bbll-apk-v155".toByteArray()
@@ -762,6 +786,268 @@ class AppUpdaterTest {
             waitFor { staged == 1 }
             assertEquals(1, staged)
             assertEquals(55, UpdateInstallState.snapshot().activeSessionId)
+        } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun romWithoutPermissionSettingsPageHandsVerifiedApkToSystemInstaller() {
+        val bytes = "bbll-tv-installer-handoff".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 127L, "1.5.5", bytes)
+        val source = sourceServing({ served }, { bytes })
+
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+        installVerifiedUpdate(activity, 126L, "1.5.4", 127L, "1.5.5")
+        shadowOf(activity.packageManager).setCanRequestPackageInstalls(false)
+        stubUpdateFileProvider(activity)
+
+        var staged = 0
+        val stager = InstallSessionStager { _, _ ->
+            staged++
+            901
+        }
+        val launcher = RecordingLauncher { it.action !in permissionSettingsActions }
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { true },
+            repository = source,
+            installedVersionCode = 126L,
+            installedVersionName = "1.5.4",
+            variantKey = "tv",
+            sessionInstaller = stager,
+            intentLauncher = launcher,
+        )
+        try {
+            updater.resume()
+            updater.manual(null)
+            waitForInstallButton()
+
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            // No settings page exists on this ROM: every candidate is tried and
+            // the verified APK goes to the ROM installer through ACTION_VIEW.
+            waitFor { launcher.deliveredCount(Intent.ACTION_VIEW) == 1 }
+
+            assertEquals(0, staged)
+            assertEquals(
+                4,
+                launcher.attempts.count { it.action in permissionSettingsActions },
+            )
+            val view = launcher.delivered.single()
+            assertEquals(Intent.ACTION_VIEW, view.action)
+            assertEquals(AppUpdater.APK_MIME_TYPE, view.type)
+            assertEquals("${activity.packageName}.updates", view.data?.authority)
+            assertTrue((view.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+            assertNotNull(view.clipData)
+            // The verified APK stays cached for the system installer to read.
+            assertTrue(UpdateCache.apk(activity).isFile)
+            assertTrue(dialogTexts(dialog).contains("已将安装包交给系统安装器"))
+            assertEquals(
+                "打开系统安装器",
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).text.toString(),
+            )
+
+            // Tapping the button again only reopens the installer: it must not
+            // fall back to the settings page nor stage another session.
+            val beforeRetry = launcher.attempts.size
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            waitFor { launcher.attempts.size > beforeRetry }
+            assertEquals(beforeRetry + 1, launcher.attempts.size)
+            assertEquals(Intent.ACTION_VIEW, launcher.attempts.last().action)
+            assertEquals(0, staged)
+        } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun legacyInstallPackageIntentIsUsedWhenNoViewHandlerExists() {
+        val bytes = "bbll-tv-installer-legacy".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 127L, "1.5.5", bytes)
+        val source = sourceServing({ served }, { bytes })
+
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+        installVerifiedUpdate(activity, 126L, "1.5.4", 127L, "1.5.5")
+        shadowOf(activity.packageManager).setCanRequestPackageInstalls(false)
+        stubUpdateFileProvider(activity)
+
+        val stager = InstallSessionStager { _, _ -> 902 }
+        val launcher = RecordingLauncher { it.action == Intent.ACTION_INSTALL_PACKAGE }
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { true },
+            repository = source,
+            installedVersionCode = 126L,
+            installedVersionName = "1.5.4",
+            variantKey = "tv",
+            sessionInstaller = stager,
+            intentLauncher = launcher,
+        )
+        try {
+            updater.resume()
+            updater.manual(null)
+            waitForInstallButton()
+
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            waitFor { launcher.deliveredCount(Intent.ACTION_INSTALL_PACKAGE) == 1 }
+
+            // ACTION_VIEW was attempted first and rejected, then the legacy
+            // installer intent carried the same granted content:// URI.
+            assertEquals(1, launcher.attempts.count { it.action == Intent.ACTION_VIEW })
+            val legacy = launcher.delivered.single()
+            assertEquals(Intent.ACTION_INSTALL_PACKAGE, legacy.action)
+            assertEquals("${activity.packageName}.updates", legacy.data?.authority)
+            assertEquals(true, legacy.getBooleanExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, false))
+            assertTrue((legacy.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+            assertNotNull(legacy.clipData)
+            assertTrue(dialogTexts(dialog).contains("已将安装包交给系统安装器"))
+        } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun romWithoutAnyInstallerLeavesManualInstallInstructions() {
+        val bytes = "bbll-tv-installer-missing".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 127L, "1.5.5", bytes)
+        val source = sourceServing({ served }, { bytes })
+
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+        installVerifiedUpdate(activity, 126L, "1.5.4", 127L, "1.5.5")
+        shadowOf(activity.packageManager).setCanRequestPackageInstalls(false)
+        stubUpdateFileProvider(activity)
+
+        var staged = 0
+        val stager = InstallSessionStager { _, _ ->
+            staged++
+            903
+        }
+        // Neither the settings page nor any installer intent resolves.
+        val launcher = RecordingLauncher { false }
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { true },
+            repository = source,
+            installedVersionCode = 126L,
+            installedVersionName = "1.5.4",
+            variantKey = "tv",
+            sessionInstaller = stager,
+            intentLauncher = launcher,
+        )
+        try {
+            updater.resume()
+            updater.manual(null)
+            waitForInstallButton()
+
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            waitFor { dialogTexts(dialog).contains("系统没有可用的安装器") }
+
+            assertEquals(0, staged)
+            assertTrue(launcher.delivered.isEmpty())
+            assertTrue(dialogTexts(dialog).contains("系统文件管理器"))
+            // Nothing was handed off, so the button still offers the normal install.
+            assertEquals(
+                "安装新版",
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).text.toString(),
+            )
+        } finally {
+            updater.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun deniedPermissionStopsReopeningSettingsAndNeverRepeatsOnResume() {
+        val bytes = "bbll-tv-installer-denied".toByteArray()
+        val served = fakeUpdate(UpdateVariant.TV, 127L, "1.5.5", bytes)
+        val source = sourceServing({ served }, { bytes })
+
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        activity.setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+        installVerifiedUpdate(activity, 126L, "1.5.4", 127L, "1.5.5")
+        val spm = shadowOf(activity.packageManager)
+        spm.setCanRequestPackageInstalls(false)
+        stubUpdateFileProvider(activity)
+
+        var staged = 0
+        val stager = InstallSessionStager { _, versionCode ->
+            staged++
+            UpdateInstallState.beginSession(56, versionCode)
+            56
+        }
+        val launcher = RecordingLauncher { true }
+        val updater = AppUpdater(
+            activity = activity,
+            idle = { true },
+            repository = source,
+            installedVersionCode = 126L,
+            installedVersionName = "1.5.4",
+            variantKey = "tv",
+            sessionInstaller = stager,
+            intentLauncher = launcher,
+        )
+        try {
+            updater.resume()
+            updater.manual(null)
+            waitForInstallButton()
+
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            val settingsDelivered = {
+                launcher.delivered.count { it.action in permissionSettingsActions }
+            }
+
+            // First attempt: the settings page opens and no session is staged.
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            waitFor { settingsDelivered() == 1 }
+            assertEquals(0, staged)
+
+            // Returning without the grant only informs the user; settings stays
+            // closed until the user asks again.
+            val afterFirst = launcher.attempts.size
+            updater.resume()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(afterFirst, launcher.attempts.size)
+            val resumed = ShadowDialog.getLatestDialog() as AlertDialog
+            assertTrue(dialogTexts(resumed).contains("安装权限未开启"))
+
+            // Second attempt exhausts the guidance budget.
+            resumed.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            waitFor { settingsDelivered() == 2 }
+
+            // Next return hands the verified APK to the ROM installer instead of
+            // reopening settings forever, without staging a session.
+            updater.resume()
+            waitFor { launcher.deliveredCount(Intent.ACTION_VIEW) == 1 }
+            assertEquals(2, settingsDelivered())
+            assertEquals(0, staged)
+            assertTrue(dialogTexts(resumed).contains("已将安装包交给系统安装器"))
+
+            // Further resumes must not relaunch anything by themselves.
+            val afterHandoff = launcher.attempts.size
+            updater.resume()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(afterHandoff, launcher.attempts.size)
+            assertEquals(0, staged)
+
+            // A late grant recovers the normal PackageInstaller session path.
+            spm.setCanRequestPackageInstalls(true)
+            resumed.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            waitFor { staged == 1 }
+            assertEquals(1, staged)
+            assertEquals(56, UpdateInstallState.snapshot().activeSessionId)
         } finally {
             updater.destroy()
             controller.pause().stop().destroy()

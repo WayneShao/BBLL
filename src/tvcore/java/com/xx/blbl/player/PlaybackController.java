@@ -1389,11 +1389,30 @@ public final class PlaybackController {
             UgcEpisodes.Next nextItem = UgcEpisodes.next(episodes, this.videoPages, playing, this.currentEpisodeIndex);
             if (nextItem.kind == UgcEpisodes.Next.EPISODE) {
                 UgcEpisodeModel episode = episodes.get(nextItem.index);
+                VideoModel playing2 = playing;
+                boolean changedVideo = playing2 == null
+                        || playing2.getAid() != episode.getAid()
+                        || !TextUtils.equals(playing2.getBvid(), episode.getBvid());
                 if (playing != null) {
                     playing.setCid(episode.getCid());
                     playing.setBvid(episode.getBvid());
                     playing.setAid(episode.getAid());
                     playing.setTitle(episode.getTitle());
+                }
+                this.currentEpisodeIndex = nextItem.index;
+                if (changedVideo) {
+                    // The next entry is another video and owns another part
+                    // list. The previous video's pages must not decide this
+                    // video's progress, so fetch the entry's pages first; the
+                    // answer starts the stream (a failed fetch falls back to
+                    // the play-info request inside the callback).
+                    this.videoPages = null;
+                    SeekPreviewRequestToken partsRequest =
+                            beginSeekPreviewRequest(this.playbackType == 0);
+                    enterOrdinaryStage(ORDINARY_STAGE_PREFETCH);
+                    network().getVideoPv(Long.valueOf(episode.getAid()), episode.getBvid(),
+                            new StreamAndSubtitleCallback(this, 4, partsRequest));
+                    return;
                 }
                 requestPlayInfo();
                 return;
@@ -1417,7 +1436,11 @@ public final class PlaybackController {
             // shipped multipart advance is skipped and only the playlists below
             // may continue.
             if (nextItem.kind != UgcEpisodes.Next.PAGE_END
-                    && list3 != null && !list3.isEmpty()) {
+                    && list3 != null && !list3.isEmpty()
+                    // A season episode that has no next episode must not use a
+                    // leftover page list of an earlier video as its cursor.
+                    && UgcEpisodes.owner(episodes, list3, this.currentVideo)
+                            != UgcEpisodes.OWNER_EPISODES) {
                 // The page that holds the playing CID decides the cursor; the
                 // stored index may still be the season index.
                 int page = UgcEpisodes.pageCursor(list3, this.currentVideo, this.currentEpisodeIndex);
@@ -1439,45 +1462,14 @@ public final class PlaybackController {
                     return;
                 }
             }
-            if (listLoop) {
-                if (!episodes.isEmpty()) {
-                    UgcEpisodeModel firstEp = episodes.get(0);
-                    if (playing != null) {
-                        playing.setCid(firstEp.getCid());
-                        playing.setBvid(firstEp.getBvid());
-                        playing.setAid(firstEp.getAid());
-                        playing.setTitle(firstEp.getTitle());
-                    }
-                    this.currentEpisodeIndex = 0;
-                    requestPlayInfo();
-                    return;
-                }
-                if (list3 != null && list3.size() > 1) {
-                    VideoPvModel firstPage = (VideoPvModel) list3.get(0);
-                    if (playing != null) {
-                        playing.setCid(firstPage.getCid());
-                    }
-                    this.currentEpisodeIndex = 0;
-                    requestPlayInfo();
-                    VideoPlayerFragment target = (VideoPlayerFragment) weakReference.get();
-                    if (target != null) {
-                        target.refreshVideoMetadata();
-                    }
-                    return;
-                }
-            }
             if (!z7 && c0457d.continuationPlayType == ContinuationPlayEnum.PlayEpisode.getOrder()) {
                 exitPlayerIfConfigured();
                 return;
             }
             List list6 = this.playlistVideos;
             if (list6 != null && !list6.isEmpty() && (this.autoContinueEnabled || listLoop)) {
-                VideoModel finished = this.currentVideo;
                 ArrayList<VideoModel> remaining = new ArrayList<>(list6);
                 this.currentVideo = remaining.remove(0);
-                if (listLoop && finished != null) {
-                    remaining.add(finished);
-                }
                 this.playlistVideos = remaining.isEmpty() ? null : remaining;
                 startPlayback();
                 VideoPlayerFragment uVar2 = (VideoPlayerFragment) weakReference.get();
@@ -1487,10 +1479,9 @@ public final class PlaybackController {
                 return;
             }
             if (listLoop) {
-                VideoPlayerFragment f = (VideoPlayerFragment) weakReference.get();
-                if (f != null) {
-                    f.replayCurrentFromStart();
-                }
+                // List loop ends with the list: no wrap back to the first
+                // entry and no recommendation after the last one.
+                exitPlayerIfConfigured();
                 return;
             }
             List list11 = this.relatedVideos;

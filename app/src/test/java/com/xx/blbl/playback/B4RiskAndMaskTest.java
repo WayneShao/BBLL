@@ -244,6 +244,9 @@ public class B4RiskAndMaskTest {
         assertEquals(RiskControlCooldown.GROUP_PLAYURL,
                 RiskControlCooldown.classifyGroup(HttpUrl.get(
                         "https://api.bilibili.com/pgc/player/web/playurl?ep_id=1")));
+        assertEquals(RiskControlCooldown.GROUP_PLAYURL,
+                RiskControlCooldown.classifyGroup(HttpUrl.get(
+                        "https://api.bilibili.com/pgc/player/web/v2/playurl?ep_id=1")));
         assertEquals(RiskControlCooldown.GROUP_PLAYER_META,
                 RiskControlCooldown.classifyGroup(HttpUrl.get(
                         "https://api.bilibili.com/x/player/v2?bvid=BV1xx&cid=1")));

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:focusable="false"
+    android:clickable="false"
+    android:importantForAccessibility="no"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="@dimen/px25"
+    android:paddingBottom="@dimen/px10">
+    <androidx.appcompat.widget.AppCompatTextView
+        android:id="@+id/text_section"
+        android:textSize="@dimen/px28"
+        android:textStyle="bold"
+        android:textColor="@color/textColor"
+        android:importantForAccessibility="no"
+        android:paddingStart="@dimen/px35"
+        android:paddingEnd="@dimen/px35"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+</androidx.appcompat.widget.LinearLayoutCompat>

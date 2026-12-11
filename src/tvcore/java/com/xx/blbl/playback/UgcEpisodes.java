@@ -152,6 +152,52 @@ public final class UgcEpisodes {
         return OWNER_UNKNOWN;
     }
 
+    /**
+     * First flat index of the season entry that describes {@code playing}, or
+     * {@code -1}.
+     *
+     * <p>A collection entry stands for a whole video, so the playing video is
+     * matched by {@code aid}/{@code bvid} first. After a part switch the playing
+     * {@code cid} is that of a page, not the entry's first page; the identity of
+     * the video does not change, which is why the CID is only the last resort.
+     * The fallback keeps a model that carries nothing but a CID usable.</p>
+     */
+    public static int indexOfVideo(List<UgcEpisodeModel> episodes, VideoModel playing) {
+        if (episodes == null || playing == null) {
+            return -1;
+        }
+        int size = episodes.size();
+        for (int index = 0; index < size; index++) {
+            if (isSameVideo(playing, episodes.get(index))) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Whether the season entry describes the playing video.
+     *
+     * <p>{@code aid} first, then {@code bvid}; a CID is the last resort because
+     * a part switch leaves the playing CID on a page while the entry keeps its
+     * first page. The entry's identity does not change with the page.</p>
+     */
+    public static boolean isSameVideo(VideoModel playing, UgcEpisodeModel episode) {
+        if (playing == null || episode == null) {
+            return false;
+        }
+        long aid = playing.getAid();
+        if (aid > 0 && episode.getAid() == aid) {
+            return true;
+        }
+        String bvid = playing.getBvid();
+        if (bvid != null && !bvid.isEmpty() && bvid.equals(episode.getBvid())) {
+            return true;
+        }
+        long cid = playing.getCid();
+        return cid != 0L && episode.getCid() == cid;
+    }
+
     /** First index of {@code cid} among the multipart pages, or {@code -1}. */
     public static int indexOfPageCid(List<VideoPvModel> pages, long cid) {
         if (pages == null || cid == 0L) {
@@ -207,48 +253,53 @@ public final class UgcEpisodes {
     }
 
     /**
-     * Next item of the collection that owns the playing CID.
+     * Next item, advancing parts before the collection.
      *
-     * <p>This is the single decision shared by the next-episode action and the
-     * end-of-video preview, so both always agree. A CID that is one of the
-     * multipart pages advances within the pages even when the caller's index
-     * still points into the season; a CID in both collections keeps the season
-     * first, and only when that season has no next episode does its page
-     * position continue the advance; an unknown CID keeps the shipped
-     * season-index advance. At the last page {@link Next#PAGE_END} tells the
-     * caller to skip the season-index fallback instead of jumping through the
-     * other collection.</p>
+     * <p>The single decision shared by the next-episode action and the
+     * end-of-video preview, so both always agree:</p>
+     * <ol>
+     *   <li>a CID that is one of the multipart pages advances within the pages
+     *       (P1 → P2 → … → Pn), even when that CID is also the first page of a
+     *       season entry;</li>
+     *   <li>at the last page the playing video is located in the season by
+     *       {@code aid}/{@code bvid} (falling back to the CID) and the next
+     *       entry continues the advance. The next entry starts at its own first
+     *       page, which is the CID the season carries;</li>
+     *   <li>a CID that is a season episode but not a page advances within the
+     *       season;</li>
+     *   <li>an unknown CID keeps the shipped season-index advance.</li>
+     * </ol>
+     *
+     * <p>{@link Next#PAGE_END} means the multipart list is exhausted and the
+     * caller must not use the season index as a second cursor; it is also the
+     * answer when the last page is the collection's last video, so a list that
+     * ends here stops instead of wrapping. {@link Next#NONE} is the collection
+     * end of a video that is not a page.</p>
      */
     public static Next next(List<UgcEpisodeModel> episodes, List<VideoPvModel> pages,
             VideoModel playing, int fallback) {
-        int owner = owner(episodes, pages, playing);
-        if (owner == OWNER_PAGES) {
-            int pageIndex = indexOfPageCid(pages, playing.getCid());
-            int next = pageIndex + 1;
-            if (pageIndex >= 0 && next < pages.size()) {
-                return new Next(Next.PAGE, next);
+        long cid = playing == null ? 0L : playing.getCid();
+        int pageIndex = indexOfPageCid(pages, cid);
+        if (pageIndex >= 0) {
+            if (pageIndex + 1 < pages.size()) {
+                return new Next(Next.PAGE, pageIndex + 1);
+            }
+            // Last part: the collection may hold the next video. Identity is
+            // the video's aid/bvid, not the page CID the model now carries.
+            int collectionIndex = indexOfVideo(episodes, playing);
+            if (collectionIndex >= 0 && collectionIndex + 1 < episodes.size()) {
+                return new Next(Next.EPISODE, collectionIndex + 1);
             }
             return new Next(Next.PAGE_END, -1);
         }
-        if (owner == OWNER_EPISODES) {
-            int next = indexOfCid(episodes, playing.getCid()) + 1;
-            if (next < episodes.size()) {
-                return new Next(Next.EPISODE, next);
-            }
-            // The season has no next episode. When this same CID is also a
-            // multipart page, the page cursor must be found by the CID; the
-            // caller's index may still be the season index and would point at
-            // a different page (or past the end of the page list).
-            if (pages != null) {
-                int pageIndex = indexOfPageCid(pages, playing.getCid());
-                if (pageIndex >= 0) {
-                    if (pageIndex + 1 < pages.size()) {
-                        return new Next(Next.PAGE, pageIndex + 1);
-                    }
-                    return new Next(Next.PAGE_END, -1);
+        if (cid != 0L) {
+            int episodeIndex = indexOfCid(episodes, cid);
+            if (episodeIndex >= 0) {
+                if (episodeIndex + 1 < episodes.size()) {
+                    return new Next(Next.EPISODE, episodeIndex + 1);
                 }
+                return new Next(Next.NONE, -1);
             }
-            return new Next(Next.NONE, -1);
         }
         if (episodes != null && fallback >= 0 && fallback + 1 < episodes.size()) {
             return new Next(Next.EPISODE, fallback + 1);

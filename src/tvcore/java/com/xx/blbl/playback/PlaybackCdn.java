@@ -18,7 +18,8 @@ public final class PlaybackCdn {
      * Ranks Bilibili's returned base/backup URLs without rewriting hosts:
      * healthy official {@code upos-} / {@code bilivideo.com} mirrors first,
      * demoting {@code upos-sz-mirrorhw}, non-official {@code bilivideo.cn},
-     * and PCDN ({@code mcdn}, {@code szbdyd}, {@code edge.mountaintoys.cn},
+     * Akamai ({@code .akamaized.net}, which rejects open range requests), and
+     * PCDN ({@code mcdn}, {@code szbdyd}, {@code edge.mountaintoys.cn},
      * {@code .pcdn.}, raw IPv4) to backup positions.
      */
     public static void apply(PlayInfoModel info) {
@@ -86,20 +87,23 @@ public final class PlaybackCdn {
         ArrayList<String> tier0 = new ArrayList<>();
         ArrayList<String> tier1 = new ArrayList<>();
         ArrayList<String> tier2 = new ArrayList<>();
-        ArrayList<String> tier3 = new ArrayList<>();
+        ArrayList<String> tierAkamai = new ArrayList<>();
+        ArrayList<String> tierBackup = new ArrayList<>();
         for (String url : all) {
             switch (hostTier(url)) {
                 case 0: tier0.add(url); break;
                 case 1: tier1.add(url); break;
                 case 2: tier2.add(url); break;
-                default: tier3.add(url); break;
+                case 3: tierAkamai.add(url); break;
+                default: tierBackup.add(url); break;
             }
         }
         ArrayList<String> result = new ArrayList<>(all.size());
         result.addAll(tier0);
         result.addAll(tier1);
         result.addAll(tier2);
-        result.addAll(tier3);
+        result.addAll(tierAkamai);
+        result.addAll(tierBackup);
         return result;
     }
 
@@ -141,15 +145,30 @@ public final class PlaybackCdn {
                 || host.contains("szbdyd.com")
                 || host.contains("edge.mountaintoys.cn")
                 || host.contains(".pcdn.")) {
+            return 4;
+        }
+        // Akamai nodes only accept a closed byte range and answer open-range or
+        // range-less requests with HTTP 403. Keep them behind every regular
+        // route (including the mirrorhw demotion) but before PCDN backups, so a
+        // single Akamai candidate still remains playable.
+        if (isAkamaiHost(host)) {
             return 3;
         }
         if (host.equals(MIRROR)) {
             return 1;
         }
-        if (host.contains("bilivideo.com") || host.contains("akamaized.net")) {
+        if (host.contains("bilivideo.com")) {
             return 0;
         }
         return 2;
+    }
+
+    static boolean isAkamaiHost(String host) {
+        if (host == null || host.isEmpty()) {
+            return false;
+        }
+        String lower = host.toLowerCase(Locale.US);
+        return lower.equals("akamaized.net") || lower.endsWith(".akamaized.net");
     }
 
     static String extractHost(String url) {

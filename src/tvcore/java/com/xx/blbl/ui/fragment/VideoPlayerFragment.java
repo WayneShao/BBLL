@@ -2184,6 +2184,46 @@ public final class VideoPlayerFragment extends Fragment {
                 }
                 String seriesTitle = ugcSeriesModel.getTitle();
                 kotlin.jvm.internal.Intrinsics.checkNotNullParameter(seriesTitle, "title");
+                List parts = eVar.videoPages;
+                if (parts != null && parts.size() > 1) {
+                    // The video has parts and a collection: one dialog shows both,
+                    // so the user does not have to leave the collection to change
+                    // the part. A part keeps the playing video; an episode loads
+                    // the entry's own pages before it starts.
+                    EpisodeChooserDialog.showWithParts(contextJ, parts, episodes, seriesTitle,
+                            eVar.currentVideo,
+                            new EpisodeChooserDialog.PickListener() {
+                                @Override
+                                public void onPart(int position) {
+                                    VideoModel current = uVar.controller.currentVideo;
+                                    if (current != null) {
+                                        current.setCid(((VideoPvModel) parts.get(position)).getCid());
+                                    }
+                                    uVar.controller.requestPlayInfo();
+                                    uVar.refreshVideoMetadata();
+                                }
+
+                                @Override
+                                public void onEpisode(int position) {
+                                    UgcEpisodeModel episode = episodes.get(position);
+                                    VideoModel current = uVar.controller.currentVideo;
+                                    if (current != null) {
+                                        current.setCid(episode.getCid());
+                                        current.setBvid(episode.getBvid());
+                                        current.setAid(episode.getAid());
+                                        current.setTitle(episode.getTitle());
+                                    }
+                                    uVar.controller.currentEpisodeIndex = position;
+                                    // The entry owns another part list; the
+                                    // previous video's pages must not decide its
+                                    // progress. startPlayback refreshes them.
+                                    uVar.controller.videoPages = null;
+                                    uVar.controller.startPlayback();
+                                }
+                            },
+                            new PlayerDialogActionHandler(uVar, 4));
+                    return;
+                }
                 EpisodeChooserDialog.show(contextJ,
                         EpisodeChooserDialog.MODE_UGC,
                         episodes, seriesTitle, eVar.currentVideo,
@@ -4691,7 +4731,10 @@ public final class VideoPlayerFragment extends Fragment {
                     }
                     setNextEpisodeBannerVisible(true);
                 } else if (nextItem.kind == UgcEpisodes.Next.PAGE_END) {
-                    continuePlaybackRecommendation(weakReference);
+                    // A list that ends with the collection must not advertise a
+                    // recommendation; list loop only previews its own playlist.
+                    continuePlaybackRecommendation(weakReference,
+                            contMode != ContinuationPlayEnum.ListLoop.getOrder());
                 } else {
                     continuePlaybackFallback(weakReference);
                 }
@@ -4776,11 +4819,16 @@ public final class VideoPlayerFragment extends Fragment {
             setNextEpisodeBannerVisible(true);
             return;
         }
-        continuePlaybackRecommendation(weakReference);
+        continuePlaybackRecommendation(weakReference,
+                this.appSession.continuationPlayType != ContinuationPlayEnum.ListLoop.getOrder());
     }
 
-    /** Playlist/recommended preview only, without the multipart page fallback. */
-    private void continuePlaybackRecommendation(WeakReference weakReference) {
+    /**
+     * Playlist/recommended preview only, without the multipart page fallback.
+     * The recommended queue is skipped in list-loop mode: that list ends with
+     * its own entries instead of opening a recommendation.
+     */
+    private void continuePlaybackRecommendation(WeakReference weakReference, boolean allowRelated) {
         com.xx.blbl.player.PlaybackController eVar = this.controller;
         List list2 = eVar.playlistVideos;
         if (list2 != null && !list2.isEmpty() && eVar.autoContinueEnabled) {
@@ -4790,6 +4838,9 @@ public final class VideoPlayerFragment extends Fragment {
                 target.setNextEpisodePreview(videoModel.getTitle(), videoModel.getPic());
             }
             setNextEpisodeBannerVisible(true);
+            return;
+        }
+        if (!allowRelated) {
             return;
         }
         List list3 = eVar.relatedVideos;

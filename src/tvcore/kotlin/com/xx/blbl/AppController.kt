@@ -38,6 +38,11 @@ class AppController : MultiDexApplication() {
                 module { single { SessionState(androidContext()) } },
             )
         }
+        // Force safe MediaCodec surface recreation only on flavours that move
+        // decoded video across windows/stages (no-op on TV/RayNeo).
+        com.xx.blbl.playback.media3.BbllMediaSources.setForceSetOutputSurfaceWorkaround(
+            com.xx.blbl.platform.Presentation.requiresSafeSurfaceSwitch(this)
+        )
         // No-op for TV/RayNeo; the PICO flavour installs its Spatial runtime here.
         com.xx.blbl.platform.Presentation.onApplicationCreate(this)
     }

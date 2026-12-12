@@ -171,6 +171,7 @@ public class MyPlayerView extends FrameLayout {
      * flavour leaves it null and keeps the original local binding.
      */
     private TextureView externalTextureView;
+    private boolean localOutputBound = false;
 
     public static final class Companion {
         private Companion() {
@@ -523,8 +524,9 @@ public class MyPlayerView extends FrameLayout {
         this.shutterView = findViewById(com.xx.blbl.R.id.exo_shutter);
         if (this.contentFrame != null) {
             ViewGroup.LayoutParams layoutParams = new ViewGroup.LayoutParams(-1, -1);
-            boolean useSurface = com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useSurfaceViewOnTv()
-                    && !Presentation.requiresTextureView(context);
+            boolean useSurface = Presentation.preferSurfaceView(context)
+                    || (com.xx.blbl.playback.media3.PlaybackRuntimeConfig.useSurfaceViewOnTv()
+                        && !Presentation.requiresTextureView(context));
             View surfaceView = useSurface ? new SurfaceView(context) : new TextureView(context);
             this.videoSurfaceView = surfaceView;
             surfaceView.setLayoutParams(layoutParams);
@@ -1286,6 +1288,20 @@ public class MyPlayerView extends FrameLayout {
         onContentAspectRatioChanged(this.contentFrame, ((Float) (this.surfaceViewIgnoresVideoAspectRatio ? 0 : Float.valueOf(f8))).floatValue());
     }
 
+    public final float getVideoAspectRatio() {
+        Player p = this.player;
+        if (p != null) {
+            VideoSize videoSize = p.getVideoSize();
+            if (videoSize != null && videoSize.width > 0 && videoSize.height > 0) {
+                float ratio = (videoSize.width * videoSize.pixelWidthHeightRatio) / (float) videoSize.height;
+                if (ratio > 0f) {
+                    return ratio;
+                }
+            }
+        }
+        return 0f;
+    }
+
     public final void setOnSeamlessRebuildEndListener(Runnable listener) {
         this.onSeamlessRebuildEndListener = listener;
     }
@@ -1876,6 +1892,7 @@ public class MyPlayerView extends FrameLayout {
             if (g7.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
                 unbindVideoOutput(g7);
             }
+            this.localOutputBound = false;
         }
         this.player = g3;
         if (useController() && (myPlayerControlView = this.controller) != null) {
@@ -1910,18 +1927,18 @@ public class MyPlayerView extends FrameLayout {
             return;
         }
         TextureView previous = this.externalTextureView;
+        if (previous == externalView) {
+            return;
+        }
         Player p = this.player;
         if (p != null && p.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
-            if (previous != null && previous != externalView) {
-                p.clearVideoTextureView(previous);
-            }
-            View local = this.videoSurfaceView;
-            if (local instanceof TextureView) {
-                p.clearVideoTextureView((TextureView) local);
-            } else if (local instanceof SurfaceView) {
-                p.clearVideoSurfaceView((SurfaceView) local);
-            }
+            // Atomically replace the output surface so MediaCodec.setOutputSurface()
+            // swaps directly without passing through an intermediate null/placeholder surface.
+            this.localOutputBound = false;
             p.setVideoTextureView(externalView);
+            resyncVideoAfterSafeSurfaceSwitch(p);
+        } else {
+            this.localOutputBound = false;
         }
         this.externalTextureView = externalView;
     }
@@ -1935,11 +1952,40 @@ public class MyPlayerView extends FrameLayout {
         this.externalTextureView = null;
         Player p = this.player;
         if (p == null || !p.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
+            this.localOutputBound = false;
             return;
         }
-        p.clearVideoTextureView(external);
-        bindVideoOutput(p);
+        if (this.videoSurfaceView != null) {
+            bindVideoOutput(p);
+        } else {
+            p.clearVideoTextureView(external);
+            this.localOutputBound = false;
+        }
+        resyncVideoAfterSafeSurfaceSwitch(p);
         updateAspectRatio();
+    }
+
+    /**
+     * When {@code codecNeedsSetOutputSurfaceWorkaround} is forced (PICO),
+     * Media3 destroys and recreates the hardware MediaCodec on a cross-window
+     * surface swap. Without an explicit seek to the current position, the new
+     * decoder skips to the next GOP keyframe (~2-3 s ahead) and freezes on it
+     * while audio catches up. Seeking to {@code currentPosition} decodes from
+     * the preceding keyframe straight to the exact timestamp.
+     */
+    private void resyncVideoAfterSafeSurfaceSwitch(Player p) {
+        if (!Presentation.requiresSafeSurfaceSwitch(getContext())) {
+            return;
+        }
+        int state = p.getPlaybackState();
+        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) {
+            return;
+        }
+        if (!p.isCurrentMediaItemSeekable() || p.isCurrentMediaItemLive()) {
+            return;
+        }
+        long pos = Math.max(0L, p.getCurrentPosition());
+        p.seekTo(pos);
     }
 
     /**
@@ -1950,6 +1996,10 @@ public class MyPlayerView extends FrameLayout {
     public final void rebindVideoOutput() {
         Player p = this.player;
         if (p == null || !p.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) {
+            return;
+        }
+        if (this.externalTextureView == null && this.localOutputBound) {
+            updateAspectRatio();
             return;
         }
         bindVideoOutput(p);
@@ -1967,19 +2017,25 @@ public class MyPlayerView extends FrameLayout {
         if (external != null && external != local) {
             p.clearVideoTextureView(external);
         }
+        this.localOutputBound = false;
     }
 
     private void bindVideoOutput(Player p) {
         TextureView external = this.externalTextureView;
         if (external != null) {
+            this.localOutputBound = false;
             p.setVideoTextureView(external);
             return;
         }
         View local = this.videoSurfaceView;
         if (local instanceof TextureView) {
             p.setVideoTextureView((TextureView) local);
+            this.localOutputBound = true;
         } else if (local instanceof SurfaceView) {
             p.setVideoSurfaceView((SurfaceView) local);
+            this.localOutputBound = true;
+        } else {
+            this.localOutputBound = false;
         }
     }
 

@@ -63,6 +63,10 @@ class PicoFollowBridge(
     var followTransitioning: Boolean = false
         private set
 
+    /** True when the current follow session was entered automatically on player start. */
+    var autoEnteredFollow: Boolean = false
+        private set
+
     /** Whether the 2D player activity is currently started/resumed. */
     var hostInForeground: Boolean = true
         private set
@@ -96,6 +100,9 @@ class PicoFollowBridge(
     private var stageTextureView: TextureView? = null
 
     private var cancelPendingBackgroundStop: (() -> Unit)? = null
+
+    /** Optional listener notified on main-thread UI changes to [followActive]. */
+    var onFollowActiveListener: ((Boolean) -> Unit)? = null
 
     val stageView: TextureView?
         get() = stageTextureView
@@ -137,13 +144,39 @@ class PicoFollowBridge(
     fun detachHost(host: PicoFollowHost? = null) {
         if (host != null && host !== currentHost) return
         cancelBackgroundStopGuard()
+        val wasActive = followActive
         currentHost = null
         stageTextureView = null
         followActive = false
         followTransitioning = false
+        autoEnteredFollow = false
         playing = false
         title = ""
         aspectRatio = DEFAULT_ASPECT_RATIO
+        if (wasActive) {
+            onFollowActiveListener?.invoke(false)
+        }
+    }
+
+    /** Records whether the active/opening follow session was entered automatically. */
+    fun markAutoEntered(autoEntered: Boolean) {
+        autoEnteredFollow = autoEntered
+    }
+
+    /**
+     * Consumes the auto-entered flag once when closing the follow stage:
+     * auto-entered sessions exit back to the video list; manual sessions return
+     * to the 2D player.
+     */
+    fun consumeAutoEnteredForExit(): Boolean {
+        val wasAuto = autoEnteredFollow
+        autoEnteredFollow = false
+        return wasAuto
+    }
+
+    /** Asks the bound 2D player host to close itself and return to the video list. */
+    fun requestHostExitToList() {
+        currentHost?.exitPlayerToList()
     }
 
     /** Re-reads title, playback state and aspect ratio from the registered host. */
@@ -224,6 +257,7 @@ class PicoFollowBridge(
      */
     fun onStageTextureAvailable(textureView: TextureView?) {
         cancelBackgroundStopGuard()
+        val changed = !followActive
         followActive = true
         followTransitioning = false
         stageTextureView = textureView
@@ -231,6 +265,9 @@ class PicoFollowBridge(
             currentHost?.attachExternalTextureView(textureView)
         }
         refreshFromHost()
+        if (changed) {
+            onFollowActiveListener?.invoke(true)
+        }
     }
 
     /**
@@ -244,9 +281,13 @@ class PicoFollowBridge(
         // Both the TextureView listener and the stage DisposableEffect report
         // teardown; only the first one owns the surface hand-back.
         val hadSurface = followActive || stageTextureView != null
+        val wasActive = followActive
         stageTextureView = null
         followActive = false
         followTransitioning = false
+        if (wasActive) {
+            onFollowActiveListener?.invoke(false)
+        }
         if (!hadSurface) return
         val host = currentHost
         host?.restoreLocalVideoSurface()

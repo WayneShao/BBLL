@@ -23,6 +23,13 @@ public final class Presentation {
         void attachExternalTextureView(android.view.TextureView textureView);
         void restoreLocalVideoSurface();
         void onFollowStageStoppedWhileHostBackgrounded();
+
+        default void exitPlayerToList() {
+        }
+
+        default float videoAspectRatio() {
+            return 0f;
+        }
     }
 
     public static int contentWidth(Activity activity, int windowWidth) { return windowWidth; }
@@ -40,6 +47,8 @@ public final class Presentation {
 
     public static void onApplicationCreate(android.app.Application app) { }
     public static boolean requiresTextureView(android.content.Context context) { return false; }
+    public static boolean preferSurfaceView(android.content.Context context) { return false; }
+    public static boolean requiresSafeSurfaceSwitch(android.content.Context context) { return false; }
     public static void attachPlayer(android.app.Activity activity, android.view.View playerRoot, PlayerHost host) { }
     public static void detachPlayer(android.app.Activity activity, android.view.View playerRoot) { }
     public static boolean keepPlaybackAliveOnStop(android.app.Activity activity) { return false; }

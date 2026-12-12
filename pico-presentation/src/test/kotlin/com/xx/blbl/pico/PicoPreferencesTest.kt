@@ -91,6 +91,7 @@ class PicoPreferencesTest {
     @Test
     fun `panel geometry defaults stay in sync with the preference surface`() {
         assertEquals(640, PicoPreferences.BASE_PANEL_WIDTH_DP)
-        assertEquals(448, PicoPreferences.BASE_PANEL_HEIGHT_DP)
+        assertEquals(360, PicoPreferences.BASE_PANEL_HEIGHT_DP)
+        assertEquals(false, PicoPreferences.DEFAULT_AUTO_ENTER_FOLLOW)
     }
 }

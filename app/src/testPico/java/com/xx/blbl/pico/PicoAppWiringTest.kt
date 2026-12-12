@@ -24,8 +24,10 @@ class PicoAppWiringTest {
     }
 
     @Test
-    fun picoPresentationRequiresTextureViewAndDisablesRayNeoStereo() {
+    fun picoPresentationPrefersSurfaceViewOn2dAndUsesNativeSurfaceSwitch() {
         assertTrue(Presentation.requiresTextureView(null))
+        assertTrue(Presentation.preferSurfaceView(null))
+        assertFalse(Presentation.requiresSafeSurfaceSwitch(null))
         assertFalse(Presentation.isRayNeo(null))
         assertFalse(Presentation.keepPlaybackAliveOnStop(null))
     }

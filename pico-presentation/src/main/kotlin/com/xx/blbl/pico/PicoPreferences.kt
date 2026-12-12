@@ -28,7 +28,10 @@ object PicoPreferences {
     const val SCALE_STEP = 0.15f
 
     const val BASE_PANEL_WIDTH_DP = 640
-    const val BASE_PANEL_HEIGHT_DP = 448
+    const val BASE_PANEL_HEIGHT_DP = 360
+
+    const val DEFAULT_AUTO_ENTER_FOLLOW = false
+    const val DEFAULT_SHOW_HUD = true
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -48,7 +51,7 @@ object PicoPreferences {
      */
     @JvmStatic
     fun isAutoEnterFollow(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_AUTO_ENTER_FOLLOW, true)
+        prefs(context).getBoolean(KEY_AUTO_ENTER_FOLLOW, DEFAULT_AUTO_ENTER_FOLLOW)
 
     @JvmStatic
     fun setAutoEnterFollow(context: Context, enabled: Boolean) {
@@ -90,10 +93,10 @@ object PicoPreferences {
     fun reset(context: Context) {
         prefs(context).edit()
             .putBoolean(KEY_FOLLOW_ENABLED, true)
-            .putBoolean(KEY_AUTO_ENTER_FOLLOW, true)
+            .putBoolean(KEY_AUTO_ENTER_FOLLOW, DEFAULT_AUTO_ENTER_FOLLOW)
             .putFloat(KEY_DISTANCE_METERS, DEFAULT_DISTANCE_METERS)
             .putFloat(KEY_SCALE, DEFAULT_SCALE)
-            .putBoolean(KEY_SHOW_HUD_CONTROLS, true)
+            .putBoolean(KEY_SHOW_HUD_CONTROLS, DEFAULT_SHOW_HUD)
             .apply()
     }
 

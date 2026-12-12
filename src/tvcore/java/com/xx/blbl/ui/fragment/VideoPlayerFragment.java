@@ -124,6 +124,7 @@ public final class VideoPlayerFragment extends Fragment {
      * {@code onViewCreated}; null on TV/RayNeo, where it is never used.
      */
     private Presentation.PlayerHost presentationPlayerHost;
+    private boolean pendingExitToList;
 
     /**
      * Identity of the part the control view currently has bound. Only a
@@ -2400,6 +2401,11 @@ public final class VideoPlayerFragment extends Fragment {
                 myPlayerView.onResume();
             }
         }
+        if (this.pendingExitToList) {
+            this.pendingExitToList = false;
+            performExitPlayerToList();
+            return;
+        }
         Runnable deferred = this.deferredResumeRecoveryTask;
         if (deferred != null) {
             this.deferredResumeRecoveryTask = null;
@@ -2410,6 +2416,9 @@ public final class VideoPlayerFragment extends Fragment {
     @Override // androidx.fragment.app.Fragment
     public final void onStart() {
         super.onStart();
+        if (this.pendingExitToList) {
+            return;
+        }
         Activity activity = getActivity();
         if (activity != null) {
             Presentation.onPlayerHostStarted(activity);
@@ -2688,9 +2697,49 @@ public final class VideoPlayerFragment extends Fragment {
             }
 
             @Override public void onFollowStageStoppedWhileHostBackgrounded() {
+                if (pendingExitToList) {
+                    return;
+                }
                 releasePlayerAfterFollowStageStop();
             }
+
+            @Override public void exitPlayerToList() {
+                requestExitPlayerToListFromFollowStage();
+            }
+
+            @Override public float videoAspectRatio() {
+                MyPlayerView current = playerView;
+                return current != null ? current.getVideoAspectRatio() : 0f;
+            }
         };
+    }
+
+    private void requestExitPlayerToListFromFollowStage() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            this.mainHandler.post(this::requestExitPlayerToListFromFollowStage);
+            return;
+        }
+        this.pendingExitToList = true;
+        if (this.player != null) {
+            this.player.setPlayWhenReady(false);
+        }
+        if (isAdded() && isResumed() && !isStateSaved()) {
+            this.pendingExitToList = false;
+            performExitPlayerToList();
+        }
+    }
+
+    private void performExitPlayerToList() {
+        if (!isAdded()) {
+            return;
+        }
+        this.exitingPlayer = true;
+        Activity activity = getActivity();
+        if (activity instanceof MainActivity) {
+            ((MainActivity) activity).onBackPressed();
+        } else if (activity != null) {
+            activity.onBackPressed();
+        }
     }
 
     /**

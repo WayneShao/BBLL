@@ -44,10 +44,15 @@ class PicoFollowBridgeTest {
         var attachedViews: MutableList<TextureView> = mutableListOf()
         var restoreCount: Int = 0
         var ghostStopCount: Int = 0
+        var exitToListCount: Int = 0
         var toggleCount: Int = 0
         var seekDeltas: MutableList<Long> = mutableListOf()
 
         override fun getTitle(): String = titleText
+
+        override fun exitPlayerToList() {
+            exitToListCount += 1
+        }
 
         override fun isPlaying(): Boolean = playingState
 
@@ -423,5 +428,32 @@ class PicoFollowBridgeTest {
 
         bridge.detachHost()
         assertFalse(bridge.shouldKeepHostAlive)
+    }
+
+    @Test
+    fun `auto entered follow session consumes exit flag once and notifies host`() {
+        val bridge = bridge()
+        val host = FakeHost()
+        bridge.attachHost(host)
+
+        bridge.markAutoEntered(true)
+        assertTrue(bridge.autoEnteredFollow)
+        assertTrue(bridge.consumeAutoEnteredForExit())
+        assertFalse(bridge.autoEnteredFollow)
+        assertFalse(bridge.consumeAutoEnteredForExit())
+
+        bridge.requestHostExitToList()
+        assertEquals(1, host.exitToListCount)
+    }
+
+    @Test
+    fun `manual follow session does not trigger exit to list`() {
+        val bridge = bridge()
+        val host = FakeHost()
+        bridge.attachHost(host)
+
+        bridge.markAutoEntered(false)
+        assertFalse(bridge.consumeAutoEnteredForExit())
+        assertEquals(0, host.exitToListCount)
     }
 }

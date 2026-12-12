@@ -34,10 +34,24 @@ import java.util.WeakHashMap;
 public final class BbllMediaSources {
     private static final int BUFFER_MIN_MS = 50_000;
     private static final int BUFFER_MAX_MS = 50_000;
+    private static volatile boolean forceSetOutputSurfaceWorkaround = false;
     private static final Map<ExoPlayer, VideoFreezeProbe> FREEZE_PROBES =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private BbllMediaSources() {}
+
+    /**
+     * Forces {@link MediaCodecVideoRenderer} to recreate the video decoder
+     * instead of calling {@code MediaCodec.setOutputSurface} in-place when
+     * moving playback across windows/stages (e.g. spatial follow panels).
+     */
+    public static void setForceSetOutputSurfaceWorkaround(boolean enabled) {
+        forceSetOutputSurfaceWorkaround = enabled;
+    }
+
+    public static boolean isForceSetOutputSurfaceWorkaround() {
+        return forceSetOutputSurfaceWorkaround;
+    }
 
     static DataSpec resolve(DataSpec request, Map<String, String> headers) {
         return request.withRequestHeaders(headers);
@@ -92,6 +106,12 @@ public final class BbllMediaSources {
                         eventHandler,
                         eventListener,
                         MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY) {
+                    @Override
+                    protected boolean codecNeedsSetOutputSurfaceWorkaround(String name) {
+                        return forceSetOutputSurfaceWorkaround
+                                || super.codecNeedsSetOutputSurfaceWorkaround(name);
+                    }
+
                     @Override
                     protected void onPositionReset(long positionUs, boolean joining)
                             throws ExoPlaybackException {

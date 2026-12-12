@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:height="100dp"
+    android:width="100dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Outer frame (matching icon_close.xml 1024-grid white stroke style) -->
+    <path
+        android:fillColor="#ffffffff"
+        android:pathData="M200,192L824,192C872.6,192 912,231.4 912,280L912,744C912,792.6 872.6,832 824,832L200,832C151.4,832 112,792.6 112,744L112,280C112,231.4 151.4,192 200,192ZM200,264C191.2,264 184,271.2 184,280L184,744C184,752.8 191.2,760 200,760L824,760C832.8,760 840,752.8 840,744L840,280C840,271.2 832.8,264 824,264Z" />
+    <!-- Floating follow-screen card anchored in lower-right -->
+    <path
+        android:fillColor="#ffffffff"
+        android:pathData="M512,472L760,472C782.1,472 800,489.9 800,512L800,672C800,694.1 782.1,712 760,712L512,712C489.9,712 472,694.1 472,672L472,512C472,489.9 489.9,472 512,472Z" />
+</vector>

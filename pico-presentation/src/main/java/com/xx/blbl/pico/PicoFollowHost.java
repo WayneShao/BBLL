@@ -59,4 +59,12 @@ public interface PicoFollowHost {
      * instead of leaving audio running without a visible surface.
      */
     void onFollowStageStoppedWhileHostBackgrounded();
+
+    /**
+     * Closes the 2D player screen and returns to the underlying video list.
+     * Invoked when exiting a follow screen that was opened automatically on
+     * video click.
+     */
+    default void exitPlayerToList() {
+    }
 }

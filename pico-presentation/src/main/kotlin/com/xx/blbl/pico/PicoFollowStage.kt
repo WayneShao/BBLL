@@ -54,6 +54,7 @@ import java.util.Locale
 fun PicoFollowStageContent() {
     val bridge = PicoFollowBridge.instance
     val context = LocalContext.current.applicationContext
+    val panelSizePx = remember(context) { computePanelSizePx(context) }
     val entities = remember { PicoFollowStageEntities() }
     val panel = remember(context) {
         PicoFollowPanelState(
@@ -77,9 +78,9 @@ fun PicoFollowStageContent() {
         attachments = {
             AttachmentPanel(
                 id = PANEL_ID,
-                size = IntSize(PANEL_WIDTH_PX, PANEL_HEIGHT_PX),
+                size = panelSizePx,
             ) {
-                FollowPanelHost(panel)
+                FollowPanelHost(panel, panelSizePx)
             }
         },
         initial = { content, attachments ->
@@ -155,7 +156,7 @@ private class PicoFollowStageEntities {
  * Compose build deliberately ships without `androidx.compose.foundation.layout`.
  */
 @Composable
-private fun FollowPanelHost(panel: PicoFollowPanelState) {
+private fun FollowPanelHost(panel: PicoFollowPanelState, panelSizePx: IntSize) {
     // The playback state lives in the shared player, so poll it instead of
     // assuming the stage knows when the user paused on the 2D surface.
     LaunchedEffect(panel) {
@@ -165,17 +166,29 @@ private fun FollowPanelHost(panel: PicoFollowPanelState) {
         }
     }
 
+    // Auto-hide HUD controls after a period of inactivity, matching the 2D
+    // player overlay. Every tap or button press bumps hudInteractionToken to
+    // cancel the previous timer and restart the countdown.
+    LaunchedEffect(panel.hudVisible, panel.hudInteractionToken) {
+        if (panel.hudVisible) {
+            val token = panel.hudInteractionToken
+            delay(HUD_AUTO_HIDE_MS)
+            panel.onAutoHideTimeout(token)
+        }
+    }
+
     val ui = PicoPanelUi(
         title = panel.title,
         playing = panel.playing,
         distanceMeters = panel.distance,
         scale = panel.scale,
         hudVisible = panel.hudEnabled && panel.hudVisible,
+        videoAspectRatio = panel.videoAspectRatio,
     )
     AndroidView(
         modifier = Modifier.layout { measurable, constraints ->
-            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else PANEL_WIDTH_PX
-            val height = if (constraints.hasBoundedHeight) constraints.maxHeight else PANEL_HEIGHT_PX
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else panelSizePx.width
+            val height = if (constraints.hasBoundedHeight) constraints.maxHeight else panelSizePx.height
             val placeable = measurable.measure(Constraints.fixed(width, height))
             layout(width, height) { placeable.place(0, 0) }
         },
@@ -191,7 +204,85 @@ private data class PicoPanelUi(
     val distanceMeters: Float,
     val scale: Float,
     val hudVisible: Boolean,
+    val videoAspectRatio: Float,
 )
+
+/**
+ * Fits a video with [videoAspectRatio] (width / height) inside a container of
+ * [containerWidth] x [containerHeight] using fit-center without distortion.
+ */
+internal fun fitVideoAspectSize(
+    containerWidth: Int,
+    containerHeight: Int,
+    videoAspectRatio: Float,
+): Pair<Int, Int> {
+    if (containerWidth <= 0 || containerHeight <= 0) {
+        return containerWidth.coerceAtLeast(0) to containerHeight.coerceAtLeast(0)
+    }
+    val ratio = if (videoAspectRatio.isFinite() && videoAspectRatio > 0f) {
+        videoAspectRatio
+    } else {
+        PicoFollowHost.DEFAULT_VIDEO_ASPECT_RATIO
+    }
+    val containerRatio = containerWidth.toFloat() / containerHeight.toFloat()
+    return if (containerRatio > ratio) {
+        val fittedWidth = kotlin.math.round(containerHeight * ratio).toInt().coerceIn(1, containerWidth)
+        fittedWidth to containerHeight
+    } else {
+        val fittedHeight = kotlin.math.round(containerWidth / ratio).toInt().coerceIn(1, containerHeight)
+        containerWidth to fittedHeight
+    }
+}
+
+/**
+ * Pure visibility & auto-hide timer state for the follow-screen HUD overlay.
+ *
+ * The HUD starts hidden so the spatial video opens clean. Tapping the video
+ * toggles visibility; every interaction bumps [interactionToken] so an older
+ * auto-hide timer cannot dismiss a freshly interacted overlay.
+ */
+internal class PicoHudVisibilityState(enabled: Boolean = true) {
+    var enabled: Boolean = enabled
+        private set
+    var visible: Boolean = false
+        private set
+    var interactionToken: Int = 0
+        private set
+
+    fun setEnabled(newEnabled: Boolean) {
+        enabled = newEnabled
+        if (!newEnabled) {
+            visible = false
+        }
+    }
+
+    fun show() {
+        if (!enabled) return
+        visible = true
+        interactionToken += 1
+    }
+
+    fun hide() {
+        visible = false
+    }
+
+    fun toggle() {
+        if (!enabled) return
+        if (visible) hide() else show()
+    }
+
+    fun onInteraction() {
+        if (visible) {
+            interactionToken += 1
+        }
+    }
+
+    fun onAutoHideTimeout(expectedToken: Int) {
+        if (visible && interactionToken == expectedToken) {
+            visible = false
+        }
+    }
+}
 
 /**
  * Compose-observable mirror of [PicoFollowBridge] plus the panel-local HUD
@@ -203,6 +294,8 @@ private class PicoFollowPanelState(
     private val bridge: PicoFollowBridge,
     private val onGeometryChanged: (Float, Float) -> Unit,
 ) {
+    private val hudController = PicoHudVisibilityState(enabled = bridge.showHud)
+
     var distance by mutableStateOf(bridge.distanceMeters)
         private set
     var scale by mutableStateOf(bridge.scale)
@@ -211,15 +304,26 @@ private class PicoFollowPanelState(
         private set
     var playing by mutableStateOf(bridge.playing)
         private set
-    var hudEnabled by mutableStateOf(bridge.showHud)
+    var videoAspectRatio by mutableStateOf(bridge.aspectRatio)
         private set
-    var hudVisible by mutableStateOf(bridge.showHud)
+    var hudEnabled by mutableStateOf(hudController.enabled)
         private set
+    var hudVisible by mutableStateOf(hudController.visible)
+        private set
+    var hudInteractionToken by mutableStateOf(hudController.interactionToken)
+        private set
+
+    private fun syncHudState() {
+        hudEnabled = hudController.enabled
+        hudVisible = hudController.visible
+        hudInteractionToken = hudController.interactionToken
+    }
 
     fun refresh() {
         bridge.refreshFromHost()
         title = bridge.title
         playing = bridge.playing
+        if (videoAspectRatio != bridge.aspectRatio) videoAspectRatio = bridge.aspectRatio
         if (distance != bridge.distanceMeters) distance = bridge.distanceMeters
         if (scale != bridge.scale) scale = bridge.scale
     }
@@ -228,12 +332,14 @@ private class PicoFollowPanelState(
         bridge.togglePlayPause()
         title = bridge.title
         playing = bridge.playing
+        bumpHudTimeout()
     }
 
     fun seekBy(deltaMs: Long) {
         bridge.seekByMs(deltaMs)
         title = bridge.title
         playing = bridge.playing
+        bumpHudTimeout()
     }
 
     fun stepDistance(direction: Int) {
@@ -241,6 +347,7 @@ private class PicoFollowPanelState(
         PicoPreferences.setDistanceMeters(context, distance)
         bridge.applyDistance(distance)
         onGeometryChanged(distance, scale)
+        bumpHudTimeout()
     }
 
     fun stepScale(direction: Int) {
@@ -248,23 +355,36 @@ private class PicoFollowPanelState(
         PicoPreferences.setScale(context, scale)
         bridge.applyScale(scale)
         onGeometryChanged(distance, scale)
+        bumpHudTimeout()
     }
 
     fun reset() {
         PicoPreferences.reset(context)
         distance = PicoPreferences.distanceMeters(context)
         scale = PicoPreferences.scale(context)
-        hudEnabled = PicoPreferences.showHudControls(context)
-        hudVisible = hudEnabled
+        val enabled = PicoPreferences.showHudControls(context)
+        hudController.setEnabled(enabled)
+        if (enabled) hudController.onInteraction()
+        syncHudState()
         bridge.applyDistance(distance)
         bridge.applyScale(scale)
-        bridge.setShowHud(hudEnabled)
+        bridge.setShowHud(enabled)
         onGeometryChanged(distance, scale)
     }
 
     fun toggleHud() {
-        if (!hudEnabled) return
-        hudVisible = !hudVisible
+        hudController.toggle()
+        syncHudState()
+    }
+
+    fun bumpHudTimeout() {
+        hudController.onInteraction()
+        syncHudState()
+    }
+
+    fun onAutoHideTimeout(expectedToken: Int) {
+        hudController.onAutoHideTimeout(expectedToken)
+        syncHudState()
     }
 
     fun exit() {
@@ -288,13 +408,16 @@ private class PicoFollowPanelView(
     private val distanceView = valueView()
     private val scaleView = valueView()
     private val playView = actionView("播放") { state.togglePlayPause() }
+    private var currentVideoAspectRatio: Float = PicoFollowHost.DEFAULT_VIDEO_ASPECT_RATIO
 
     init {
         setBackgroundColor(Color.BLACK)
+        setOnClickListener { state.toggleHud() }
 
         textureView.layoutParams = LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
+            Gravity.CENTER,
         )
         textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(
@@ -328,6 +451,8 @@ private class PicoFollowPanelView(
         hud.gravity = Gravity.BOTTOM
         hud.setBackgroundColor(HUD_BACKGROUND)
         hud.setPadding(dp(10), dp(6), dp(10), dp(6))
+        hud.isClickable = true
+        hud.setOnClickListener { state.bumpHudTimeout() }
         hud.layoutParams = LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -337,12 +462,36 @@ private class PicoFollowPanelView(
         addView(hud)
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        applyVideoAspectBounds(w, h)
+    }
+
     fun render(ui: PicoPanelUi) {
         hud.visibility = if (ui.hudVisible) View.VISIBLE else View.GONE
         titleView.text = ui.title.ifBlank { FOLLOW_TITLE_FALLBACK }
         playView.text = if (ui.playing) "暂停" else "播放"
         distanceView.text = String.format(Locale.US, "距离 %.2f m", ui.distanceMeters)
         scaleView.text = String.format(Locale.US, "大小 %.2fx", ui.scale)
+        if (ui.videoAspectRatio.isFinite() && ui.videoAspectRatio > 0f &&
+            kotlin.math.abs(ui.videoAspectRatio - currentVideoAspectRatio) > 0.005f
+        ) {
+            currentVideoAspectRatio = ui.videoAspectRatio
+            applyVideoAspectBounds(width, height)
+        }
+    }
+
+    private fun applyVideoAspectBounds(containerWidth: Int, containerHeight: Int) {
+        if (containerWidth <= 0 || containerHeight <= 0) return
+        val (fittedW, fittedH) = fitVideoAspectSize(containerWidth, containerHeight, currentVideoAspectRatio)
+        val lp = (textureView.layoutParams as? LayoutParams)
+            ?: LayoutParams(fittedW, fittedH, Gravity.CENTER)
+        if (lp.width != fittedW || lp.height != fittedH || lp.gravity != Gravity.CENTER) {
+            lp.width = fittedW
+            lp.height = fittedH
+            lp.gravity = Gravity.CENTER
+            textureView.layoutParams = lp
+        }
     }
 
     private fun buildHud() {
@@ -436,7 +585,18 @@ private class PicoFollowPanelView(
     }
 }
 
+private fun computePanelSizePx(context: Context): IntSize {
+    val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+    val rawWidth = (PicoPreferences.BASE_PANEL_WIDTH_DP * density).toInt()
+    val rawHeight = (PicoPreferences.BASE_PANEL_HEIGHT_DP * density).toInt()
+    val scaleDown = minOf(1f, MAX_PANEL_SURFACE_PX.toFloat() / maxOf(rawWidth, rawHeight).coerceAtLeast(1))
+    return IntSize(
+        width = (rawWidth * scaleDown).toInt().coerceAtLeast(PicoPreferences.BASE_PANEL_WIDTH_DP),
+        height = (rawHeight * scaleDown).toInt().coerceAtLeast(PicoPreferences.BASE_PANEL_HEIGHT_DP),
+    )
+}
+
 private const val PANEL_ID = "bbll_follow_panel"
-private const val PANEL_WIDTH_PX = 640
-private const val PANEL_HEIGHT_PX = 448
+private const val MAX_PANEL_SURFACE_PX = 3200
 private const val FOLLOW_TITLE_FALLBACK = "随身屏"
+internal const val HUD_AUTO_HIDE_MS = 4_000L
